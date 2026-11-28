@@ -7,7 +7,7 @@ updated: 2026-11-27
 
 # Current state
 
-Snapshot after Phase 1.5 and the Phase 2 datasets commit. The frontend offers one Review workflow for grammar and style. When fact-checking is enabled in review, it also displays highlighted draft sentences and citations. The API exposes standalone fact-checking through `POST /fact-check`.
+Snapshot after Phase 1.5 and the Phase 2 datasets and metrics commits. The frontend offers one Review workflow for grammar and style. When fact-checking is enabled in review, it also displays highlighted draft sentences and citations. The API exposes standalone fact-checking through `POST /fact-check`.
 
 With LangSmith tracing enabled in the backend process, the graph run is named `EditoralFlow Review`. Traces include full inputs, outputs and error messages (ADR 0012), plus span metadata such as claim ID, retrieved documents, model, latency, verdict and citation IDs. Search, verification and structured model calls add child spans under the graph nodes.
 
@@ -63,7 +63,7 @@ Paste an article in the frontend; a grammar agent and a style agent review it in
 | `backend/app/workflows/review_graph.py` | LangGraph graph: Prepare draft -> Grammar and Style (and Fact-check, if a fact-check graph is given) in parallel -> Merge results; `build_review_graph(llm, fact_check=None, *, fact_check_max_concurrency=4)`, `run_review(graph, article)` |
 | `backend/app/workflows/fact_check_state.py` | `FactCheckState` (`results` and `usage` reducers) and the per-claim `ClaimState` |
 | `backend/app/workflows/fact_check_graph.py` | Fact-check graph: `extract_claims` -> `Send` one `check_claim` (retrieve -> verify) per claim -> `collect` (claim order, summary log); `build_fact_check_graph(llm, retriever, top_k=3, max_claims=20)`, `run_fact_check(graph, article, max_concurrency=4)` |
-| `backend/evals/` | Offline evaluation package. `datasets.py` loads the SciFact dev answer key and selects dev-100 using `data/dev100_ids.json`. `__main__.py` provides the datasets command |
+| `backend/evals/` | Offline evaluation package. `datasets.py` loads the SciFact dev answer key and selects dev-100 using `data/dev100_ids.json`. `__main__.py` provides the datasets command. `metrics.py` computes retrieval, verdict and citation scores from supplied data |
 | `backend/tests/` | pytest suite (config, fake, Ollama, Anthropic, factory, pricing, agent, graph and API tests); `fixtures/scifact_corpus.jsonl` is a 5-abstract fictional corpus used instead of the download; `fakes.py` holds `FakeLLM` (canned answers in order or from a responder function, schema validation, call recording); async tests via pytest-asyncio |
 | `backend/.env.example` | Every setting with defaults and comments |
 | `backend/pyproject.toml`, `uv.lock`, `.python-version` | Dependencies and ruff/pyright/pytest config, managed by uv; Python pinned to 3.12 to match the Docker image |

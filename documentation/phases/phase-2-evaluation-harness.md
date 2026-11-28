@@ -69,7 +69,7 @@ The committed sample IDs were selected once with Python 3.12 using `Random(42).s
 
 | Step | Metric | Plain question | LLM? |
 | --- | --- | --- | --- |
-| Retrieve | Recall@1, @3, @10 | Is the gold abstract in the top 1, 3, 10? | No |
+| Retrieve | Recall@1, @3, @10 | What share of gold abstracts are in the top 1, 3, 10? | No |
 | Retrieve | MRR | On average, how high is the gold abstract ranked? | No |
 | Verify | Accuracy, macro-F1 | How often is the label right, weighting the three labels equally? | Yes |
 | Verify | Confusion matrix | Which labels get mixed up? | Yes |
@@ -80,6 +80,12 @@ The committed sample IDs were selected once with Python 3.12 using `Random(42).s
 | End-to-end | Paragraph verdict accuracy | From raw text, does each gold claim end with the right label? | Yes |
 | Grammar | Error recall, precision | Are planted errors found, and how many are invented? | Yes |
 | All | Cost and latency per claim | Dollars and seconds, from existing `Usage` records | No |
+
+Retrieval scores average over claims with gold abstracts. A miss contributes zero to recall and MRR. MRR uses the rank of the first gold abstract returned.
+
+Verdict accuracy and abstention use all claims. Macro-F1 averages all three labels, assigning zero to a label absent from both gold and predictions. The confusion matrix uses gold labels as rows and predictions as columns. Flip rate uses claims whose gold label is supported or contradicted.
+
+Citation precision and recall compare unique (abstract ID, sentence index) pairs against the supplied gold rationale sentences. Rates with a zero denominator return zero.
 
 **The LLM judge** does one narrow job: "does extracted claim A mean the same as gold claim B?" It uses the strong tier at temperature 0 and is spot-checked by hand on 20 pairs before its numbers are trusted; the agreement rate is recorded.
 
@@ -154,7 +160,7 @@ One commit at a time: explain before, explain module by module after, then stop 
 | # | Commit | Visible result | Status |
 | --- | --- | --- | --- |
 | 1 | **Datasets.** `evals/` package, SciFact dev loader, fixed dev-100 sample, tests | `python -m evals datasets` prints counts per label | done |
-| 2 | **Metrics.** `metrics.py`: recall@k, MRR, accuracy, macro-F1, confusion, flip rate, abstention, citation P/R, with unit tests | Tests pass on hand-made examples | planned |
+| 2 | **Metrics.** `metrics.py`: recall@k, MRR, accuracy, macro-F1, confusion, flip rate, abstention, citation P/R, with unit tests | Tests pass on hand-made examples | done |
 | 3 | **Retrieval eval and first baseline.** Runner, scorecard writer, `make eval-retrieval` | First real number: BM25 recall@3 on SciFact dev | planned |
 | 4 | **Verifier eval with oracle mode and citations.** Prompt version strings added to agents | Verdict and citation scores, normal vs. oracle | planned |
 | 5 | **Paragraphs, extraction and end-to-end evals.** Paragraph file, the judge, both runners | Claim recall/precision and end-to-end accuracy | planned |
