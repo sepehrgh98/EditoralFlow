@@ -1,0 +1,53 @@
+"""Evaluate ranked search results for the SciFact development claims."""
+
+from collections.abc import Sequence
+from typing import TypedDict
+
+from app.retrieval.base import Retriever
+from evals.datasets import SciFactClaim
+from evals.metrics import RetrievalCase, mean_reciprocal_rank, recall_at_k
+
+CUTOFFS = (1, 3, 10)
+
+
+class RetrievalMiss(TypedDict):
+    claim_id: int
+    gold_doc_ids: list[str]
+    retrieved_doc_ids: list[str]
+
+
+class RetrievalResult(TypedDict):
+    claims_searched: int
+    claims_scored: int
+    metrics: dict[str, float]
+    misses: list[RetrievalMiss]
+
+
+async def evaluate_retrieval(
+    retriever: Retriever, claims: Sequence[SciFactClaim]
+) -> RetrievalResult:
+    cases: list[RetrievalCase] = []
+    misses: list[RetrievalMiss] = []
+    for claim in claims:
+        passages = await retriever.search(claim.text, k=max(CUTOFFS))
+        ranked = [passage.document.doc_id for passage in passages]
+        gold = set(claim.evidence)
+        if gold:
+            cases.append((ranked, gold))
+            if gold.difference(ranked):
+                misses.append(
+                    {
+                        "claim_id": claim.id,
+                        "gold_doc_ids": sorted(gold),
+                        "retrieved_doc_ids": ranked,
+                    }
+                )
+
+    metrics = {f"recall@{k}": recall_at_k(cases, k) for k in CUTOFFS}
+    metrics["mrr"] = mean_reciprocal_rank(cases)
+    return {
+        "claims_searched": len(claims),
+        "claims_scored": len(cases),
+        "metrics": metrics,
+        "misses": misses,
+    }

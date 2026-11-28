@@ -1,24 +1,38 @@
 """Run EditoralFlow's offline evaluation tools."""
 
 import argparse
+import asyncio
+import subprocess
 from collections import Counter
+from pathlib import Path
 
-from evals.datasets import DEV_PATH, load_scifact_dev, select_dev100
+from app.retrieval.bm25 import BM25Retriever
+from app.retrieval.corpus import CorpusError, load_corpus
+from evals.datasets import DEV_PATH, SciFactClaim, load_scifact_dev, select_dev100
+from evals.report import RetrievalScorecard, write_scorecard
+from evals.runners.retrieval import evaluate_retrieval
 
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("datasets", help="show SciFact dev and dev-100 label counts")
-    parser.parse_args(argv)
+    run = commands.add_parser("run", help="run an evaluation")
+    run.add_subparsers(dest="evaluation", required=True).add_parser(
+        "retrieval", help="score BM25 on the full SciFact dev split"
+    )
+    args = parser.parse_args(argv)
 
     try:
         dev = load_scifact_dev()
+        if args.command == "run":
+            run_retrieval(dev)
+            return
         dev100 = select_dev100(dev)
     except FileNotFoundError as exc:
         hint = " Run `make data` to install SciFact." if exc.filename == str(DEV_PATH) else ""
         parser.error(f"{exc}.{hint}")
-    except ValueError as exc:
+    except (CorpusError, ValueError, subprocess.CalledProcessError) as exc:
         parser.error(str(exc))
 
     print(
@@ -31,6 +45,24 @@ def main(argv: list[str] | None = None) -> None:
             f"{name:<12} {len(claims):>5} {counts['supported']:>10} "
             f"{counts['contradicted']:>13} {counts['not_enough_info']:>16}"
         )
+
+
+def run_retrieval(claims: list[SciFactClaim]) -> None:
+    git_commit = subprocess.check_output(
+        ["git", "rev-parse", "HEAD"], cwd=Path(__file__).resolve().parent, text=True
+    ).strip()
+    result = asyncio.run(evaluate_retrieval(BM25Retriever(load_corpus()), claims))
+    scorecard: RetrievalScorecard = {
+        "dataset": "scifact-dev",
+        "retriever": "bm25",
+        "git_commit": git_commit,
+        **result,
+    }
+    path = write_scorecard(scorecard)
+    print(f"SciFact dev / BM25 ({result['claims_scored']} of {len(claims)} claims scored)")
+    for name, value in result["metrics"].items():
+        print(f"{name}: {value:.4f}")
+    print(f"Scorecard: {path}")
 
 
 if __name__ == "__main__":

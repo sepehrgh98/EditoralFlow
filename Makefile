@@ -1,4 +1,4 @@
-.PHONY: start stop restart rebuild logs ps dev check test-live hooks data
+.PHONY: start stop restart rebuild logs ps dev check test-live hooks data eval-retrieval
 
 start:
 	$(MAKE) -C backend start
@@ -32,3 +32,6 @@ hooks:
 
 data:
 	$(MAKE) -C backend data
+
+eval-retrieval:
+	$(MAKE) -C backend eval-retrieval

@@ -1,4 +1,4 @@
-.PHONY: start stop restart rebuild logs ps dev data install hooks lint format typecheck test test-live check
+.PHONY: start stop restart rebuild logs ps dev data install hooks lint format typecheck test test-live check eval-retrieval
 
 # --- Docker ---
 start:
@@ -53,3 +53,6 @@ hooks:
 	cd .. && uv run --project backend pre-commit install
 
 check: lint typecheck test
+
+eval-retrieval:
+	uv run python -m evals run retrieval
