@@ -102,9 +102,11 @@ make eval-compare            # this run vs. baseline.json
 - Each run records its **configuration**: model names, prompt versions, retriever, dataset, sample size, git commit.
 - `backend/evals/baseline.json` is the committed last-known-good scorecard. `make eval-compare` shows each metric against it and fails when a metric drops more than its margin. An intended improvement re-runs and commits the new baseline in the same pull request.
 - `--langsmith` also uploads the run as a LangSmith **experiment** (dataset, examples, scores) for side-by-side comparison and click-through to traces. Opt-in; our own files stay the source of truth.
-- Temperature 0, and a fixed seed where the provider supports one. Margins are wide enough that normal run-to-run noise does not fail the build.
+- Temperature 0 and a fixed seed with Ollama. Anthropic uses provider sampling defaults because [Claude Sonnet 5.5 rejects sampling overrides](https://platform.claude.com/docs/en/models/sonnet-5-5/overview). Margins are wide enough that normal run-to-run noise does not fail the build.
 
 The first BM25 baseline searched all 300 dev claims and scored the 188 with gold abstracts. It recorded recall@1 of 0.7123, recall@3 of 0.8515, recall@10 of 0.9418, and MRR of 0.8088 over the top 10 results. Run `make data` once, then `make eval-retrieval` from the repository root. The JSON scorecard lists claims where at least one gold abstract was missing from the top 10.
+
+Run `uv run python -m evals run verifier` from `backend/` with a configured model. Add `--limit 2` for a smoke run on the first two dev-100 claims. The JSON scorecard includes normal verdict scores for the entire sample and a paired normal/oracle comparison on claims with gold evidence. Both paired modes average per-claim citation precision and recall against the union of gold rationale sentences. The scorecard lists verdict and citation mismatches by claim ID and records the prompt version, provider, model, sampling settings and BM25 depth.
 
 ### In CI
 
@@ -164,7 +166,7 @@ One commit at a time: explain before, explain module by module after, then stop 
 | 1 | **Datasets.** `evals/` package, SciFact dev loader, fixed dev-100 sample, tests | `python -m evals datasets` prints counts per label | done |
 | 2 | **Metrics.** `metrics.py`: recall@k, MRR, accuracy, macro-F1, confusion, flip rate, abstention, citation P/R, with unit tests | Tests pass on hand-made examples | done |
 | 3 | **Retrieval eval and first baseline.** Runner, scorecard writer, `make eval-retrieval` | First real number: BM25 recall@3 on SciFact dev | done |
-| 4 | **Verifier eval with oracle mode and citations.** Prompt version strings added to agents | Verdict and citation scores, normal vs. oracle | planned |
+| 4 | **Verifier eval with oracle mode and citations.** Prompt version strings added to agents | Verdict and citation scores, normal vs. oracle | done |
 | 5 | **Paragraphs, extraction and end-to-end evals.** Paragraph file, the judge, both runners | Claim recall/precision and end-to-end accuracy | planned |
 | 6 | **Grammar eval.** Seeded error-injection script and runner | Grammar recall/precision | planned |
 | 7 | **Scorecard, compare and LangSmith.** Markdown report, `make eval-compare`, `--langsmith` | Readable scorecard and a LangSmith experiment | planned |

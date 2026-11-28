@@ -41,6 +41,10 @@ class Settings(BaseSettings):
     anthropic_fast_model: str = "claude-haiku-5-5"
     anthropic_strong_model: str = "claude-sonnet-5-5"
 
+    # Optional sampling overrides used by the eval harness
+    ollama_temperature: float | None = Field(default=None, ge=0, le=1)
+    ollama_seed: int | None = Field(default=None, ge=0)
+
     # LLM call reliability
     llm_timeout_seconds: float = Field(default=120.0, gt=0)
     llm_max_retries: int = Field(default=3, ge=0)

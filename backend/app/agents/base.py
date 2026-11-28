@@ -32,6 +32,7 @@ class BaseAgent[R: BaseModel]:
     """Subclasses set `name` (their prompt folder), `output_schema` and `slots`."""
 
     name: ClassVar[str]
+    prompt_version: ClassVar[str]
     output_schema: type[R]
     slots: ClassVar[tuple[str, ...]]
     tier: ClassVar[ModelTier] = "fast"
