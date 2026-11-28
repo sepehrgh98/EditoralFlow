@@ -116,11 +116,19 @@ def render_markdown(scorecard: Mapping[str, object]) -> str:
     return "\n".join(lines) + "\n"
 
 
-def write_scorecard(scorecard: Mapping[str, object], results_dir: Path = RESULTS_DIR) -> Path:
-    date = datetime.now(UTC).date().isoformat()
-    run_dir = results_dir / f"{date}-{uuid4().hex}"
-    run_dir.mkdir(parents=True)
-    path = run_dir / "scorecard.json"
+def write_scorecard(
+    scorecard: Mapping[str, object],
+    results_dir: Path = RESULTS_DIR,
+    *,
+    output: Path | None = None,
+) -> Path:
+    if output is None:
+        date = datetime.now(UTC).date().isoformat()
+        output = results_dir / f"{date}-{uuid4().hex}" / "scorecard.json"
+    if output.suffix != ".json":
+        raise ValueError("Scorecard output path must end in .json")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    path = output
     path.write_text(json.dumps(dict(scorecard), indent=2) + "\n", encoding="utf-8")
     path.with_suffix(".md").write_text(render_markdown(scorecard), encoding="utf-8")
     return path

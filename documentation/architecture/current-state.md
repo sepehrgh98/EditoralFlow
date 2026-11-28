@@ -7,7 +7,7 @@ updated: 2026-11-27
 
 # Current state
 
-Snapshot after Phase 1.5 and the Phase 2 combined scorecard. The frontend offers one Review workflow for grammar and style. When fact-checking is enabled in review, it also displays highlighted draft sentences and citations. The API exposes standalone fact-checking through `POST /fact-check`.
+Snapshot after Phase 1.5 and the Phase 2 retrieval CI gate. The frontend offers one Review workflow for grammar and style. When fact-checking is enabled in review, it also displays highlighted draft sentences and citations. The API exposes standalone fact-checking through `POST /fact-check`.
 
 With LangSmith tracing enabled in the backend process, the graph run is named `EditoralFlow Review`. Traces include full inputs, outputs and error messages (ADR 0012), plus span metadata such as claim ID, retrieved documents, model, latency, verdict and citation IDs. Search, verification and structured model calls add child spans under the graph nodes.
 
@@ -80,7 +80,7 @@ Paste an article in the frontend; a grammar agent and a style agent review it in
 | `backend/pyproject.toml`, `uv.lock`, `.python-version` | Dependencies and ruff/pyright/pytest config, managed by uv; Python pinned to 3.12 to match the Docker image |
 | `backend/Dockerfile`, `docker-compose.yml` | Backend image installed from the lock; Compose points `OLLAMA_HOST` at the Mac (`host.docker.internal`), since Ollama runs natively for GPU access |
 | `Makefile`, `backend/Makefile` | `make start` / `stop` / `logs` (Docker), `make dev` (without Docker), `make check` (ruff lint + format check, pyright, tests), `make test-live` (real model), `make hooks` (turn on pre-commit), `make data` (download SciFact), `make eval-retrieval` (score BM25 on SciFact dev), `make eval` (all stages), `make eval-compare` (compare with the baseline) |
-| `.github/workflows/ci.yml` | GitHub Actions: on every push and pull request, ruff, pyright and pytest for the backend (fake LLM only, no cost) |
+| `.github/workflows/ci.yml` | GitHub Actions: on every push and pull request, ruff, pyright and pytest for the backend. On PRs targeting `main`, a separate job runs SciFact BM25 and checks the retrieval baseline |
 | `.pre-commit-config.yaml` | ruff check and format on changed backend files at each commit |
 | `backend/tests/test_live.py` | Live tests against the model in settings; marker `live`, skipped unless `make test-live` |
 | `frontend/src/app/page.tsx` | Sends the draft to the review API and displays scores, issues and optional fact-check evidence |

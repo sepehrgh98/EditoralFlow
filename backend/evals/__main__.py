@@ -66,7 +66,9 @@ def main(argv: list[str] | None = None) -> None:
     evaluations = run.add_subparsers(dest="evaluation", required=True)
     for name, description in {"all": "run all five evaluations", **STAGES}.items():
         evaluation = evaluations.add_parser(name, help=description)
-        if name != "retrieval":
+        if name == "retrieval":
+            evaluation.add_argument("--output", type=Path, help="write to this JSON path")
+        else:
             evaluation.add_argument("--limit", type=positive_limit, metavar="N")
         evaluation.add_argument(
             "--langsmith", action="store_true", help="upload a LangSmith experiment"
@@ -92,7 +94,12 @@ def main(argv: list[str] | None = None) -> None:
                 raise SystemExit(1)
         elif args.command == "run":
             asyncio.run(
-                run_evaluation(args.evaluation, getattr(args, "limit", None), args.langsmith)
+                run_evaluation(
+                    args.evaluation,
+                    getattr(args, "limit", None),
+                    args.langsmith,
+                    output=getattr(args, "output", None),
+                )
             )
         elif args.command == "check-judge":
             asyncio.run(run_judge_check())
@@ -155,14 +162,16 @@ async def run_judge_check() -> None:
     print(f"Scorecard: {path}")
 
 
-async def run_evaluation(evaluation: str, limit: int | None, publish: bool) -> None:
+async def run_evaluation(
+    evaluation: str, limit: int | None, publish: bool, *, output: Path | None = None
+) -> None:
     stages = list(STAGES) if evaluation == "all" else [evaluation]
     config = {"git_commit": git_revision(), "evaluation": evaluation}
     examples: list[EvalExample] | None = [] if publish else None
     with tracing_context(enabled=False):
         results = await evaluate_stages(stages, limit, examples)
     scorecard = {**config, **({"stages": results} if evaluation == "all" else results[evaluation])}
-    path = write_scorecard(scorecard)
+    path = write_scorecard(scorecard, output=output) if output else write_scorecard(scorecard)
     for name, value in metric_values(scorecard).items():
         print(f"{name}: {value:.4f}")
     print(f"Scorecard: {path}")

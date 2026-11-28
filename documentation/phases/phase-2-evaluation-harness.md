@@ -128,10 +128,9 @@ From `backend/`, run `uv run python -m evals run grammar` for all 20 cases or ad
 
 ### In CI
 
-On every push and every pull request, alongside lint and unit tests:
+Unit tests cover the metric functions using pure maths and fake model responses.
 
-1. Unit tests for every metric function (pure maths; FakeLLM is enough).
-2. The **full retrieval eval** on all dev claims, compared with the baseline. Worse search turns the build red.
+On pull requests targeting `main`, CI runs the **full retrieval eval** on all dev claims and compares it with the committed baseline. It runs when an eligible PR opens, reopens, receives new commits, or is retargeted to `main`. The job writes a scorecard to an explicit path and compares that run with the retrieval section of the baseline. A drop beyond the allowed margin fails the gate.
 
 LLM evals run only locally for now. A paid Claude run in CI is deferred.
 
@@ -172,7 +171,7 @@ backend/
 | --- | --- | --- |
 | 1 | Own eval runner, with optional LangSmith experiments (replaces Langfuse from ADR 0002) | [0013](../decisions/0013-own-eval-runner-with-langsmith-experiments.md) |
 | 2 | Step-wise evaluation with oracle mode, and one narrow, spot-checked LLM judge | [0014](../decisions/0014-step-wise-evaluation.md) |
-| 3 | CI runs the free retrieval eval on every push and PR against a committed baseline; LLM evals run locally | [0015](../decisions/0015-ci-eval-gate.md) |
+| 3 | CI runs the free retrieval eval on pull requests targeting `main` against a committed baseline. LLM evals run locally | [0015](../decisions/0015-ci-eval-gate.md), [0016](../decisions/0016-retrieval-gate-on-pull-requests-to-main.md) |
 | 4 | Fact-check evaluated deeply, grammar lightly, style not scored until Phase 5 | This file (Goal) |
 
 ## Commit plan
@@ -188,7 +187,7 @@ One commit at a time: explain before, explain module by module after, then stop 
 | 5 | **Paragraphs, extraction and end-to-end evals.** Paragraph file, the judge, both runners | Claim recall/precision and end-to-end accuracy | done |
 | 6 | **Grammar eval.** Seeded error-injection script and runner | Grammar recall/precision | done |
 | 7 | **Scorecard, compare and LangSmith.** Markdown report, `make eval-compare`, `--langsmith` | Readable scorecard and a LangSmith experiment | done |
-| 8 | **CI gate.** Retrieval eval in GitHub Actions against the baseline, on every push and PR | Red build if search gets worse | planned |
+| 8 | **CI gate.** Retrieval eval in GitHub Actions against the baseline, only on pull requests targeting `main` | Red build if search gets worse | done |
 | 9 | **Full baseline run and docs.** Run everything, commit `baseline.json`, update `current-state.md`, roadmap, README results table, MAP | Phase 2 scorecard in the repo | planned |
 
 ## Done when
