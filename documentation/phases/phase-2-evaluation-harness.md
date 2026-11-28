@@ -65,6 +65,8 @@ Rules:
 
 The committed sample IDs were selected once with Python 3.12 using `Random(42).sample(sorted(dev_ids), 100)` and stored in ascending order. With SciFact installed via `make data`, run `uv run python -m evals datasets` from `backend/` to see the label counts for both sets.
 
+The committed paragraph set contains 16 short paragraphs with two SciFact dev claim occurrences each. Sentence entries mark checkable claims by SciFact ID and record their gold label. The other sentences are opinions, transitions, or questions.
+
 ## Metrics
 
 | Step | Metric | Plain question | LLM? |
@@ -89,6 +91,10 @@ Citation precision and recall compare unique (abstract ID, sentence index) pairs
 
 **The LLM judge** does one narrow job: "does extracted claim A mean the same as gold claim B?" It uses the strong tier at temperature 0 and is spot-checked by hand on 20 pairs before its numbers are trusted; the agreement rate is recorded.
 
+The judge agreed with all 20 hand-labeled pairs in the initial spot check using Ollama `qwen3:14b`, judge prompt version 1, temperature 0, seed 42, and thinking disabled. The pairs and the recorded agreement live in `backend/evals/data/`. Run `uv run python -m evals check-judge` from `backend/` to repeat the check with the configured model.
+
+Matching uses each extracted claim and each gold claim at most once. Extraction precision and recall use the total counts across the selected paragraphs. End-to-end verdict accuracy divides correct verdicts by all gold claim occurrences, including gold claims the graph missed.
+
 ## How it runs
 
 ```
@@ -107,6 +113,8 @@ make eval-compare            # this run vs. baseline.json
 The first BM25 baseline searched all 300 dev claims and scored the 188 with gold abstracts. It recorded recall@1 of 0.7123, recall@3 of 0.8515, recall@10 of 0.9418, and MRR of 0.8088 over the top 10 results. Run `make data` once, then `make eval-retrieval` from the repository root. The JSON scorecard lists claims where at least one gold abstract was missing from the top 10.
 
 Run `uv run python -m evals run verifier` from `backend/` with a configured model. Add `--limit 2` for a smoke run on the first two dev-100 claims. The JSON scorecard includes normal verdict scores for the entire sample and a paired normal/oracle comparison on claims with gold evidence. Both paired modes average per-claim citation precision and recall against the union of gold rationale sentences. The scorecard lists verdict and citation mismatches by claim ID and records the prompt version, provider, model, sampling settings and BM25 depth.
+
+From `backend/`, run `uv run python -m evals run extraction` for the extractor or `uv run python -m evals run e2e` for the full fact-check graph. Add `--limit 1` to either command to score the first paragraph. Both write JSON scorecards with claim-level errors.
 
 ### In CI
 
@@ -167,7 +175,7 @@ One commit at a time: explain before, explain module by module after, then stop 
 | 2 | **Metrics.** `metrics.py`: recall@k, MRR, accuracy, macro-F1, confusion, flip rate, abstention, citation P/R, with unit tests | Tests pass on hand-made examples | done |
 | 3 | **Retrieval eval and first baseline.** Runner, scorecard writer, `make eval-retrieval` | First real number: BM25 recall@3 on SciFact dev | done |
 | 4 | **Verifier eval with oracle mode and citations.** Prompt version strings added to agents | Verdict and citation scores, normal vs. oracle | done |
-| 5 | **Paragraphs, extraction and end-to-end evals.** Paragraph file, the judge, both runners | Claim recall/precision and end-to-end accuracy | planned |
+| 5 | **Paragraphs, extraction and end-to-end evals.** Paragraph file, the judge, both runners | Claim recall/precision and end-to-end accuracy | done |
 | 6 | **Grammar eval.** Seeded error-injection script and runner | Grammar recall/precision | planned |
 | 7 | **Scorecard, compare and LangSmith.** Markdown report, `make eval-compare`, `--langsmith` | Readable scorecard and a LangSmith experiment | planned |
 | 8 | **CI gate.** Retrieval eval in GitHub Actions against the baseline, on every push and PR | Red build if search gets worse | planned |

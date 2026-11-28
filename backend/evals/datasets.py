@@ -4,6 +4,8 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
+from pydantic import BaseModel, Field
+
 from app.core.config import DEFAULT_CORPUS_PATH
 from app.models.fact_check import Label
 
@@ -63,3 +65,54 @@ def select_dev100(
     if missing:
         raise ValueError(f"{ids_path}: claim IDs missing from SciFact dev: {missing}")
     return [by_id[claim_id] for claim_id in ids]
+
+
+class ParagraphSentence(BaseModel):
+    text: str = Field(min_length=1)
+    scifact_id: int | None = None
+    label: Label | None = None
+
+
+class ParagraphRecord(BaseModel):
+    id: str = Field(min_length=1)
+    sentences: list[ParagraphSentence] = Field(min_length=1)
+
+
+@dataclass(frozen=True)
+class Paragraph:
+    id: str
+    text: str
+    claims: tuple[SciFactClaim, ...]
+
+
+PARAGRAPHS_PATH = DEV100_IDS_PATH.with_name("paragraphs.jsonl")
+
+
+def load_paragraphs(dev: list[SciFactClaim], path: Path = PARAGRAPHS_PATH) -> list[Paragraph]:
+    by_id = {claim.id: claim for claim in dev}
+    paragraphs: list[Paragraph] = []
+    seen: set[str] = set()
+    with path.open(encoding="utf-8") as source:
+        for line_number, line in enumerate(source, start=1):
+            try:
+                record = ParagraphRecord.model_validate_json(line)
+                if record.id in seen:
+                    raise ValueError(f"duplicate paragraph ID {record.id}")
+                gold: list[SciFactClaim] = []
+                for sentence in record.sentences:
+                    if sentence.scifact_id is None:
+                        if sentence.label is not None:
+                            raise ValueError("label requires a SciFact ID")
+                        continue
+                    claim = by_id[sentence.scifact_id]
+                    if sentence.label != claim.label:
+                        raise ValueError(f"wrong label for SciFact claim {claim.id}")
+                    gold.append(claim)
+                if not gold or len(gold) == len(record.sentences):
+                    raise ValueError("paragraph must mix claims and filler")
+                seen.add(record.id)
+                text = " ".join(sentence.text for sentence in record.sentences)
+                paragraphs.append(Paragraph(record.id, text, tuple(gold)))
+            except (KeyError, ValueError) as exc:
+                raise ValueError(f"{path}:{line_number}: invalid paragraph: {exc}") from exc
+    return paragraphs

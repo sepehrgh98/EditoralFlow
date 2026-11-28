@@ -1,0 +1,10 @@
+{
+  "model": "qwen3:14b",
+  "prompt_version": "1",
+  "temperature": 0,
+  "seed": 42,
+  "thinking": false,
+  "pairs": 20,
+  "agreement": 1.0,
+  "disagreement_pair_numbers": []
+}

@@ -1,0 +1,20 @@
+{"first":"The train arrived 20 minutes late.","second":"The train was delayed by twenty minutes.","equivalent":true}
+{"first":"The trail is closed on Sundays.","second":"The walking trail is shut every Sunday.","equivalent":true}
+{"first":"The new bus route stops at the library.","second":"The library is one of the stops on the new bus route.","equivalent":true}
+{"first":"Production fell by half in April.","second":"In April, production decreased by 50 percent.","equivalent":true}
+{"first":"The house has exactly three bedrooms.","second":"The number of bedrooms in the house is three.","equivalent":true}
+{"first":"No buses run after midnight.","second":"After midnight, there is no bus service.","equivalent":true}
+{"first":"The survey included only Toronto residents.","second":"Every respondent in the survey lived in Toronto.","equivalent":true}
+{"first":"The library opened in 1998.","second":"1998 was the year the library opened.","equivalent":true}
+{"first":"The rain caused the match to be canceled.","second":"The match was canceled because it rained.","equivalent":true}
+{"first":"The museum may reopen in June.","second":"It is possible that the museum will reopen in June.","equivalent":true}
+{"first":"The train arrived 20 minutes late.","second":"The train arrived 30 minutes late.","equivalent":false}
+{"first":"The trail is closed on Sundays.","second":"The trail is open on Sundays.","equivalent":false}
+{"first":"The new bus route stops at the library.","second":"The new bus route begins at the library.","equivalent":false}
+{"first":"Production fell by half in April.","second":"Production fell by half in May.","equivalent":false}
+{"first":"The house has exactly three bedrooms.","second":"The house has at least three bedrooms.","equivalent":false}
+{"first":"No buses run after midnight.","second":"No buses run after eleven at night.","equivalent":false}
+{"first":"The survey included only Toronto residents.","second":"The survey included some Toronto residents.","equivalent":false}
+{"first":"The library opened in 1998.","second":"The library was renovated in 1998.","equivalent":false}
+{"first":"The rain caused the match to be canceled.","second":"It rained on the day the match was canceled.","equivalent":false}
+{"first":"The museum may reopen in June.","second":"The museum will reopen in June.","equivalent":false}
