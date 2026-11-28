@@ -63,6 +63,8 @@ Rules:
 - **Every dataset is a committed file or a seeded script**, so any number can be reproduced.
 - **dev-100:** a fixed 100-claim sample (chosen once with a seed) for quick local runs, about 25 minutes with local models instead of an hour.
 
+The committed sample IDs were selected once with Python 3.12 using `Random(42).sample(sorted(dev_ids), 100)` and stored in ascending order. With SciFact installed via `make data`, run `uv run python -m evals datasets` from `backend/` to see the label counts for both sets.
+
 ## Metrics
 
 | Step | Metric | Plain question | LLM? |
@@ -151,7 +153,7 @@ One commit at a time: explain before, explain module by module after, then stop 
 
 | # | Commit | Visible result | Status |
 | --- | --- | --- | --- |
-| 1 | **Datasets.** `evals/` package, SciFact dev loader, fixed dev-100 sample, tests | `python -m evals datasets` prints counts per label | planned |
+| 1 | **Datasets.** `evals/` package, SciFact dev loader, fixed dev-100 sample, tests | `python -m evals datasets` prints counts per label | done |
 | 2 | **Metrics.** `metrics.py`: recall@k, MRR, accuracy, macro-F1, confusion, flip rate, abstention, citation P/R, with unit tests | Tests pass on hand-made examples | planned |
 | 3 | **Retrieval eval and first baseline.** Runner, scorecard writer, `make eval-retrieval` | First real number: BM25 recall@3 on SciFact dev | planned |
 | 4 | **Verifier eval with oracle mode and citations.** Prompt version strings added to agents | Verdict and citation scores, normal vs. oracle | planned |
