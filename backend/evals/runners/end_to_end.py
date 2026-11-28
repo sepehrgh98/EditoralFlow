@@ -6,6 +6,7 @@ from app.workflows.fact_check_graph import FactCheckGraph, run_fact_check
 from evals.datasets import Paragraph
 from evals.judge import ClaimJudge
 from evals.langsmith_upload import EvalExample
+from evals.progress import report_progress
 
 
 async def evaluate_end_to_end(
@@ -19,7 +20,7 @@ async def evaluate_end_to_end(
     correct = 0
     gold_count = 0
     errors = []
-    for paragraph in paragraphs:
+    for completed, paragraph in enumerate(paragraphs, start=1):
         response, _ = await run_fact_check(graph, paragraph.text, max_concurrency=max_concurrency)
         matches = await judge.match(paragraph, [result.claim for result in response.results])
         gold_count += len(paragraph.claims)
@@ -56,6 +57,7 @@ async def evaluate_end_to_end(
                     },
                 }
             )
+        await report_progress("e2e", completed, len(paragraphs))
     return {
         "gold_claims": gold_count,
         "correct_verdicts": correct,

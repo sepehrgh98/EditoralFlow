@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Navigation } from "./navigation";
 import { FactCheckResults, type FactCheckResult } from "./fact-check";
 
 type Issue = {
@@ -100,6 +101,7 @@ export default function Home() {
   return (
     <main className="min-h-screen bg-[#101215] text-zinc-100">
       <div className="mx-auto flex min-h-screen w-full max-w-7xl flex-col gap-8 px-5 py-6 sm:px-8 lg:px-10">
+        <Navigation current="review" />
         <header className="flex flex-col gap-4 border-b border-white/10 pb-6 md:flex-row md:items-end md:justify-between">
           <div>
             <p className="text-sm font-medium uppercase tracking-[0.18em] text-sky-300">

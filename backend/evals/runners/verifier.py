@@ -19,6 +19,7 @@ from evals.metrics import (
     flip_rate,
     macro_f1,
 )
+from evals.progress import report_progress
 
 
 class VerifierError(TypedDict):
@@ -127,7 +128,7 @@ async def evaluate_verifier(
     gold_passages = {claim.id: _gold_passages(claim, corpus) for claim in claims}
     normal: list[Prediction] = []
     oracle: list[Prediction] = []
-    for record in claims:
+    for completed, record in enumerate(claims, start=1):
         claim = Claim(id=str(record.id), text=record.text, source_sentence=record.text)
         passages = await retriever.search(claim.text, k=top_k)
         normal.append(Prediction(record, await verifier.verify(claim, passages)))
@@ -135,6 +136,7 @@ async def evaluate_verifier(
             oracle.append(
                 Prediction(record, await verifier.verify(claim, gold_passages[record.id]))
             )
+        await report_progress("verifier", completed, len(claims))
 
     if examples is not None:
         for mode, rows in (("normal", normal), ("oracle", oracle)):

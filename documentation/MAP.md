@@ -17,7 +17,7 @@ Start here. Every documentation file is listed below with what it answers. Files
 | [product/roadmap.md](product/roadmap.md) | What gets built in which phase, and when is a phase done? | agreed |
 | [product/concept-priorities.md](product/concept-priorities.md) | Which AI engineering concepts matter, and where does each appear? | agreed |
 | [architecture/target-architecture.md](architecture/target-architecture.md) | What will the finished system look like, and with which stack? | agreed |
-| [architecture/current-state.md](architecture/current-state.md) | What does the code do now, including the Review workflow, SciFact tracing, the retrieval CI gate and combined evaluation scorecards? | current |
+| [architecture/current-state.md](architecture/current-state.md) | What does the code do now, including the Review workflow, SciFact tracing, the retrieval CI gate, combined scorecards and the local Evaluation panel? | current |
 | [decisions/](decisions/) | Why was each significant choice made? (ADRs, numbered) | ongoing |
 | [phases/](phases/) | Detailed design and outcome of each phase | ongoing |
 
@@ -41,6 +41,7 @@ Start here. Every documentation file is listed below with what it answers. Files
 | [0014](decisions/0014-step-wise-evaluation.md) | Step-wise evaluation with oracle mode | accepted |
 | [0015](decisions/0015-ci-eval-gate.md) | CI eval gate on retrieval | accepted (triggers superseded by 0016) |
 | [0016](decisions/0016-retrieval-gate-on-pull-requests-to-main.md) | Run the retrieval gate on pull requests targeting main | accepted |
+| [0017](decisions/0017-local-evaluation-panel.md) | Keep evaluation run controls in the local development app | accepted |
 
 ### Phases
 

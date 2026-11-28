@@ -141,6 +141,21 @@ For a reproducible smoke test, submit this public SciFact development claim (ID 
 
 The latest local smoke test retrieved document `27768226` at rank 1 and returned Supported with citations to zero-based sentence indices 2, 10 and 11. Model responses and timings can vary between runs.
 
+## Evaluation
+
+Install SciFact with `make data` before running the evaluations. The full run uses both local Ollama models with the default configuration.
+
+```sh
+make eval-retrieval          # Full SciFact dev retrieval, no model needed
+make eval                    # All evaluation stages
+make eval ARGS="--limit 2"   # Smoke-test the model-based stages
+make eval-compare            # Compare the latest scorecard with the saved baseline
+```
+
+With the local backend running via `make dev`, open the **Evaluation** tab in the frontend to start a smoke test or full run, follow progress, and inspect saved runs. A stopped run keeps scores for completed stages. The tab provides JSON and Markdown downloads.
+
+CLI runs write JSON and Markdown scorecards under `backend/evals/results/`. The committed baseline is [backend/evals/baseline.json](backend/evals/baseline.json). Pull requests targeting `main` check retrieval against this baseline. [Phase 2 evaluation design](documentation/phases/phase-2-evaluation-harness.md)
+
 ## Testing
 
 | Command | What it does | Cost |

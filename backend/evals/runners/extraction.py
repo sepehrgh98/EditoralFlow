@@ -6,6 +6,7 @@ from app.agents.claim_extractor import ClaimExtractor
 from evals.datasets import Paragraph
 from evals.judge import ClaimJudge
 from evals.langsmith_upload import EvalExample
+from evals.progress import report_progress
 
 
 async def evaluate_extraction(
@@ -19,7 +20,7 @@ async def evaluate_extraction(
     predicted_count = 0
     gold_count = 0
     errors = []
-    for paragraph in paragraphs:
+    for completed, paragraph in enumerate(paragraphs, start=1):
         predictions = (await extractor.extract(paragraph.text)).content
         matches = await judge.match(paragraph, predictions)
         matched += len(matches)
@@ -53,6 +54,7 @@ async def evaluate_extraction(
             errors.append(
                 {"paragraph_id": paragraph.id, "missed_claim_ids": missed, "extra": extra}
             )
+        await report_progress("extraction", completed, len(paragraphs))
 
     return {
         "gold_claims": gold_count,

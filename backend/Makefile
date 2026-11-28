@@ -22,7 +22,7 @@ ps:
 # --- Local development (uv) ---
 # Run the backend without Docker, reloading on code changes
 dev:
-	uv run uvicorn --factory app.main:create_app --reload --port 8000
+	uv run uvicorn --factory evals.web:create_app --reload --port 8000
 
 # Download the SciFact corpus once into data/ (gitignored)
 data:

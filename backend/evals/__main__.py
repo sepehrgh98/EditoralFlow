@@ -28,6 +28,7 @@ from evals.datasets import (
 from evals.judge import PROMPT_VERSION as JUDGE_PROMPT_VERSION
 from evals.judge import ClaimJudge, check_judge
 from evals.langsmith_upload import EvalExample, upload_experiment
+from evals.progress import report_progress
 from evals.report import (
     BASELINE_PATH,
     compare,
@@ -196,11 +197,13 @@ async def evaluate_stages(
     retriever = BM25Retriever(corpus) if corpus is not None else None
     if "retrieval" in stages:
         assert retriever is not None
+        await report_progress("retrieval", 0, len(dev))
         results["retrieval"] = {
             "dataset": "scifact-dev",
             "retriever": "bm25",
             **await evaluate_retrieval(retriever, dev, examples=examples),
         }
+        await report_progress("retrieval", len(dev), len(dev), results["retrieval"])
     if stages == ["retrieval"]:
         return results
 
@@ -210,6 +213,7 @@ async def evaluate_stages(
     if "verifier" in stages:
         assert corpus is not None and retriever is not None
         claims = select_dev100(dev)[:limit]
+        await report_progress("verifier", 0, len(claims))
         results["verifier"] = {
             **config,
             "dataset": "scifact-dev-100",
@@ -226,6 +230,7 @@ async def evaluate_stages(
                 examples=examples,
             ),
         }
+        await report_progress("verifier", len(claims), len(claims), results["verifier"])
     if set(stages) & {"extraction", "e2e"}:
         paragraphs = load_paragraphs(dev)[:limit]
         judge = ClaimJudge(llm)
@@ -239,10 +244,14 @@ async def evaluate_stages(
         }
         if "extraction" in stages:
             extractor = ClaimExtractor(llm, max_claims=settings.fact_check_max_claims)
+            await report_progress("extraction", 0, len(paragraphs))
             results["extraction"] = {
                 **paragraph_config,
                 **await evaluate_extraction(extractor, judge, paragraphs, examples=examples),
             }
+            await report_progress(
+                "extraction", len(paragraphs), len(paragraphs), results["extraction"]
+            )
         if "e2e" in stages:
             assert retriever is not None
             graph = build_fact_check_graph(
@@ -251,6 +260,7 @@ async def evaluate_stages(
                 top_k=settings.fact_check_top_k,
                 max_claims=settings.fact_check_max_claims,
             )
+            await report_progress("e2e", 0, len(paragraphs))
             results["e2e"] = {
                 **paragraph_config,
                 "retriever": "bm25",
@@ -265,8 +275,10 @@ async def evaluate_stages(
                     examples=examples,
                 ),
             }
+            await report_progress("e2e", len(paragraphs), len(paragraphs), results["e2e"])
     if "grammar" in stages:
         cases = load_grammar_cases()[:limit]
+        await report_progress("grammar", 0, len(cases))
         results["grammar"] = {
             **config,
             "dataset": "scifact-grammar-cases",
@@ -274,6 +286,7 @@ async def evaluate_stages(
             "prompt_version": GrammarAgent.prompt_version,
             **await evaluate_grammar(GrammarAgent(llm), cases, examples=examples),
         }
+        await report_progress("grammar", len(cases), len(cases), results["grammar"])
     return results
 
 

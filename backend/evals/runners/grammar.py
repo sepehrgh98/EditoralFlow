@@ -6,6 +6,7 @@ from app.agents.grammar import GrammarAgent
 from app.models.review import Issue
 from evals.datasets import GrammarCase
 from evals.langsmith_upload import EvalExample
+from evals.progress import report_progress
 
 
 def matches_edit(case: GrammarCase, issue: Issue) -> bool:
@@ -39,7 +40,7 @@ async def evaluate_grammar(
         kind: {"planted": 0, "found": 0} for kind in ("agreement", "tense", "article", "spelling")
     }
     errors = []
-    for case in cases:
+    for completed, case in enumerate(cases, start=1):
         result = await agent.review(case.text)
         issues = result.content.issues
         reported += len(issues)
@@ -84,6 +85,7 @@ async def evaluate_grammar(
                     "unmatched_issues": unmatched,
                 }
             )
+        await report_progress("grammar", completed, len(cases))
 
     return {
         "planted_errors": planted,

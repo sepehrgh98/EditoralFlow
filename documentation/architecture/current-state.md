@@ -7,7 +7,7 @@ updated: 2026-11-27
 
 # Current state
 
-Snapshot after Phase 1.5 and the Phase 2 retrieval CI gate. The frontend offers one Review workflow for grammar and style. When fact-checking is enabled in review, it also displays highlighted draft sentences and citations. The API exposes standalone fact-checking through `POST /fact-check`.
+Snapshot after Phase 1.5 and the Phase 2 local Evaluation panel. The frontend offers one Review workflow for grammar and style. When fact-checking is enabled in review, it also displays highlighted draft sentences and citations. The API exposes standalone fact-checking through `POST /fact-check`.
 
 With LangSmith tracing enabled in the backend process, the graph run is named `EditoralFlow Review`. Traces include full inputs, outputs and error messages (ADR 0012), plus span metadata such as claim ID, retrieved documents, model, latency, verdict and citation IDs. Search, verification and structured model calls add child spans under the graph nodes.
 
@@ -15,7 +15,7 @@ The public SciFact trace command in `backend/scripts/trace_scifact.py` runs a da
 
 From `backend/`, run `uv run python -m evals datasets` after `make data` to see the gold label counts for SciFact dev and the fixed dev-100 sample. The loader keeps the evidence abstract IDs and each alternative set of rationale sentence indices.
 
-`make eval-retrieval` uses the production BM25 retriever on SciFact dev and writes a JSON scorecard under `backend/evals/results/`. The initial results are committed in `backend/evals/baseline.json`.
+`make eval-retrieval` uses the production BM25 retriever on SciFact dev and writes JSON and Markdown scorecards under `backend/evals/results/`.
 
 The verifier evaluation CLI also runs the production verifier with BM25 results and with gold abstracts on SciFact dev-100. Its JSON scorecard contains paired verdict and citation metrics. Agent prompt versions are explicit class attributes. Verifier evals use temperature zero and seed 42 with Ollama. Anthropic uses provider sampling defaults.
 
@@ -23,7 +23,9 @@ The extraction and end-to-end evaluation commands use 16 committed SciFact parag
 
 The grammar evaluation uses 20 committed SciFact sentence cases, including four clean controls. The seeded generator records edits that the runner uses to score precision and recall against the production grammar agent.
 
-`make eval` runs all five evaluations and writes one JSON and Markdown scorecard. `make eval-compare` compares a saved run with the committed retrieval baseline. LangSmith experiment uploads are opt-in and run after local files are written.
+`make eval` runs all five evaluations and writes one JSON and Markdown scorecard. `make eval-compare` compares a saved run with the committed baseline in `backend/evals/baseline.json`. To compare a retrieval-only run, pass `ARGS="--stage retrieval"`. LangSmith experiment uploads are opt-in and run after local files are written.
+
+The frontend **Evaluation** tab connects to the local development backend from `make dev`. It starts smoke and full runs, displays progress and results, and keeps a history of stopped, failed, interrupted and completed runs. Downloads include completed results from incomplete runs.
 
 ## What it does
 
@@ -66,6 +68,8 @@ Paste an article in the frontend; a grammar agent and a style agent review it in
 | `backend/app/retrieval/corpus.py` | `Document` (doc id, title, numbered sentences), `Corpus` (count, iterate, lookup by id), `load_corpus(path)` for SciFact-format files; clear errors for a missing or broken file |
 | `backend/app/retrieval/base.py` | `Passage` (document + score) and the async `Retriever` interface: `search(query, k)` |
 | `backend/app/retrieval/bm25.py` | `BM25Retriever` (`bm25s` + English stemming, stopwords dropped), title + abstract indexed in memory (about 0.35 s for 5,183 abstracts); returns up to k passages with score > 0 |
+| `backend/evals/web.py`, `progress.py` | Local evaluation API, progress callbacks, cancellation and persisted run history. The development app wraps the product app |
+| `frontend/src/app/evaluation/page.tsx` | Evaluation controls, run history, live stage progress, scores and case details |
 | `backend/scripts/make_grammar_cases.py` | Regenerates the committed grammar cases from reviewed SciFact source sentences with seed 42 |
 | `backend/scripts/download_scifact.py` | `make data`: downloads the official SciFact release once into `backend/data/scifact/` (gitignored), keeps `corpus.jsonl` (5,183 abstracts) and the claim files, extracting only those named files |
 | `backend/app/models/review.py` | `Issue`, `AgentResult` (score 0-100), `ReviewResponse` (with optional `fact_check_result`, left out of the JSON when absent), with field descriptions the model reads |
@@ -88,8 +92,8 @@ Paste an article in the frontend; a grammar agent and a style agent review it in
 
 ## Known weaknesses
 
-- Frontend has no automated checks in CI. Phase 1 verified the live browser flow on five SciFact claims. Systematic evaluation is planned for Phase 2.
-- The local 8B model sometimes reports an issue under the wrong agent (a style issue from the grammar agent) or merges two problems into one issue. Prompt tuning and measurement come with evaluations in Phase 2.
+- Frontend has no automated checks in CI. Phase 1 verified the live browser flow on five SciFact claims. Phase 2 evaluates the backend stages and the fact-check graph.
+- The local 8B model sometimes reports an issue under the wrong agent (a style issue from the grammar agent) or merges two problems into one issue. The Phase 2 grammar evaluation measures planted-error precision and recall on 20 sentences.
 - Ollama answers one request at a time unless `OLLAMA_NUM_PARALLEL` is raised, so the two agents' calls queue there.
 - The style check judges against general good writing, not a house style guide; the Phase 5 style-guide agent will retrieve the publication's rules and cite them.
 - If one agent fails, the whole review fails; partial results are left for a later phase.

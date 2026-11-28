@@ -7,6 +7,7 @@ from app.retrieval.base import Retriever
 from evals.datasets import SciFactClaim
 from evals.langsmith_upload import EvalExample
 from evals.metrics import RetrievalCase, mean_reciprocal_rank, recall_at_k
+from evals.progress import report_progress
 
 CUTOFFS = (1, 3, 10)
 
@@ -32,7 +33,7 @@ async def evaluate_retrieval(
 ) -> RetrievalResult:
     cases: list[RetrievalCase] = []
     misses: list[RetrievalMiss] = []
-    for claim in claims:
+    for completed, claim in enumerate(claims, start=1):
         passages = await retriever.search(claim.text, k=max(CUTOFFS))
         ranked = [passage.document.doc_id for passage in passages]
         gold = set(claim.evidence)
@@ -61,6 +62,7 @@ async def evaluate_retrieval(
                         "retrieved_doc_ids": ranked,
                     }
                 )
+        await report_progress("retrieval", completed, len(claims))
 
     metrics = {f"recall@{k}": recall_at_k(cases, k) for k in CUTOFFS}
     metrics["mrr"] = mean_reciprocal_rank(cases)

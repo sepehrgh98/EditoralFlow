@@ -103,8 +103,8 @@ Grammar matches a reported issue when replacing its exact source text with its s
 
 ```
 make eval-retrieval          # all ~300 dev claims, seconds, no LLM
-make eval                    # every eval on dev-100 with local models
-make eval ARGS="--limit 20"  # quick smoke run
+make eval                    # all stages (verifier uses dev-100)
+make eval ARGS="--limit 2"   # quick smoke run
 make eval-compare            # this run vs. baseline.json
 ```
 
@@ -125,6 +125,12 @@ From `backend/`, run `uv run python -m evals run grammar` for all 20 cases or ad
 `make eval` produces one combined scorecard. `ARGS="--limit N"` caps each model-based stage at its first N examples and leaves retrieval on the full dev split. `make eval-compare` compares the latest result by default. Set `ARGS="--scorecard /absolute/path/to/scorecard.json"` to review a saved run, or `ARGS="--stage retrieval"` to compare only retrieval. The initial four retrieval metrics allow an absolute drop of 0.01. A larger drop or a missing baseline metric exits with status 1.
 
 `make eval ARGS="--langsmith"` publishes the benchmark inputs, references, outputs and scores after the local JSON and Markdown files are written. Runs with the same examples reuse the LangSmith dataset, so they can be compared there. The upload path replays saved outputs in LangSmith without making additional model calls.
+
+### Local Evaluation panel
+
+Start the backend with `make dev` and open the frontend's **Evaluation** tab. The smoke test limits each model-based stage to two examples. The full run uses the complete evaluation datasets. Both search the full SciFact dev split. The panel shows stage progress, an elapsed time and stage estimate, completed stage scores, case details, and downloadable JSON and Markdown. Select a run from newest-first history to review it.
+
+The local development app serves a loopback-only evaluation API ([ADR 0017](../decisions/0017-local-evaluation-panel.md)). One panel run can be active at a time. The evaluator reports progress after each example and saves results after each stage under `backend/evals/results/panel/`. Cancelled and interrupted runs retain completed results. The container and production app factory continue to serve the product API.
 
 ### In CI
 
@@ -188,6 +194,7 @@ One commit at a time: explain before, explain module by module after, then stop 
 | 6 | **Grammar eval.** Seeded error-injection script and runner | Grammar recall/precision | done |
 | 7 | **Scorecard, compare and LangSmith.** Markdown report, `make eval-compare`, `--langsmith` | Readable scorecard and a LangSmith experiment | done |
 | 8 | **CI gate.** Retrieval eval in GitHub Actions against the baseline, only on pull requests targeting `main` | Red build if search gets worse | done |
+| 8a | **Local Evaluation panel.** Live progress, cancellation, saved history, stage results and downloads | Inspect active and past evaluation runs in the frontend | done |
 | 9 | **Full baseline run and docs.** Run everything, commit `baseline.json`, update `current-state.md`, roadmap, README results table, MAP | Phase 2 scorecard in the repo | planned |
 
 ## Done when
