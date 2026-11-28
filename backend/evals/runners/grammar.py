@@ -5,6 +5,7 @@ from collections.abc import Sequence
 from app.agents.grammar import GrammarAgent
 from app.models.review import Issue
 from evals.datasets import GrammarCase
+from evals.langsmith_upload import EvalExample
 
 
 def matches_edit(case: GrammarCase, issue: Issue) -> bool:
@@ -24,7 +25,12 @@ def matches_edit(case: GrammarCase, issue: Issue) -> bool:
     return False
 
 
-async def evaluate_grammar(agent: GrammarAgent, cases: Sequence[GrammarCase]) -> dict[str, object]:
+async def evaluate_grammar(
+    agent: GrammarAgent,
+    cases: Sequence[GrammarCase],
+    *,
+    examples: list[EvalExample] | None = None,
+) -> dict[str, object]:
     found = 0
     planted = 0
     reported = 0
@@ -52,6 +58,21 @@ async def evaluate_grammar(agent: GrammarAgent, cases: Sequence[GrammarCase]) ->
         unmatched = [
             issue.model_dump(mode="json") for index, issue in enumerate(issues) if index != matched
         ]
+        if examples is not None:
+            scores = {"grammar.precision": int(matched is not None) / len(issues)} if issues else {}
+            if case.edit is not None:
+                scores["grammar.recall"] = float(not missed)
+            examples.append(
+                {
+                    "inputs": {"example_id": f"grammar:{case.id}", "sentence": case.text},
+                    "reference": {
+                        "original": case.original,
+                        "edit": (case.edit.model_dump(mode="json") if case.edit else None),
+                    },
+                    "outputs": result.content.model_dump(mode="json"),
+                    "scores": scores,
+                }
+            )
         if missed or unmatched:
             errors.append(
                 {

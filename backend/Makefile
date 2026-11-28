@@ -1,4 +1,4 @@
-.PHONY: start stop restart rebuild logs ps dev data install hooks lint format typecheck test test-live check eval-retrieval
+.PHONY: start stop restart rebuild logs ps dev data install hooks lint format typecheck test test-live check eval-retrieval eval eval-compare
 
 # --- Docker ---
 start:
@@ -55,4 +55,10 @@ hooks:
 check: lint typecheck test
 
 eval-retrieval:
-	uv run python -m evals run retrieval
+	uv run python -m evals run retrieval $(ARGS)
+
+eval:
+	uv run python -m evals run all $(ARGS)
+
+eval-compare:
+	uv run python -m evals compare $(ARGS)

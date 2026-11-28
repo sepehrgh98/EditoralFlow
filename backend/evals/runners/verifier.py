@@ -9,6 +9,7 @@ from app.models.fact_check import Claim, Label, Verdict
 from app.retrieval.base import Passage, Retriever
 from app.retrieval.corpus import Corpus
 from evals.datasets import SciFactClaim
+from evals.langsmith_upload import EvalExample
 from evals.metrics import (
     CitationKey,
     abstention_rate,
@@ -121,6 +122,7 @@ async def evaluate_verifier(
     claims: Sequence[SciFactClaim],
     *,
     top_k: int,
+    examples: list[EvalExample] | None = None,
 ) -> dict[str, object]:
     gold_passages = {claim.id: _gold_passages(claim, corpus) for claim in claims}
     normal: list[Prediction] = []
@@ -134,6 +136,31 @@ async def evaluate_verifier(
                 Prediction(record, await verifier.verify(claim, gold_passages[record.id]))
             )
 
+    if examples is not None:
+        for mode, rows in (("normal", normal), ("oracle", oracle)):
+            for row in rows:
+                gold, predicted = _citation_keys(row)
+                scores = {f"verifier.{mode}.accuracy": float(row.claim.label == row.verdict.label)}
+                if gold:
+                    precision, recall = citation_precision_recall(gold, predicted)
+                    scores.update(
+                        {
+                            f"verifier.{mode}.citation_precision": precision,
+                            f"verifier.{mode}.citation_recall": recall,
+                        }
+                    )
+                examples.append(
+                    {
+                        "inputs": {
+                            "example_id": f"verifier:{mode}:{row.claim.id}",
+                            "claim": row.claim.text,
+                            "mode": mode,
+                        },
+                        "reference": {"label": row.claim.label, "citations": sorted(gold)},
+                        "outputs": row.verdict.model_dump(mode="json"),
+                        "scores": scores,
+                    }
+                )
     paired_normal = [row for row in normal if row.claim.evidence]
     return {
         "normal_all": _score(normal),

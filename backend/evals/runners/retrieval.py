@@ -5,6 +5,7 @@ from typing import TypedDict
 
 from app.retrieval.base import Retriever
 from evals.datasets import SciFactClaim
+from evals.langsmith_upload import EvalExample
 from evals.metrics import RetrievalCase, mean_reciprocal_rank, recall_at_k
 
 CUTOFFS = (1, 3, 10)
@@ -24,7 +25,10 @@ class RetrievalResult(TypedDict):
 
 
 async def evaluate_retrieval(
-    retriever: Retriever, claims: Sequence[SciFactClaim]
+    retriever: Retriever,
+    claims: Sequence[SciFactClaim],
+    *,
+    examples: list[EvalExample] | None = None,
 ) -> RetrievalResult:
     cases: list[RetrievalCase] = []
     misses: list[RetrievalMiss] = []
@@ -32,6 +36,21 @@ async def evaluate_retrieval(
         passages = await retriever.search(claim.text, k=max(CUTOFFS))
         ranked = [passage.document.doc_id for passage in passages]
         gold = set(claim.evidence)
+        if examples is not None:
+            case = [(ranked, gold)]
+            scores = (
+                {f"retrieval.recall@{k}": recall_at_k(case, k) for k in CUTOFFS} if gold else {}
+            )
+            if gold:
+                scores["retrieval.mrr"] = mean_reciprocal_rank(case)
+            examples.append(
+                {
+                    "inputs": {"example_id": f"retrieval:{claim.id}", "claim": claim.text},
+                    "reference": {"gold_doc_ids": sorted(gold)},
+                    "outputs": {"retrieved_doc_ids": ranked},
+                    "scores": scores,
+                }
+            )
         if gold:
             cases.append((ranked, gold))
             if gold.difference(ranked):

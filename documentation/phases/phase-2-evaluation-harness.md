@@ -122,6 +122,10 @@ From `backend/`, run `uv run python -m evals run extraction` for the extractor o
 
 From `backend/`, run `uv run python -m evals run grammar` for all 20 cases or add `--limit 5` for a smoke run. The JSON scorecard reports precision, recall, counts by error type, missed edits, and unmatched issues.
 
+`make eval` produces one combined scorecard. `ARGS="--limit N"` caps each model-based stage at its first N examples and leaves retrieval on the full dev split. `make eval-compare` compares the latest result by default. Set `ARGS="--scorecard /absolute/path/to/scorecard.json"` to review a saved run, or `ARGS="--stage retrieval"` to compare only retrieval. The initial four retrieval metrics allow an absolute drop of 0.01. A larger drop or a missing baseline metric exits with status 1.
+
+`make eval ARGS="--langsmith"` publishes the benchmark inputs, references, outputs and scores after the local JSON and Markdown files are written. Runs with the same examples reuse the LangSmith dataset, so they can be compared there. The upload path replays saved outputs in LangSmith without making additional model calls.
+
 ### In CI
 
 On every push and every pull request, alongside lint and unit tests:
@@ -183,7 +187,7 @@ One commit at a time: explain before, explain module by module after, then stop 
 | 4 | **Verifier eval with oracle mode and citations.** Prompt version strings added to agents | Verdict and citation scores, normal vs. oracle | done |
 | 5 | **Paragraphs, extraction and end-to-end evals.** Paragraph file, the judge, both runners | Claim recall/precision and end-to-end accuracy | done |
 | 6 | **Grammar eval.** Seeded error-injection script and runner | Grammar recall/precision | done |
-| 7 | **Scorecard, compare and LangSmith.** Markdown report, `make eval-compare`, `--langsmith` | Readable scorecard and a LangSmith experiment | planned |
+| 7 | **Scorecard, compare and LangSmith.** Markdown report, `make eval-compare`, `--langsmith` | Readable scorecard and a LangSmith experiment | done |
 | 8 | **CI gate.** Retrieval eval in GitHub Actions against the baseline, on every push and PR | Red build if search gets worse | planned |
 | 9 | **Full baseline run and docs.** Run everything, commit `baseline.json`, update `current-state.md`, roadmap, README results table, MAP | Phase 2 scorecard in the repo | planned |
 

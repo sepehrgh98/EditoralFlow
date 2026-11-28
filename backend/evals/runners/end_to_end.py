@@ -5,6 +5,7 @@ from collections.abc import Sequence
 from app.workflows.fact_check_graph import FactCheckGraph, run_fact_check
 from evals.datasets import Paragraph
 from evals.judge import ClaimJudge
+from evals.langsmith_upload import EvalExample
 
 
 async def evaluate_end_to_end(
@@ -13,6 +14,7 @@ async def evaluate_end_to_end(
     paragraphs: Sequence[Paragraph],
     *,
     max_concurrency: int,
+    examples: list[EvalExample] | None = None,
 ) -> dict[str, object]:
     correct = 0
     gold_count = 0
@@ -21,6 +23,7 @@ async def evaluate_end_to_end(
         response, _ = await run_fact_check(graph, paragraph.text, max_concurrency=max_concurrency)
         matches = await judge.match(paragraph, [result.claim for result in response.results])
         gold_count += len(paragraph.claims)
+        previous_correct = correct
         for index, gold in enumerate(paragraph.claims):
             prediction_index = matches.get(index)
             prediction = (
@@ -38,6 +41,21 @@ async def evaluate_end_to_end(
                         "predicted_claim": prediction.claim.text if prediction else None,
                     }
                 )
+        if examples is not None:
+            examples.append(
+                {
+                    "inputs": {"example_id": f"e2e:{paragraph.id}", "paragraph": paragraph.text},
+                    "reference": {
+                        "claims": [
+                            {"text": claim.text, "label": claim.label} for claim in paragraph.claims
+                        ],
+                    },
+                    "outputs": response.model_dump(mode="json"),
+                    "scores": {
+                        "e2e.accuracy": (correct - previous_correct) / len(paragraph.claims)
+                    },
+                }
+            )
     return {
         "gold_claims": gold_count,
         "correct_verdicts": correct,

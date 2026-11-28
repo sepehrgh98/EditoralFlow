@@ -5,10 +5,15 @@ from collections.abc import Sequence
 from app.agents.claim_extractor import ClaimExtractor
 from evals.datasets import Paragraph
 from evals.judge import ClaimJudge
+from evals.langsmith_upload import EvalExample
 
 
 async def evaluate_extraction(
-    extractor: ClaimExtractor, judge: ClaimJudge, paragraphs: Sequence[Paragraph]
+    extractor: ClaimExtractor,
+    judge: ClaimJudge,
+    paragraphs: Sequence[Paragraph],
+    *,
+    examples: list[EvalExample] | None = None,
 ) -> dict[str, object]:
     matched = 0
     predicted_count = 0
@@ -27,6 +32,23 @@ async def evaluate_extraction(
             for index, claim in enumerate(predictions)
             if index not in matched_predictions
         ]
+        if examples is not None:
+            examples.append(
+                {
+                    "inputs": {
+                        "example_id": f"extraction:{paragraph.id}",
+                        "paragraph": paragraph.text,
+                    },
+                    "reference": {"claims": [claim.text for claim in paragraph.claims]},
+                    "outputs": {"claims": [claim.model_dump(mode="json") for claim in predictions]},
+                    "scores": {
+                        "extraction.precision": len(matches) / len(predictions)
+                        if predictions
+                        else 0.0,
+                        "extraction.recall": len(matches) / len(paragraph.claims),
+                    },
+                }
+            )
         if missed or extra:
             errors.append(
                 {"paragraph_id": paragraph.id, "missed_claim_ids": missed, "extra": extra}

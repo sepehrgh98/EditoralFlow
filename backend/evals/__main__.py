@@ -2,16 +2,17 @@
 
 import argparse
 import asyncio
+import json
 import subprocess
 from collections import Counter
 from pathlib import Path
 
-from langsmith import tracing_context
+from langsmith import Client, tracing_context
 
 from app.agents.claim_extractor import ClaimExtractor
 from app.agents.grammar import GrammarAgent
 from app.agents.verifier import Verifier
-from app.core.config import DEFAULT_CORPUS_PATH, Settings
+from app.core.config import Settings
 from app.llm.base import LLMError
 from app.llm.factory import build_llm_client
 from app.retrieval.bm25 import BM25Retriever
@@ -19,9 +20,6 @@ from app.retrieval.corpus import CorpusError, load_corpus
 from app.workflows.fact_check_graph import build_fact_check_graph
 from evals.datasets import (
     DEV_PATH,
-    GrammarCase,
-    Paragraph,
-    SciFactClaim,
     load_grammar_cases,
     load_paragraphs,
     load_scifact_dev,
@@ -29,12 +27,28 @@ from evals.datasets import (
 )
 from evals.judge import PROMPT_VERSION as JUDGE_PROMPT_VERSION
 from evals.judge import ClaimJudge, check_judge
-from evals.report import RetrievalScorecard, write_scorecard
+from evals.langsmith_upload import EvalExample, upload_experiment
+from evals.report import (
+    BASELINE_PATH,
+    compare,
+    format_comparison,
+    latest_scorecard,
+    metric_values,
+    write_scorecard,
+)
 from evals.runners.end_to_end import evaluate_end_to_end
 from evals.runners.extraction import evaluate_extraction
 from evals.runners.grammar import evaluate_grammar
 from evals.runners.retrieval import evaluate_retrieval
 from evals.runners.verifier import evaluate_verifier
+
+STAGES = {
+    "retrieval": "score BM25 on the full SciFact dev split",
+    "verifier": "score verdicts and citations on dev-100",
+    "extraction": "score claim extraction on SciFact paragraphs",
+    "e2e": "score the full fact-check graph on SciFact paragraphs",
+    "grammar": "score the grammar agent on sentences with planted edits",
+}
 
 
 def positive_limit(text: str) -> int:
@@ -50,43 +64,50 @@ def main(argv: list[str] | None = None) -> None:
     commands.add_parser("datasets", help="show SciFact dev and dev-100 label counts")
     run = commands.add_parser("run", help="run an evaluation")
     evaluations = run.add_subparsers(dest="evaluation", required=True)
-    evaluations.add_parser("retrieval", help="score BM25 on the full SciFact dev split")
-    verifier = evaluations.add_parser("verifier", help="score verdicts and citations on dev-100")
-    verifier.add_argument("--limit", type=int, choices=range(1, 101), metavar="1..100")
-    for name, description in (
-        ("extraction", "score claim extraction on SciFact paragraphs"),
-        ("e2e", "score the full fact-check graph on SciFact paragraphs"),
-        ("grammar", "score the grammar agent on sentences with planted edits"),
-    ):
+    for name, description in {"all": "run all five evaluations", **STAGES}.items():
         evaluation = evaluations.add_parser(name, help=description)
-        evaluation.add_argument("--limit", type=positive_limit, metavar="N")
+        if name != "retrieval":
+            evaluation.add_argument("--limit", type=positive_limit, metavar="N")
+        evaluation.add_argument(
+            "--langsmith", action="store_true", help="upload a LangSmith experiment"
+        )
+
+    comparison = commands.add_parser("compare", help="compare a scorecard with the baseline")
+    comparison.add_argument("--scorecard", type=Path, help="defaults to the latest local scorecard")
+    comparison.add_argument("--baseline", type=Path, default=BASELINE_PATH)
+    comparison.add_argument("--stage", choices=STAGES, help="compare one stage only")
     commands.add_parser("check-judge", help="compare the claim judge with 20 hand-labeled pairs")
     args = parser.parse_args(argv)
 
     try:
-        if args.command == "check-judge":
-            run_judge_check()
-            return
-        if args.command == "run" and args.evaluation == "grammar":
-            run_grammar(load_grammar_cases()[: args.limit])
-            return
-        dev = load_scifact_dev()
-        if args.command == "run" and args.evaluation in ("extraction", "e2e"):
-            run_paragraph_eval(args.evaluation, load_paragraphs(dev)[: args.limit])
-            return
-        if args.command == "run" and args.evaluation == "retrieval":
-            run_retrieval(dev)
-            return
-        dev100 = select_dev100(dev)
-        if args.command == "run":
-            run_verifier(dev100[: args.limit])
-            return
+        if args.command == "compare":
+            current = args.scorecard or latest_scorecard()
+            rows = compare(
+                json.loads(args.baseline.read_text(encoding="utf-8")),
+                json.loads(current.read_text(encoding="utf-8")),
+                stage=args.stage,
+            )
+            print(format_comparison(rows))
+            if any(row.status in ("missing", "regression") for row in rows):
+                raise SystemExit(1)
+        elif args.command == "run":
+            asyncio.run(
+                run_evaluation(args.evaluation, getattr(args, "limit", None), args.langsmith)
+            )
+        elif args.command == "check-judge":
+            asyncio.run(run_judge_check())
+        else:
+            print_datasets()
     except FileNotFoundError as exc:
         hint = " Run `make data` to install SciFact." if exc.filename == str(DEV_PATH) else ""
         parser.error(f"{exc}.{hint}")
-    except (CorpusError, LLMError, ValueError, subprocess.CalledProcessError) as exc:
+    except (CorpusError, LLMError, ValueError, RuntimeError, subprocess.CalledProcessError) as exc:
         parser.error(str(exc))
 
+
+def print_datasets() -> None:
+    dev = load_scifact_dev()
+    dev100 = select_dev100(dev)
     print(
         f"{'Dataset':<12} {'Total':>5} {'supported':>10} "
         f"{'contradicted':>13} {'not_enough_info':>16}"
@@ -105,139 +126,146 @@ def git_revision() -> str:
     ).strip()
 
 
-def run_retrieval(claims: list[SciFactClaim]) -> None:
-    git_commit = git_revision()
-    result = asyncio.run(evaluate_retrieval(BM25Retriever(load_corpus()), claims))
-    scorecard: RetrievalScorecard = {
-        "dataset": "scifact-dev",
-        "retriever": "bm25",
-        "git_commit": git_commit,
-        **result,
-    }
-    path = write_scorecard(scorecard)
-    print(f"SciFact dev / BM25 ({result['claims_scored']} of {len(claims)} claims scored)")
-    for name, value in result["metrics"].items():
-        print(f"{name}: {value:.4f}")
-    print(f"Scorecard: {path}")
-
-
-def run_verifier(claims: list[SciFactClaim]) -> None:
-    settings = Settings(ollama_temperature=0, ollama_seed=42)
-    corpus = load_corpus(DEFAULT_CORPUS_PATH)
-    verifier = Verifier(build_llm_client(settings))
-    local = settings.llm_provider == "ollama"
-    model = settings.ollama_strong_model if local else settings.anthropic_strong_model
-    git_commit = git_revision()
-    with tracing_context(enabled=False):
-        result = asyncio.run(
-            evaluate_verifier(
-                verifier, BM25Retriever(corpus), corpus, claims, top_k=settings.fact_check_top_k
-            )
-        )
-    path = write_scorecard(
-        {
-            "dataset": "scifact-dev-100",
-            "sample_size": len(claims),
-            "git_commit": git_commit,
-            "retriever": "bm25",
-            "top_k": settings.fact_check_top_k,
-            "provider": settings.llm_provider,
-            "model": model,
-            "prompt_version": verifier.prompt_version,
-            "temperature": settings.ollama_temperature if local else None,
-            "seed": settings.ollama_seed if local else None,
-            **result,
-        }
-    )
-    print(f"Verifier scorecard ({len(claims)} claims): {path}")
-
-
-def paragraph_model_config(settings: Settings) -> dict[str, object]:
+def model_config(settings: Settings) -> dict[str, object]:
     local = settings.llm_provider == "ollama"
     return {
         "provider": settings.llm_provider,
         "strong_model": settings.ollama_strong_model if local else settings.anthropic_strong_model,
+        "fast_model": settings.ollama_fast_model if local else settings.anthropic_fast_model,
         "temperature": settings.ollama_temperature if local else None,
         "seed": settings.ollama_seed if local else None,
         "thinking": settings.ollama_think if local else None,
-        "judge_prompt_version": JUDGE_PROMPT_VERSION,
     }
 
 
-def run_judge_check() -> None:
+async def run_judge_check() -> None:
     settings = Settings(ollama_temperature=0, ollama_seed=42)
     with tracing_context(enabled=False):
-        result = asyncio.run(check_judge(ClaimJudge(build_llm_client(settings))))
+        result = await check_judge(ClaimJudge(build_llm_client(settings)))
     path = write_scorecard(
-        {**paragraph_model_config(settings), "git_commit": git_revision(), **result}
+        {
+            "evaluation": "judge",
+            **model_config(settings),
+            "judge_prompt_version": JUDGE_PROMPT_VERSION,
+            "git_commit": git_revision(),
+            **result,
+        }
     )
     print(f"Judge agreement: {result['agreement']}")
     print(f"Scorecard: {path}")
 
 
-def run_paragraph_eval(evaluation: str, paragraphs: list[Paragraph]) -> None:
+async def run_evaluation(evaluation: str, limit: int | None, publish: bool) -> None:
+    stages = list(STAGES) if evaluation == "all" else [evaluation]
+    config = {"git_commit": git_revision(), "evaluation": evaluation}
+    examples: list[EvalExample] | None = [] if publish else None
+    with tracing_context(enabled=False):
+        results = await evaluate_stages(stages, limit, examples)
+    scorecard = {**config, **({"stages": results} if evaluation == "all" else results[evaluation])}
+    path = write_scorecard(scorecard)
+    for name, value in metric_values(scorecard).items():
+        print(f"{name}: {value:.4f}")
+    print(f"Scorecard: {path}")
+    print(f"Markdown: {path.with_suffix('.md')}")
+
+    if examples is not None:
+        try:
+            name = await upload_experiment(Client(), examples, metric_values(scorecard), config)
+        except Exception as exc:
+            raise RuntimeError(
+                f"LangSmith upload failed. Local scorecard saved at {path}. {exc}"
+            ) from exc
+        print(f"LangSmith experiment: {name}")
+
+
+async def evaluate_stages(
+    stages: list[str], limit: int | None, examples: list[EvalExample] | None
+) -> dict[str, dict[str, object]]:
+    results: dict[str, dict[str, object]] = {}
+    dev = load_scifact_dev() if stages != ["grammar"] else []
+    corpus = load_corpus() if set(stages) & {"retrieval", "verifier", "e2e"} else None
+    retriever = BM25Retriever(corpus) if corpus is not None else None
+    if "retrieval" in stages:
+        assert retriever is not None
+        results["retrieval"] = {
+            "dataset": "scifact-dev",
+            "retriever": "bm25",
+            **await evaluate_retrieval(retriever, dev, examples=examples),
+        }
+    if stages == ["retrieval"]:
+        return results
+
     settings = Settings(ollama_temperature=0, ollama_seed=42)
     llm = build_llm_client(settings)
-    judge = ClaimJudge(llm)
-    local = settings.llm_provider == "ollama"
-    config = {
-        **paragraph_model_config(settings),
-        "evaluation": evaluation,
-        "dataset": "scifact-paragraphs",
-        "sample_size": len(paragraphs),
-        "git_commit": git_revision(),
-        "fast_model": settings.ollama_fast_model if local else settings.anthropic_fast_model,
-        "extractor_prompt_version": ClaimExtractor.prompt_version,
-        "max_claims": settings.fact_check_max_claims,
-    }
-    with tracing_context(enabled=False):
-        if evaluation == "extraction":
+    config = model_config(settings)
+    if "verifier" in stages:
+        assert corpus is not None and retriever is not None
+        claims = select_dev100(dev)[:limit]
+        results["verifier"] = {
+            **config,
+            "dataset": "scifact-dev-100",
+            "sample_size": len(claims),
+            "retriever": "bm25",
+            "top_k": settings.fact_check_top_k,
+            "prompt_version": Verifier.prompt_version,
+            **await evaluate_verifier(
+                Verifier(llm),
+                retriever,
+                corpus,
+                claims,
+                top_k=settings.fact_check_top_k,
+                examples=examples,
+            ),
+        }
+    if set(stages) & {"extraction", "e2e"}:
+        paragraphs = load_paragraphs(dev)[:limit]
+        judge = ClaimJudge(llm)
+        paragraph_config = {
+            **config,
+            "dataset": "scifact-paragraphs",
+            "sample_size": len(paragraphs),
+            "extractor_prompt_version": ClaimExtractor.prompt_version,
+            "judge_prompt_version": JUDGE_PROMPT_VERSION,
+            "max_claims": settings.fact_check_max_claims,
+        }
+        if "extraction" in stages:
             extractor = ClaimExtractor(llm, max_claims=settings.fact_check_max_claims)
-            result = asyncio.run(evaluate_extraction(extractor, judge, paragraphs))
-        else:
-            corpus = load_corpus(DEFAULT_CORPUS_PATH)
+            results["extraction"] = {
+                **paragraph_config,
+                **await evaluate_extraction(extractor, judge, paragraphs, examples=examples),
+            }
+        if "e2e" in stages:
+            assert retriever is not None
             graph = build_fact_check_graph(
                 llm,
-                BM25Retriever(corpus),
+                retriever,
                 top_k=settings.fact_check_top_k,
                 max_claims=settings.fact_check_max_claims,
             )
-            result = asyncio.run(
-                evaluate_end_to_end(
-                    graph, judge, paragraphs, max_concurrency=settings.fact_check_max_concurrency
-                )
-            )
-            config.update(
-                retriever="bm25",
-                top_k=settings.fact_check_top_k,
-                verifier_prompt_version=Verifier.prompt_version,
-            )
-    path = write_scorecard({**config, **result})
-    print(f"{evaluation} scorecard ({len(paragraphs)} paragraphs): {path}")
-
-
-def run_grammar(cases: list[GrammarCase]) -> None:
-    settings = Settings(ollama_temperature=0, ollama_seed=42)
-    agent = GrammarAgent(build_llm_client(settings))
-    local = settings.llm_provider == "ollama"
-    git_commit = git_revision()
-    with tracing_context(enabled=False):
-        result = asyncio.run(evaluate_grammar(agent, cases))
-    path = write_scorecard(
-        {
-            "evaluation": "grammar",
+            results["e2e"] = {
+                **paragraph_config,
+                "retriever": "bm25",
+                "top_k": settings.fact_check_top_k,
+                "max_concurrency": settings.fact_check_max_concurrency,
+                "verifier_prompt_version": Verifier.prompt_version,
+                **await evaluate_end_to_end(
+                    graph,
+                    judge,
+                    paragraphs,
+                    max_concurrency=settings.fact_check_max_concurrency,
+                    examples=examples,
+                ),
+            }
+    if "grammar" in stages:
+        cases = load_grammar_cases()[:limit]
+        results["grammar"] = {
+            **config,
             "dataset": "scifact-grammar-cases",
             "sample_size": len(cases),
-            "git_commit": git_commit,
-            "provider": settings.llm_provider,
-            "model": settings.ollama_fast_model if local else settings.anthropic_fast_model,
-            "prompt_version": agent.prompt_version,
-            "temperature": settings.ollama_temperature if local else None,
-            "seed": settings.ollama_seed if local else None,
-            **result,
+            "prompt_version": GrammarAgent.prompt_version,
+            **await evaluate_grammar(GrammarAgent(llm), cases, examples=examples),
         }
-    )
-    print(f"Grammar scorecard ({len(cases)} cases): {path}")
+    return results
 
 
 if __name__ == "__main__":
