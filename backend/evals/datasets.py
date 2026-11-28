@@ -3,8 +3,9 @@
 import json
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Literal, Self
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from app.core.config import DEFAULT_CORPUS_PATH
 from app.models.fact_check import Label
@@ -116,3 +117,56 @@ def load_paragraphs(dev: list[SciFactClaim], path: Path = PARAGRAPHS_PATH) -> li
             except (KeyError, ValueError) as exc:
                 raise ValueError(f"{path}:{line_number}: invalid paragraph: {exc}") from exc
     return paragraphs
+
+
+GrammarErrorKind = Literal["agreement", "tense", "article", "spelling"]
+GRAMMAR_CASES_PATH = DEV100_IDS_PATH.with_name("grammar_cases.jsonl")
+
+
+class GrammarEdit(BaseModel):
+    kind: GrammarErrorKind
+    start: int = Field(ge=0)
+    end: int = Field(gt=0)
+    incorrect: str = Field(min_length=1)
+    correction: str = Field(min_length=1)
+
+
+class GrammarCase(BaseModel):
+    id: str = Field(min_length=1)
+    source_doc_id: str
+    source_sentence_index: int = Field(ge=0)
+    original: str = Field(min_length=1)
+    text: str = Field(min_length=1)
+    edit: GrammarEdit | None = None
+
+    @model_validator(mode="after")
+    def validate_edit(self) -> Self:
+        edit = self.edit
+        if edit is None:
+            if self.text != self.original:
+                raise ValueError("clean case must match its original sentence")
+            return self
+        if (
+            edit.end != edit.start + len(edit.incorrect)
+            or self.text[edit.start : edit.end] != edit.incorrect
+            or edit.incorrect == edit.correction
+            or self.text[: edit.start] + edit.correction + self.text[edit.end :] != self.original
+        ):
+            raise ValueError("recorded edit must restore the original sentence")
+        return self
+
+
+def load_grammar_cases(path: Path = GRAMMAR_CASES_PATH) -> list[GrammarCase]:
+    cases: list[GrammarCase] = []
+    seen: set[str] = set()
+    with path.open(encoding="utf-8") as source:
+        for line_number, line in enumerate(source, start=1):
+            try:
+                case = GrammarCase.model_validate_json(line)
+                if case.id in seen:
+                    raise ValueError(f"duplicate grammar case ID {case.id}")
+                seen.add(case.id)
+                cases.append(case)
+            except ValueError as exc:
+                raise ValueError(f"{path}:{line_number}: invalid grammar case: {exc}") from exc
+    return cases

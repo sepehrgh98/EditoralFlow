@@ -9,6 +9,7 @@ from pathlib import Path
 from langsmith import tracing_context
 
 from app.agents.claim_extractor import ClaimExtractor
+from app.agents.grammar import GrammarAgent
 from app.agents.verifier import Verifier
 from app.core.config import DEFAULT_CORPUS_PATH, Settings
 from app.llm.base import LLMError
@@ -18,8 +19,10 @@ from app.retrieval.corpus import CorpusError, load_corpus
 from app.workflows.fact_check_graph import build_fact_check_graph
 from evals.datasets import (
     DEV_PATH,
+    GrammarCase,
     Paragraph,
     SciFactClaim,
+    load_grammar_cases,
     load_paragraphs,
     load_scifact_dev,
     select_dev100,
@@ -29,6 +32,7 @@ from evals.judge import ClaimJudge, check_judge
 from evals.report import RetrievalScorecard, write_scorecard
 from evals.runners.end_to_end import evaluate_end_to_end
 from evals.runners.extraction import evaluate_extraction
+from evals.runners.grammar import evaluate_grammar
 from evals.runners.retrieval import evaluate_retrieval
 from evals.runners.verifier import evaluate_verifier
 
@@ -52,6 +56,7 @@ def main(argv: list[str] | None = None) -> None:
     for name, description in (
         ("extraction", "score claim extraction on SciFact paragraphs"),
         ("e2e", "score the full fact-check graph on SciFact paragraphs"),
+        ("grammar", "score the grammar agent on sentences with planted edits"),
     ):
         evaluation = evaluations.add_parser(name, help=description)
         evaluation.add_argument("--limit", type=positive_limit, metavar="N")
@@ -61,6 +66,9 @@ def main(argv: list[str] | None = None) -> None:
     try:
         if args.command == "check-judge":
             run_judge_check()
+            return
+        if args.command == "run" and args.evaluation == "grammar":
+            run_grammar(load_grammar_cases()[: args.limit])
             return
         dev = load_scifact_dev()
         if args.command == "run" and args.evaluation in ("extraction", "e2e"):
@@ -206,6 +214,30 @@ def run_paragraph_eval(evaluation: str, paragraphs: list[Paragraph]) -> None:
             )
     path = write_scorecard({**config, **result})
     print(f"{evaluation} scorecard ({len(paragraphs)} paragraphs): {path}")
+
+
+def run_grammar(cases: list[GrammarCase]) -> None:
+    settings = Settings(ollama_temperature=0, ollama_seed=42)
+    agent = GrammarAgent(build_llm_client(settings))
+    local = settings.llm_provider == "ollama"
+    git_commit = git_revision()
+    with tracing_context(enabled=False):
+        result = asyncio.run(evaluate_grammar(agent, cases))
+    path = write_scorecard(
+        {
+            "evaluation": "grammar",
+            "dataset": "scifact-grammar-cases",
+            "sample_size": len(cases),
+            "git_commit": git_commit,
+            "provider": settings.llm_provider,
+            "model": settings.ollama_fast_model if local else settings.anthropic_fast_model,
+            "prompt_version": agent.prompt_version,
+            "temperature": settings.ollama_temperature if local else None,
+            "seed": settings.ollama_seed if local else None,
+            **result,
+        }
+    )
+    print(f"Grammar scorecard ({len(cases)} cases): {path}")
 
 
 if __name__ == "__main__":

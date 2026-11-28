@@ -67,6 +67,8 @@ The committed sample IDs were selected once with Python 3.12 using `Random(42).s
 
 The committed paragraph set contains 16 short paragraphs with two SciFact dev claim occurrences each. Sentence entries mark checkable claims by SciFact ID and record their gold label. The other sentences are opinions, transitions, or questions.
 
+The grammar set uses seed 42 to select and shuffle 16 single-edit examples and four clean controls from reviewed SciFact abstract sentences. Each error category has four examples. After `make data`, regenerate the committed file from `backend/` with `uv run python -m scripts.make_grammar_cases`.
+
 ## Metrics
 
 | Step | Metric | Plain question | LLM? |
@@ -95,6 +97,8 @@ The judge agreed with all 20 hand-labeled pairs in the initial spot check using 
 
 Matching uses each extracted claim and each gold claim at most once. Extraction precision and recall use the total counts across the selected paragraphs. End-to-end verdict accuracy divides correct verdicts by all gold claim occurrences, including gold claims the graph missed.
 
+Grammar matches a reported issue when replacing its exact source text with its suggestion restores the clean sentence at the planted edit. Each planted edit earns credit once. All reports count toward the precision denominator, including duplicates and reports on clean controls. Review unmatched reports for other valid edits.
+
 ## How it runs
 
 ```
@@ -115,6 +119,8 @@ The first BM25 baseline searched all 300 dev claims and scored the 188 with gold
 Run `uv run python -m evals run verifier` from `backend/` with a configured model. Add `--limit 2` for a smoke run on the first two dev-100 claims. The JSON scorecard includes normal verdict scores for the entire sample and a paired normal/oracle comparison on claims with gold evidence. Both paired modes average per-claim citation precision and recall against the union of gold rationale sentences. The scorecard lists verdict and citation mismatches by claim ID and records the prompt version, provider, model, sampling settings and BM25 depth.
 
 From `backend/`, run `uv run python -m evals run extraction` for the extractor or `uv run python -m evals run e2e` for the full fact-check graph. Add `--limit 1` to either command to score the first paragraph. Both write JSON scorecards with claim-level errors.
+
+From `backend/`, run `uv run python -m evals run grammar` for all 20 cases or add `--limit 5` for a smoke run. The JSON scorecard reports precision, recall, counts by error type, missed edits, and unmatched issues.
 
 ### In CI
 
@@ -176,7 +182,7 @@ One commit at a time: explain before, explain module by module after, then stop 
 | 3 | **Retrieval eval and first baseline.** Runner, scorecard writer, `make eval-retrieval` | First real number: BM25 recall@3 on SciFact dev | done |
 | 4 | **Verifier eval with oracle mode and citations.** Prompt version strings added to agents | Verdict and citation scores, normal vs. oracle | done |
 | 5 | **Paragraphs, extraction and end-to-end evals.** Paragraph file, the judge, both runners | Claim recall/precision and end-to-end accuracy | done |
-| 6 | **Grammar eval.** Seeded error-injection script and runner | Grammar recall/precision | planned |
+| 6 | **Grammar eval.** Seeded error-injection script and runner | Grammar recall/precision | done |
 | 7 | **Scorecard, compare and LangSmith.** Markdown report, `make eval-compare`, `--langsmith` | Readable scorecard and a LangSmith experiment | planned |
 | 8 | **CI gate.** Retrieval eval in GitHub Actions against the baseline, on every push and PR | Red build if search gets worse | planned |
 | 9 | **Full baseline run and docs.** Run everything, commit `baseline.json`, update `current-state.md`, roadmap, README results table, MAP | Phase 2 scorecard in the repo | planned |
