@@ -7,7 +7,7 @@ updated: 2026-11-29
 
 # Current state
 
-Snapshot during Phase 3, after the Checker fix. The frontend offers one Review workflow for grammar and style. When fact-checking is enabled in review, it also displays highlighted draft sentences and citations. The API exposes standalone fact-checking through `POST /fact-check`.
+Snapshot during Phase 3, after the Checker fix and embedder. The frontend offers one Review workflow for grammar and style. When fact-checking is enabled in review, it also displays highlighted draft sentences and citations. The API exposes standalone fact-checking through `POST /fact-check`.
 
 With LangSmith tracing enabled in the backend process, the graph run is named `EditoralFlow Review`. Traces include full inputs, outputs and error messages (ADR 0012), plus span metadata such as claim ID, retrieved documents, model, latency, verdict and citation IDs. Search, verification and structured model calls add child spans under the graph nodes.
 
@@ -68,6 +68,7 @@ Paste an article in the frontend; a grammar agent and a style agent review it in
 | `backend/app/retrieval/corpus.py` | `Document` (doc id, title, numbered sentences), `Corpus` (count, iterate, lookup by id), `load_corpus(path)` for SciFact-format files; clear errors for a missing or broken file |
 | `backend/app/retrieval/base.py` | `Passage` (document + score) and the async `Retriever` interface: `search(query, k)` |
 | `backend/app/retrieval/bm25.py` | `BM25Retriever` (`bm25s` + English stemming, stopwords dropped), title + abstract indexed in memory (about 0.35 s for 5,183 abstracts); returns up to k passages with score > 0 |
+| `backend/app/retrieval/embeddings.py` | `Embedder` runs BGE Small on CPU via the optional `embeddings` dependency extra. It returns normalized 384-dimensional vectors by default, batches paper text and prefixes queries for passage search. |
 | `backend/evals/web.py`, `progress.py`, `spend.py` | Local evaluation API, progress and spend callbacks, cancellation and persisted run history. `spend.py` adds up each stage's LLM usage through the `usage_listener` hook in `app/llm/base.py`, so the panel shows live and per-run estimated cost. The development app wraps the product app |
 | `frontend/src/app/evaluation/page.tsx` | Evaluation controls, run history, live stage progress, scores and case details |
 | `backend/scripts/make_grammar_cases.py` | Regenerates the committed grammar cases from reviewed SciFact source sentences with seed 42 |
@@ -79,7 +80,7 @@ Paste an article in the frontend; a grammar agent and a style agent review it in
 | `backend/app/workflows/fact_check_state.py` | `FactCheckState` (`results` and `usage` reducers) and the per-claim `ClaimState` |
 | `backend/app/workflows/fact_check_graph.py` | Fact-check graph: `extract_claims` -> `Send` one `check_claim` (retrieve -> verify) per claim -> `collect` (claim order, summary log); `build_fact_check_graph(llm, retriever, top_k=3, max_claims=20)`, `run_fact_check(graph, article, max_concurrency=4)` |
 | `backend/evals/` | Offline evaluation package. `datasets.py` loads the SciFact dev answer key and selects dev-100 using `data/dev100_ids.json`. `__main__.py` provides the datasets command. `metrics.py` computes retrieval, verdict and citation scores from supplied data. `runners/retrieval.py` scores BM25 rankings, `runners/verifier.py` scores normal and oracle verdicts and citations, `runners/extraction.py` and `runners/end_to_end.py` grade paragraphs using `judge.py`, `runners/grammar.py` scores planted edits, and `report.py` writes JSON and Markdown scorecards and compares metrics, and `langsmith_upload.py` publishes completed runs on request |
-| `backend/tests/` | pytest suite (config, fake, Ollama, Anthropic, factory, pricing, agent, graph and API tests); `fixtures/scifact_corpus.jsonl` is a 5-abstract fictional corpus used instead of the download; `fakes.py` holds `FakeLLM` (canned answers in order or from a responder function, schema validation, call recording); async tests via pytest-asyncio |
+| `backend/tests/` | pytest suite (config, fake, Ollama, Anthropic, factory, pricing, agent, graph and API tests); `fixtures/scifact_corpus.jsonl` is a 5-abstract fictional corpus used instead of the download; `fakes.py` holds a deterministic `FakeEmbedder` and `FakeLLM` (canned answers in order or from a responder function, schema validation, call recording); async tests via pytest-asyncio |
 | `backend/.env.example` | Every setting with defaults and comments |
 | `backend/pyproject.toml`, `uv.lock`, `.python-version` | Dependencies and ruff/pyright/pytest config, managed by uv; Python pinned to 3.12 to match the Docker image |
 | `backend/Dockerfile`, `docker-compose.yml` | Backend image installed from the lock; Compose points `OLLAMA_HOST` at the Mac (`host.docker.internal`), since Ollama runs natively for GPU access |

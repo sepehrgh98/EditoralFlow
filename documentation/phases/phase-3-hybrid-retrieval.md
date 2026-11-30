@@ -65,7 +65,7 @@ A small model turns text into 384 numbers (its location on a map of meaning). Pa
 **Fingerprint the library once** with `make embed` (`scripts/embed_corpus.py`):
 
 1. Read the 5,183 SciFact papers; join title and abstract, as BM25 does.
-2. Embed with `BAAI/bge-small-en-v1.5` (sentence-transformers, about 130 MB, CPU). Up to 512 tokens; longer abstracts are truncated.
+2. Embed with `BAAI/bge-small-en-v1.5` (sentence-transformers, about 130 MB, CPU). Up to 512 tokens; longer abstracts are truncated. The embedder uses the optional `embeddings` dependency extra, so BM25-only installs and fake-based unit tests can use the base environment. A CPU smoke check returned normalized 384-dimensional vectors and ranked a paraphrase above an unrelated sentence (cosine 0.776 vs. 0.344).
 3. Store each vector with its paper ID in a Qdrant collection named after the model (e.g. `scifact__bge-small-en-v1.5`), so vectors from different models never mix.
 
 **Search per claim:** embed the claim with the bge query prefix ("Represent this sentence for searching relevant passages: ", applied inside the retriever), ask Qdrant for the nearest 20, return `Passage` objects. Class: `VectorRetriever`.
@@ -164,7 +164,7 @@ One commit at a time: explain before, explain module by module after, then stop 
 | # | Commit | Visible result | Status |
 | --- | --- | --- | --- |
 | 1 | **Checker fix.** New verifier prompt with train-split examples, version bump, verifier eval rerun in normal and oracle mode | Before/after: accuracy, abstention, flip rate, citation P/R | done (Claude comparison deferred to phase end) |
-| 2 | **Embeddings.** `Embedder` with the bge query prefix; fake embedder for tests | Unit tests; similar sentences score high | planned |
+| 2 | **Embeddings.** `Embedder` with the bge query prefix; fake embedder for tests | Unit tests; similar sentences score high | done |
 | 3 | **Qdrant and `make embed`.** Compose service, embed script, `VectorRetriever` | First meaning-search numbers via the retrieval eval | planned |
 | 4 | **Hybrid with RRF.** `reciprocal_rank_fusion()`, concurrent `HybridRetriever` | Worked-example test passes; hybrid numbers | planned |
 | 5 | **Reranker.** `CrossEncoderReranker`, `RerankingRetriever` | bm25_rerank and hybrid_rerank numbers with time per claim | planned |

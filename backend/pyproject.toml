@@ -18,6 +18,11 @@ dependencies = [
     "uvicorn>=0.48",
 ]
 
+[project.optional-dependencies]
+embeddings = [
+    "sentence-transformers>=5.1,<6",
+]
+
 [dependency-groups]
 dev = [
     "pre-commit>=4.0",
