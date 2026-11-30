@@ -7,7 +7,7 @@ updated: 2026-11-29
 
 # Current state
 
-Snapshot after Phase 2 (evaluation harness). The frontend offers one Review workflow for grammar and style. When fact-checking is enabled in review, it also displays highlighted draft sentences and citations. The API exposes standalone fact-checking through `POST /fact-check`.
+Snapshot during Phase 3, after the Checker fix. The frontend offers one Review workflow for grammar and style. When fact-checking is enabled in review, it also displays highlighted draft sentences and citations. The API exposes standalone fact-checking through `POST /fact-check`.
 
 With LangSmith tracing enabled in the backend process, the graph run is named `EditoralFlow Review`. Traces include full inputs, outputs and error messages (ADR 0012), plus span metadata such as claim ID, retrieved documents, model, latency, verdict and citation IDs. Search, verification and structured model calls add child spans under the graph nodes.
 
@@ -17,7 +17,7 @@ From `backend/`, run `uv run python -m evals datasets` after `make data` to see 
 
 `make eval-retrieval` uses the production BM25 retriever on SciFact dev and writes JSON and Markdown scorecards under `backend/evals/results/`.
 
-The verifier evaluation CLI also runs the production verifier with BM25 results and with gold abstracts on SciFact dev-100. Its JSON scorecard contains paired verdict and citation metrics. Agent prompt versions are explicit class attributes. Verifier evals use temperature zero and seed 42 with Ollama. Anthropic uses provider sampling defaults.
+The verifier evaluation CLI also runs the production verifier with BM25 results and with gold abstracts on SciFact dev-100. Its JSON scorecard contains paired verdict and citation metrics. Agent prompt versions are explicit class attributes. Verifier prompt version 2 uses six worked examples from SciFact train and tells the model to cite only the sentences that carry evidence. Verifier evals use temperature zero and seed 42 with Ollama. Anthropic uses provider sampling defaults.
 
 The extraction and end-to-end evaluation commands use 16 committed SciFact paragraphs. The first grades claim coverage and precision. The second grades verdicts from the full fact-check graph, counting missed gold claims as wrong. Both use the same one-to-one claim judge.
 
@@ -92,7 +92,7 @@ Paste an article in the frontend; a grammar agent and a style agent review it in
 
 ## Known weaknesses
 
-- The verifier over-abstains: in the baseline, 12 of its 18 wrong verdicts on dev-100 were "not enough info" when the evidence settled the claim, including with gold abstracts. Its sentence-level citations are loose (precision near 50%).
+- The verifier over-abstains: in the baseline, 12 of its 18 wrong verdicts on dev-100 were "not enough info" when the evidence settled the claim, and oracle mode abstained on 15 of 70 claims with gold evidence. See the [Phase 3 Checker fix](../phases/phase-3-hybrid-retrieval.md#step-0-the-checker-fix) for the prompt change and the status of the dev-100 comparison.
 - BM25 misses the gold abstract in the top 3 for 15% of SciFact dev claims; Phase 3 targets this.
 - The paragraph (16) and grammar (20) evaluation sets are small, so their scores move several points per case.
 - Frontend has no automated checks in CI. Phase 1 verified the live browser flow on five SciFact claims. Phase 2 evaluates the backend stages and the fact-check graph.

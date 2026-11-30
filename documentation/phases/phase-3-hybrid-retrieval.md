@@ -56,6 +56,8 @@ Only the verifier prompt and its version string change. The new instructions say
 
 **Risk:** pushed to decide, the checker may start guessing. If the flip rate rises, the fix went too far.
 
+Prompt version 2 uses SciFact train claims 22 and 30 for supported, 2 and 58 for contradicted, and 15 and 17 for not enough info. The excerpts come from those claims’ associated abstracts in the SciFact corpus. The Claude app run reached 20 of 100 verifier cases before Anthropic rejected requests for insufficient credits. The full baseline-model comparison is deferred until the end of Phase 3. Local Ollama tests can exercise the workflow in the meantime.
+
 ## Meaning search: embeddings and Qdrant
 
 A small model turns text into 384 numbers (its location on a map of meaning). Papers nearest to the claim, by cosine similarity, are the results.
@@ -161,7 +163,7 @@ One commit at a time: explain before, explain module by module after, then stop 
 
 | # | Commit | Visible result | Status |
 | --- | --- | --- | --- |
-| 1 | **Checker fix.** New verifier prompt with train-split examples, version bump, verifier eval rerun in normal and oracle mode | Before/after: accuracy, abstention, flip rate, citation P/R | planned |
+| 1 | **Checker fix.** New verifier prompt with train-split examples, version bump, verifier eval rerun in normal and oracle mode | Before/after: accuracy, abstention, flip rate, citation P/R | done (Claude comparison deferred to phase end) |
 | 2 | **Embeddings.** `Embedder` with the bge query prefix; fake embedder for tests | Unit tests; similar sentences score high | planned |
 | 3 | **Qdrant and `make embed`.** Compose service, embed script, `VectorRetriever` | First meaning-search numbers via the retrieval eval | planned |
 | 4 | **Hybrid with RRF.** `reciprocal_rank_fusion()`, concurrent `HybridRetriever` | Worked-example test passes; hybrid numbers | planned |
