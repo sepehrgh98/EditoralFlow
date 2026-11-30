@@ -1,6 +1,7 @@
 """Evaluate ranked search results for the SciFact development claims."""
 
 from collections.abc import Sequence
+from time import perf_counter
 from typing import TypedDict
 
 from app.retrieval.base import Retriever
@@ -21,6 +22,7 @@ class RetrievalMiss(TypedDict):
 class RetrievalResult(TypedDict):
     claims_searched: int
     claims_scored: int
+    mean_search_ms: float
     metrics: dict[str, float]
     misses: list[RetrievalMiss]
 
@@ -33,8 +35,11 @@ async def evaluate_retrieval(
 ) -> RetrievalResult:
     cases: list[RetrievalCase] = []
     misses: list[RetrievalMiss] = []
+    search_seconds = 0.0
     for completed, claim in enumerate(claims, start=1):
+        started = perf_counter()
         passages = await retriever.search(claim.text, k=max(CUTOFFS))
+        search_seconds += perf_counter() - started
         ranked = [passage.document.doc_id for passage in passages]
         gold = set(claim.evidence)
         if examples is not None:
@@ -69,6 +74,7 @@ async def evaluate_retrieval(
     return {
         "claims_searched": len(claims),
         "claims_scored": len(cases),
+        "mean_search_ms": search_seconds * 1000 / len(claims) if claims else 0.0,
         "metrics": metrics,
         "misses": misses,
     }

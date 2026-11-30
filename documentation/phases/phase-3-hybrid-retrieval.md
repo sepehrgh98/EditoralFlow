@@ -114,14 +114,15 @@ For local development with model-based retrieval, run `cd backend && uv sync --e
 
 | Retriever | Recall@1 | Recall@3 | Recall@10 | MRR | Verdict accuracy (dev-100) | Search time per claim |
 | --- | --- | --- | --- | --- | --- | --- |
-| bm25 (baseline) | 71.2% | 85.2% | 94.2% | 0.81 | after Step 0 | measured |
-| vector (initial local run) | 75.2% | 86.6% | 95.7% | 0.8400 | | |
-| hybrid (initial run) | 75.1% | 88.5% | 95.3% | 0.8440 | | |
-| bm25_rerank | 75.4% | 89.1% | 94.1% | 0.8377 | | 187 ms |
-| hybrid_rerank | 76.6% | 90.0% | 95.8% | 0.8534 | | 202 ms |
-| hybrid_rerank, bge-reranker-base | | | | | | |
+| bm25 (baseline) | 71.2% | 85.2% | 94.2% | 0.8088 | deferred | 0.1 ms |
+| vector | 75.2% | 86.6% | 95.7% | 0.8400 | | 12.4 ms |
+| hybrid | 75.1% | 88.5% | 95.3% | 0.8440 | | 12.2 ms |
+| bm25_rerank | 75.4% | 89.1% | 94.1% | 0.8377 | | 186.9 ms |
+| hybrid_rerank | 76.6% | 90.0% | 95.8% | 0.8534 | | 201.3 ms |
+| hybrid_rerank, bge-reranker-base | pending | pending | pending | pending | | pending |
 
-- Search columns: all 300 dev claims, every row, no LLM. The initial vector run indexed 5,183 abstracts and searched all 300 claims in Qdrant local mode. The hybrid comparison used the Docker Qdrant index and reproduced the original BM25 and vector scores. Retrieval metrics were scored on the 188 claims with gold papers. MiniLM reranking times are mean search latency across all 300 claims on the development Mac, excluding model loading and index construction.
+- Search columns use all 300 dev claims with no LLM. Retrieval metrics are scored on the 188 claims with gold papers. Mean search times on the development Mac with Docker Qdrant exclude model loading and index construction. The BGE Base row stopped after 150 claims because the laptop was heating up.
+
 - Verdict accuracy (paid): BM25 after Step 0 and the top two search rows.
 - **Default rule:** the cheapest option whose recall@3 is within 1 point of the best.
 
@@ -173,7 +174,7 @@ One commit at a time: explain before, explain module by module after, then stop 
 | 4 | **Hybrid with RRF.** `reciprocal_rank_fusion()`, concurrent `HybridRetriever` | Worked-example test passes; hybrid numbers | done |
 | 5 | **Reranker.** `CrossEncoderReranker`, `RerankingRetriever` | bm25_rerank and hybrid_rerank numbers with time per claim | done |
 | 6 | **Retriever setting.** `RETRIEVER`, `build_retriever()`, API and eval CLI use it; startup error if fingerprints are missing | Switch search with one setting | done |
-| 7 | **Ablation run.** `make eval-ablation`, every table row, verdict accuracy for the top rows | Filled table in the README | planned |
+| 7 | **Ablation run.** `make eval-ablation`, every table row, verdict accuracy for the top rows | Five completed rows in the README | committed (BGE row pending, Claude comparison deferred) |
 | 8 | **New default, baseline and CI.** Default by the rule, new baseline, CI caches model and fingerprints | CI gates on the new search | planned |
 | 9 | **Docs.** current-state, roadmap, MAP, phase Outcome | Phase 3 written up | planned |
 

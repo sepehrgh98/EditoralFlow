@@ -1,4 +1,4 @@
-.PHONY: start stop restart rebuild logs ps dev check test-live hooks data embed eval-retrieval eval eval-compare
+.PHONY: start stop restart rebuild logs ps dev check test-live hooks data embed eval-retrieval eval-ablation eval eval-compare
 
 start:
 	$(MAKE) -C backend start
@@ -38,6 +38,9 @@ embed:
 
 eval-retrieval:
 	$(MAKE) -C backend eval-retrieval
+
+eval-ablation:
+	$(MAKE) -C backend eval-ablation
 
 eval:
 	$(MAKE) -C backend eval

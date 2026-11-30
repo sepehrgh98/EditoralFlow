@@ -7,7 +7,7 @@ updated: 2026-11-29
 
 # Current state
 
-Snapshot during Phase 3, after adding the Checker fix, embedder, Qdrant vector search, hybrid retrieval, cross-encoder reranking and retriever selection. The frontend offers one Review workflow for grammar and style. When fact-checking is enabled in review, it also displays highlighted draft sentences and citations. The API exposes standalone fact-checking through `POST /fact-check`.
+Snapshot during Phase 3, after adding the Checker fix, embedder, Qdrant vector search, hybrid retrieval, cross-encoder reranking, retriever selection and the ablation command. The frontend offers one Review workflow for grammar and style. When fact-checking is enabled in review, it also displays highlighted draft sentences and citations. The API exposes standalone fact-checking through `POST /fact-check`.
 
 With LangSmith tracing enabled in the backend process, the graph run is named `EditoralFlow Review`. Traces include full inputs, outputs and error messages (ADR 0012), plus span metadata such as claim ID, retrieved documents, model, latency, verdict and citation IDs. Search, verification and structured model calls add child spans under the graph nodes.
 
@@ -16,6 +16,8 @@ The public SciFact trace command in `backend/scripts/trace_scifact.py` runs a da
 From `backend/`, run `uv run python -m evals datasets` after `make data` to see the gold label counts for SciFact dev and the fixed dev-100 sample. The loader keeps the evidence abstract IDs and each alternative set of rationale sentence indices.
 
 `make eval-retrieval` uses the configured retriever on SciFact dev and writes JSON and Markdown scorecards under `backend/evals/results/`.
+
+`make eval-ablation` compares all six Phase 3 retrieval configurations on the same 300 SciFact dev claims. It times each search call and writes the complete per-mode results under `backend/evals/results/ablation/`.
 
 The verifier evaluation CLI also runs the production verifier with the configured retriever (BM25 by default) and with gold abstracts on SciFact dev-100. Its JSON scorecard contains paired verdict and citation metrics. Agent prompt versions are explicit class attributes. Verifier prompt version 2 uses six worked examples from SciFact train and tells the model to cite only the sentences that carry evidence. Verifier evals use temperature zero and seed 42 with Ollama. Anthropic uses provider sampling defaults.
 
@@ -89,7 +91,7 @@ Paste an article in the frontend; a grammar agent and a style agent review it in
 | `backend/.env.example` | Every setting with defaults and comments |
 | `backend/pyproject.toml`, `uv.lock`, `.python-version` | Dependencies and ruff/pyright/pytest config, managed by uv; Python pinned to 3.12 to match the Docker image |
 | `backend/Dockerfile`, `docker-compose.yml` | Backend image installed from the lock; Compose points `OLLAMA_HOST` at the Mac (`host.docker.internal`) and starts a Qdrant service with a persistent volume and a localhost-only port |
-| `Makefile`, `backend/Makefile` | `make start` / `stop` / `logs` (Docker), `make dev` (without Docker), `make check` (ruff lint + format check, pyright, tests), `make test-live` (real model), `make hooks` (turn on pre-commit), `make data` (download SciFact), `make embed` (write the SciFact vectors to Qdrant), `make eval-retrieval` (score BM25 on SciFact dev), `make eval` (all stages), `make eval-compare` (compare with the baseline) |
+| `Makefile`, `backend/Makefile` | `make start` / `stop` / `logs` (Docker), `make dev` (without Docker), `make check` (ruff lint + format check, pyright, tests), `make test-live` (real model), `make hooks` (turn on pre-commit), `make data` (download SciFact), `make embed` (write the SciFact vectors to Qdrant), `make eval-retrieval` (score the selected retriever on SciFact dev), `make eval-ablation` (compare six retrieval configurations), `make eval` (all stages), `make eval-compare` (compare with the baseline) |
 | `.github/workflows/ci.yml` | GitHub Actions: on every push and pull request, ruff, pyright and pytest for the backend. On PRs targeting `main`, a separate job runs SciFact BM25 and checks the retrieval baseline |
 | `.pre-commit-config.yaml` | ruff check and format on changed backend files at each commit |
 | `backend/tests/test_live.py` | Live tests against the model in settings; marker `live`, skipped unless `make test-live` |

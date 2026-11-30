@@ -147,6 +147,7 @@ Install SciFact with `make data` before running the evaluations. Model-based sta
 
 ```sh
 make eval-retrieval          # Full SciFact dev retrieval, no model needed
+make eval-ablation           # All six retrieval configurations (local, no LLM)
 make eval                    # All evaluation stages
 make eval ARGS="--limit 2"   # Smoke-test the model-based stages
 make eval-compare            # Compare the latest scorecard with the saved baseline
@@ -173,6 +174,21 @@ Full run on 2026-11-29 with Claude (Sonnet 5.5 for verdicts and the judge, Haiku
 | Grammar | 20 sentences | Recall / precision | 93.8% / 93.8% |
 
 The claim judge agrees with all 20 hand-labelled pairs when run on Sonnet 5.5. Citations are scored per sentence, so loose sentence choice inside the right abstract lowers citation precision. Paragraph and grammar sets are small: one case moves those scores by three to six points.
+
+### Phase 3 retrieval ablation
+
+Run `make embed` against the local Qdrant service, then `make eval-ablation`. Each configuration searches the same 300 SciFact dev claims, and recall and MRR are scored on the 188 claims with gold papers.
+
+| Retriever | Recall@1 | Recall@3 | Recall@10 | MRR | Mean search time per claim |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| BM25 | 71.2% | 85.2% | 94.2% | 0.8088 | 0.1 ms |
+| Vector (BGE Small) | 75.2% | 86.6% | 95.7% | 0.8400 | 12.4 ms |
+| Hybrid (BM25 + vector) | 75.1% | 88.5% | 95.3% | 0.8440 | 12.2 ms |
+| BM25 + MiniLM reranker | 75.4% | 89.1% | 94.1% | 0.8377 | 186.9 ms |
+| Hybrid + MiniLM reranker | 76.6% | 90.0% | 95.8% | 0.8534 | 201.3 ms |
+| Hybrid + BGE Base reranker | Pending | Pending | Pending | Pending | Pending |
+
+Times are means on the development Mac with Docker Qdrant. They include query embedding, search and reranking where applicable. Model loading and corpus indexing are outside the timed calls. The BGE Base run stopped after 150 claims because the laptop was heating up. A completed six-row run saves detailed JSON in `backend/evals/results/ablation/`. The paid dev-100 verdict comparison is deferred until Phase 3 is complete.
 
 ## Testing
 

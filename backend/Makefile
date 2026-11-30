@@ -1,4 +1,4 @@
-.PHONY: start stop restart rebuild logs ps dev data embed install hooks lint format typecheck test test-live check eval-retrieval eval eval-compare
+.PHONY: start stop restart rebuild logs ps dev data embed install hooks lint format typecheck test test-live check eval-retrieval eval-ablation eval eval-compare
 
 # --- Docker ---
 start:
@@ -59,6 +59,9 @@ embed:
 
 eval-retrieval:
 	uv run --inexact python -m evals run retrieval $(ARGS)
+
+eval-ablation:
+	uv run --extra embeddings python -m evals.ablation
 
 eval:
 	uv run --inexact python -m evals run all $(ARGS)
