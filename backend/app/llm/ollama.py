@@ -38,7 +38,14 @@ class OllamaClient(LLMClient):
             host=settings.ollama_host, timeout=settings.llm_timeout_seconds
         )
         self._host = settings.ollama_host
-        self._options = {"num_ctx": settings.ollama_num_ctx, "num_predict": settings.llm_max_tokens}
+        self._options: dict[str, int | float] = {
+            "num_ctx": settings.ollama_num_ctx,
+            "num_predict": settings.llm_max_tokens,
+        }
+        if settings.ollama_temperature is not None:
+            self._options["temperature"] = settings.ollama_temperature
+        if settings.ollama_seed is not None:
+            self._options["seed"] = settings.ollama_seed
         self._think = settings.ollama_think
         self._models: dict[ModelTier, str] = {
             "fast": settings.ollama_fast_model,

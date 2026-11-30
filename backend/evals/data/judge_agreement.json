@@ -1,0 +1,8 @@
+{
+  "model": "claude-sonnet-5-5",
+  "provider": "anthropic",
+  "prompt_version": "1",
+  "pairs": 20,
+  "agreement": 1.0,
+  "disagreement_pair_numbers": []
+}

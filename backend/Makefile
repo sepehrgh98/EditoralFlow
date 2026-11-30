@@ -1,4 +1,4 @@
-.PHONY: start stop restart rebuild logs ps dev data install hooks lint format typecheck test test-live check
+.PHONY: start stop restart rebuild logs ps dev data install hooks lint format typecheck test test-live check eval-retrieval eval eval-compare
 
 # --- Docker ---
 start:
@@ -22,7 +22,7 @@ ps:
 # --- Local development (uv) ---
 # Run the backend without Docker, reloading on code changes
 dev:
-	uv run uvicorn --factory app.main:create_app --reload --port 8000
+	uv run uvicorn --factory evals.web:create_app --reload --port 8000
 
 # Download the SciFact corpus once into data/ (gitignored)
 data:
@@ -53,3 +53,12 @@ hooks:
 	cd .. && uv run --project backend pre-commit install
 
 check: lint typecheck test
+
+eval-retrieval:
+	uv run python -m evals run retrieval $(ARGS)
+
+eval:
+	uv run python -m evals run all $(ARGS)
+
+eval-compare:
+	uv run python -m evals compare $(ARGS)

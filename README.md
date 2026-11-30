@@ -141,6 +141,39 @@ For a reproducible smoke test, submit this public SciFact development claim (ID 
 
 The latest local smoke test retrieved document `27768226` at rank 1 and returned Supported with citations to zero-based sentence indices 2, 10 and 11. Model responses and timings can vary between runs.
 
+## Evaluation
+
+Install SciFact with `make data` before running the evaluations. Model-based stages use the provider set by `LLM_PROVIDER` (local Ollama by default; the committed baseline used `anthropic`). Each run records its estimated cost.
+
+```sh
+make eval-retrieval          # Full SciFact dev retrieval, no model needed
+make eval                    # All evaluation stages
+make eval ARGS="--limit 2"   # Smoke-test the model-based stages
+make eval-compare            # Compare the latest scorecard with the saved baseline
+```
+
+With the local backend running via `make dev`, open the **Evaluation** tab in the frontend to start a smoke test or full run, follow progress, and inspect saved runs. A stopped run keeps scores for completed stages. The tab provides JSON and Markdown downloads.
+
+CLI runs write JSON and Markdown scorecards under `backend/evals/results/`. The committed baseline is [backend/evals/baseline.json](backend/evals/baseline.json). Pull requests targeting `main` check retrieval against this baseline. [Phase 2 evaluation design](documentation/phases/phase-2-evaluation-harness.md)
+
+### Baseline results
+
+Full run on 2026-11-29 with Claude (Sonnet 5.5 for verdicts and the judge, Haiku 5.5 for extraction and grammar), commit `0578c6d`. Estimated cost $1.31, 11.7 minutes.
+
+| Stage | Data | Metric | Score |
+| --- | --- | --- | ---: |
+| Retrieval (BM25) | 300 SciFact dev claims | Recall@1 / @3 / @10 | 71.2% / 85.2% / 94.2% |
+| Retrieval (BM25) | 300 SciFact dev claims | Mean reciprocal rank | 0.809 |
+| Verification | 100 claims (dev-100) | Verdict accuracy / macro-F1 | 82.0% / 0.821 |
+| Verification | 100 claims (dev-100) | Flip rate / abstention rate | 4.3% / 39.0% |
+| Verification, paired | 70 claims with gold evidence | Accuracy: retrieved vs. gold abstracts | 78.6% vs. 75.7% |
+| Verification, paired | 70 claims with gold evidence | Citation precision / recall (retrieved) | 48.1% / 62.7% |
+| Claim extraction | 16 paragraphs | Recall / precision | 93.8% / 85.7% |
+| End-to-end | 16 paragraphs, 32 claims | Verdict accuracy | 84.4% |
+| Grammar | 20 sentences | Recall / precision | 93.8% / 93.8% |
+
+The claim judge agrees with all 20 hand-labelled pairs when run on Sonnet 5.5. Citations are scored per sentence, so loose sentence choice inside the right abstract lowers citation precision. Paragraph and grammar sets are small: one case moves those scores by three to six points.
+
 ## Testing
 
 | Command | What it does | Cost |

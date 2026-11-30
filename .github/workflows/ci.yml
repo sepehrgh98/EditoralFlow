@@ -1,17 +1,17 @@
-# Runs the backend checks (same as `make check`) on every push and pull request.
+# Runs backend checks on pushes and pull requests, plus the retrieval gate for PRs to main.
 name: CI
 
 on:
   push:
   pull_request:
-
-# A newer push to the same branch cancels the run that is still going
-concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+    types: [opened, reopened, synchronize, edited]
 
 jobs:
   backend:
+    if: github.event.action != 'edited'
+    concurrency:
+      group: ci-backend-${{ github.ref }}
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -40,3 +40,37 @@ jobs:
 
       - name: Tests (pytest, fake LLM only)
         run: uv run pytest
+
+  retrieval:
+    if: >-
+      github.event_name == 'pull_request' && github.base_ref == 'main' &&
+      (github.event.action != 'edited' || github.event.changes.base.ref.from != '')
+    concurrency:
+      group: ci-retrieval-${{ github.ref }}
+      cancel-in-progress: true
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+
+      - name: Install dependencies exactly as locked
+        run: uv sync --frozen
+
+      - name: Install SciFact
+        run: make data
+
+      - name: Evaluate BM25 retrieval
+        run: uv run python -m evals run retrieval --output "$RUNNER_TEMP/retrieval-scorecard.json"
+
+      - name: Compare retrieval with the baseline
+        run: >-
+          uv run python -m evals compare --stage retrieval
+          --scorecard "$RUNNER_TEMP/retrieval-scorecard.json"

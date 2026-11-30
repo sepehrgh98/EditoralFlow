@@ -6,6 +6,8 @@ settings choice and lets tests swap in `FakeLLM`.
 
 import logging
 from abc import ABC, abstractmethod
+from collections.abc import Callable
+from contextvars import ContextVar
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -28,8 +30,17 @@ class Usage(BaseModel):
         return self.input_tokens + self.output_tokens
 
 
+# Set by code that wants to count every call's usage (the eval harness adds up spend).
+usage_listener: ContextVar[Callable[[Usage], None] | None] = ContextVar(
+    "llm_usage_listener", default=None
+)
+
+
 def log_usage(logger: logging.Logger, usage: Usage) -> None:
-    """Write one log line per LLM call, so every call's cost is visible."""
+    """Write one log line per LLM call and pass the usage to any listener."""
+    listener = usage_listener.get()
+    if listener is not None:
+        listener(usage)
     cost = "unknown" if usage.cost_usd is None else f"${usage.cost_usd:.6f}"
     logger.info(
         "llm call model=%s in=%d out=%d latency=%.0fms cost=%s",

@@ -30,6 +30,7 @@ class ClaimExtractor(BaseAgent[ExtractedClaims]):
     """Fast tier: finding claims is simpler than judging them."""
 
     name = "claim_extractor"
+    prompt_version = "1"
     output_schema = ExtractedClaims
     slots = ("article",)
     tier = "fast"

@@ -32,3 +32,6 @@ backend/data/
 
 # Logs
 *.log
+
+# Generated evaluation runs
+/backend/evals/results/
