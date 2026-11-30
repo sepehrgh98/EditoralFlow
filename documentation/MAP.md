@@ -13,6 +13,7 @@ Start here. Every documentation file is listed below with what it answers. Files
 
 | File | Answers | Status |
 | --- | --- | --- |
+| [Project README](../README.md) | What does EditoralFlow do today, how do I run it, and what do the benchmarks show? | current |
 | [product/vision.md](product/vision.md) | What is EditoralFlow, who is it for, what are the principles? | agreed |
 | [product/roadmap.md](product/roadmap.md) | What gets built in which phase, and when is a phase done? | agreed |
 | [product/concept-priorities.md](product/concept-priorities.md) | Which AI engineering concepts matter, and where does each appear? | agreed |

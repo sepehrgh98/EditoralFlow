@@ -1,26 +1,39 @@
 # EditoralFlow
 
-An AI editorial desk: it reviews a draft for quality and fit with house rules, checks every factual statement against trusted sources with citations (or says "can't tell"), and lets a human editor approve it.
+**An editorial review workspace with evidence-backed fact-checking.**
 
-**Status:** The Phase 1 Fact-check MVP is complete. The frontend offers grammar and style review and fact-checking against SciFact. See the [roadmap](documentation/product/roadmap.md).
+Paste a draft to get grammar and style feedback. Turn on fact-checking to see which claims are supported, contradicted, or lack enough evidence. Select a highlighted sentence to inspect the exact source lines behind its verdict.
+
+[Quick start](#quick-start) · [How it works](#how-it-works) · [Benchmarks](#evaluation) · [Roadmap](documentation/product/roadmap.md)
+
+## What you can do
+
+| Feature | What you get |
+| --- | --- |
+| **Review a draft** | Grammar and style scores, issue lists, and summaries from two agents running in parallel. |
+| **Check factual claims** | Verdicts grounded in SciFact abstracts. The verifier cites the source sentences it used and abstains when the evidence is insufficient. |
+| **Compare retrieval modes** | Switch between BM25, vector search, hybrid search, and reranked variants. The default uses BM25 to find candidates and MiniLM to rerank them. |
+| **Inspect evaluations** | Run smoke tests and full evaluations from the local Evaluation tab. Inspect results, download scorecards, and track estimated model spend. |
+
+**Phase 3 is merged.** On SciFact dev, the default retrieved **89.07% recall@3**, up from **85.15%** for BM25 alone. The paid Claude verdict comparison remains deferred. [Retrieval ablation](#phase-3-retrieval-ablation)
 
 ## How it works
 
-```
-Frontend (Next.js, :3000)
-   │  POST /review { article }
-   ▼
-Backend (FastAPI, :8000)
-   │  LangGraph review graph
-   ▼
-Prepare draft ──► Grammar agent ─┐
-              └─► Style agent  ──┴─► Merge results ──► { grammar_result, style_result }
-                       │
-                       ▼
-              LLM client: Ollama on your machine (default, free) or Claude (paid)
+```mermaid
+flowchart LR
+    Draft["Draft in Next.js"] --> API["FastAPI review endpoint"]
+    API --> Graph["LangGraph workflow"]
+    Graph --> Grammar["Grammar agent"]
+    Graph --> Style["Style agent"]
+    Graph --> Claims["Claim extraction (optional)"]
+    Claims --> Search["Search SciFact abstracts"]
+    Search --> Verify["Verify and cite sentences"]
+    Grammar --> Review["Review results"]
+    Style --> Review
+    Verify --> Review
 ```
 
-Grammar and Style run at the same time. Each returns a score from 0 to 100 (100 = no problems), a list of issues and a summary. Every LLM call is logged with model, tokens, latency and estimated cost.
+Run the review models locally with Ollama or configure Claude. The backend records model latency, token usage, and estimated cost. Fact-checking is also available through `POST /fact-check`.
 
 ## Requirements
 
@@ -96,6 +109,7 @@ All settings are listed with defaults in [`backend/.env.example`](backend/.env.e
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
+| `RETRIEVER` | `bm25_rerank` | Search mode for fact-checking and evaluations |
 | `LLM_PROVIDER` | `ollama` | `ollama` (local, free) or `anthropic` (Claude, paid) |
 | `OLLAMA_FAST_MODEL` | `qwen3:8b` | Local model for the agents |
 | `OLLAMA_THINK` | `false` | Let the model reason first: slower, sometimes better |
@@ -117,7 +131,7 @@ REVIEW_INCLUDE_FACT_CHECK=true make dev
 
 If your key is already stored in the ignored `backend/.env`, run `uv run --env-file .env make dev` from `backend/` after exporting the project name and enabling tracing and review fact-checking.
 
-For a workspace outside the default US region, set `LANGSMITH_ENDPOINT` to the API URL for that region. Use a public SciFact draft, run **Review**, and open **EditoralFlow Review** in the agent's local traces. Grammar, Style and Fact-check appear under that run. Each step's **Input** and **Output** tabs show what it received and returned. In each claim branch, **Search evidence** shows the query and the ranked abstracts with their BM25 scores. **Verify claim** shows the claim and the verdict with its citations. **Generate structured answer** shows the exact system and user prompts, the model's validated answer, the model and elapsed model-call time, including model retries when they occur. To turn tracing off, stop the backend and restart with `LANGSMITH_TRACING=false`. [LangSmith setup](https://docs.langchain.com/langsmith/trace-with-langgraph)
+For a workspace outside the default US region, set `LANGSMITH_ENDPOINT` to the API URL for that region. Use a public SciFact draft, run **Review**, and open **EditoralFlow Review** in the agent's local traces. Grammar, Style and Fact-check appear under that run. Each step's **Input** and **Output** tabs show what it received and returned. In each claim branch, **Search evidence** shows the query and the ranked abstracts with scores from the configured retriever. **Verify claim** shows the claim and the verdict with its citations. **Generate structured answer** shows the exact system and user prompts, the model's validated answer, the model and elapsed model-call time, including model retries when they occur. To turn tracing off, stop the backend and restart with `LANGSMITH_TRACING=false`. [LangSmith setup](https://docs.langchain.com/langsmith/trace-with-langgraph)
 
 ### Inspect full inputs and outputs for a public SciFact claim
 
@@ -209,7 +223,9 @@ The backend is split into layers; each layer only calls the one below it.
 | [`backend/app/api/`](backend/app/api/) | HTTP routes: `POST /review`, `POST /fact-check`, `GET /health` |
 | [`backend/app/workflows/`](backend/app/workflows/) | The LangGraph graph: which agents run, in what order |
 | [`backend/app/agents/`](backend/app/agents/) | One kind of review each; prompts in `prompts/<agent>/system.txt` and `user.txt` |
-| [`backend/app/llm/`](backend/app/llm/) | The only code that talks to a model: interface, Ollama and Anthropic clients, pricing |
+| [`backend/app/llm/`](backend/app/llm/) | LLM interface, Ollama and Anthropic clients, and pricing |
+| [`backend/app/retrieval/`](backend/app/retrieval/) | Corpus loading, keyword and vector search, rank fusion, and reranking |
+| [`backend/evals/`](backend/evals/) | SciFact datasets, evaluation runners, and scorecards |
 | [`backend/app/models/`](backend/app/models/) | Data shapes (Pydantic) shared by all layers |
 | [`backend/app/core/`](backend/app/core/) | Settings and logging |
 | [`backend/app/main.py`](backend/app/main.py) | App factory: builds everything once at startup |
