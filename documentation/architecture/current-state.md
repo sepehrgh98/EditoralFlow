@@ -23,7 +23,7 @@ The extraction and end-to-end evaluation commands use 16 committed SciFact parag
 
 The grammar evaluation uses 20 committed SciFact sentence cases, including four clean controls. The seeded generator records edits that the runner uses to score precision and recall against the production grammar agent.
 
-`make eval` runs all five evaluations and writes one JSON and Markdown scorecard. `make eval-compare` compares a saved run with the committed baseline in `backend/evals/baseline.json`. To compare a retrieval-only run, pass `ARGS="--stage retrieval"`. LangSmith experiment uploads are opt-in and run after local files are written.
+`make eval` runs all five evaluations and writes one JSON and Markdown scorecard. Each model-based stage records its calls, tokens and estimated cost (from `app/llm/pricing.py`) under `spend`, and the command prints the run's estimated total. `make eval-compare` compares a saved run with the committed baseline in `backend/evals/baseline.json`. To compare a retrieval-only run, pass `ARGS="--stage retrieval"`. LangSmith experiment uploads are opt-in and run after local files are written.
 
 The frontend **Evaluation** tab connects to the local development backend from `make dev`. It starts smoke and full runs, displays progress and results, and keeps a history of stopped, failed, interrupted and completed runs. Downloads include completed results from incomplete runs.
 
@@ -68,7 +68,7 @@ Paste an article in the frontend; a grammar agent and a style agent review it in
 | `backend/app/retrieval/corpus.py` | `Document` (doc id, title, numbered sentences), `Corpus` (count, iterate, lookup by id), `load_corpus(path)` for SciFact-format files; clear errors for a missing or broken file |
 | `backend/app/retrieval/base.py` | `Passage` (document + score) and the async `Retriever` interface: `search(query, k)` |
 | `backend/app/retrieval/bm25.py` | `BM25Retriever` (`bm25s` + English stemming, stopwords dropped), title + abstract indexed in memory (about 0.35 s for 5,183 abstracts); returns up to k passages with score > 0 |
-| `backend/evals/web.py`, `progress.py` | Local evaluation API, progress callbacks, cancellation and persisted run history. The development app wraps the product app |
+| `backend/evals/web.py`, `progress.py`, `spend.py` | Local evaluation API, progress and spend callbacks, cancellation and persisted run history. `spend.py` adds up each stage's LLM usage through the `usage_listener` hook in `app/llm/base.py`, so the panel shows live and per-run estimated cost. The development app wraps the product app |
 | `frontend/src/app/evaluation/page.tsx` | Evaluation controls, run history, live stage progress, scores and case details |
 | `backend/scripts/make_grammar_cases.py` | Regenerates the committed grammar cases from reviewed SciFact source sentences with seed 42 |
 | `backend/scripts/download_scifact.py` | `make data`: downloads the official SciFact release once into `backend/data/scifact/` (gitignored), keeps `corpus.jsonl` (5,183 abstracts) and the claim files, extracting only those named files |

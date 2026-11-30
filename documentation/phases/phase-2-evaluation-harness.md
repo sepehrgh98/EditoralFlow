@@ -128,7 +128,7 @@ From `backend/`, run `uv run python -m evals run grammar` for all 20 cases or ad
 
 ### Local Evaluation panel
 
-Start the backend with `make dev` and open the frontend's **Evaluation** tab. The smoke test limits each model-based stage to two examples. The full run uses the complete evaluation datasets. Both search the full SciFact dev split. The panel shows stage progress, an elapsed time and stage estimate, completed stage scores, case details, and downloadable JSON and Markdown. Select a run from newest-first history to review it.
+Start the backend with `make dev` and open the frontend's **Evaluation** tab. The smoke test limits each model-based stage to two examples. The full run uses the complete evaluation datasets. Both search the full SciFact dev split. The panel shows stage progress, an elapsed time and stage estimate, the estimated spend so far (in total and per stage, from list prices; local Ollama runs show $0), completed stage scores, case details, and downloadable JSON and Markdown. Run history shows each run's total spend. Select a run from newest-first history to review it.
 
 The local development app serves a loopback-only evaluation API ([ADR 0017](../decisions/0017-local-evaluation-panel.md)). One panel run can be active at a time. The evaluator reports progress after each example and saves results after each stage under `backend/evals/results/panel/`. Cancelled and interrupted runs retain completed results. The container and production app factory continue to serve the product API.
 
@@ -195,6 +195,7 @@ One commit at a time: explain before, explain module by module after, then stop 
 | 7 | **Scorecard, compare and LangSmith.** Markdown report, `make eval-compare`, `--langsmith` | Readable scorecard and a LangSmith experiment | done |
 | 8 | **CI gate.** Retrieval eval in GitHub Actions against the baseline, only on pull requests targeting `main` | Red build if search gets worse | done |
 | 8a | **Local Evaluation panel.** Live progress, cancellation, saved history, stage results and downloads | Inspect active and past evaluation runs in the frontend | done |
+| 8b | **Spend per run.** Count every LLM call's estimated cost per stage; show it live in the panel, in run history and on the scorecard | "Spent so far: $X" while a run is going | done |
 | 9 | **Full baseline run and docs.** Run everything, commit `baseline.json`, update `current-state.md`, roadmap, README results table, MAP | Phase 2 scorecard in the repo | planned |
 
 ## Done when

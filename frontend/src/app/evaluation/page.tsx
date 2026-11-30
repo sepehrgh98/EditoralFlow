@@ -19,11 +19,15 @@ type Summary = {
   status: Status;
   started_at: number;
   finished_at: number | null;
+  provider?: string | null;
+  cost_usd?: number | null;
 };
+type Spend = { calls: number; input_tokens: number; output_tokens: number; cost_usd: number; unpriced_calls: number };
 type Progress = { completed: number; total: number; started_at: number };
 type Details = Summary & {
   current_stage: string | null;
   progress: Record<string, Progress>;
+  spend?: Record<string, Spend>;
   stages: Record<string, Record<string, unknown>>;
   metrics: Record<string, number>;
   error: string | null;
@@ -38,6 +42,12 @@ const statusText: Record<Status, string> = {
 const frame = "rounded-xl border border-white/10 bg-[#171a1f]";
 const focus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300";
 const button = `rounded-md border border-white/15 px-4 py-2.5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-45 ${focus}`;
+
+function money(run: Summary, value: number | null | undefined) {
+  if (run.provider === "ollama") return "$0 (local)";
+  if (value === null || value === undefined) return "—";
+  return `$${value < 1 ? value.toFixed(3) : value.toFixed(2)}`;
+}
 
 function duration(seconds: number) {
   const total = Math.max(0, Math.floor(seconds));
@@ -157,7 +167,7 @@ export default function EvaluationPage() {
                       <span className="flex items-center justify-between gap-2 text-sm"><strong>{item.mode === "smoke" ? "Smoke test" : "Full evaluation"}</strong><span className="text-zinc-300">{statusText[item.status]}</span></span>
                       <span className="mt-1 flex flex-wrap items-center justify-between gap-x-2 text-xs text-zinc-400">
                         <time dateTime={new Date(item.started_at * 1000).toISOString()}>{new Date(item.started_at * 1000).toLocaleString()}</time>
-                        <span>{duration((item.finished_at ?? now) - item.started_at)}</span>
+                        <span>{duration((item.finished_at ?? now) - item.started_at)} · {money(item, item.cost_usd)}</span>
                       </span>
                     </button>
                   </li>
@@ -177,6 +187,10 @@ export default function EvaluationPage() {
                 <p role="status" aria-atomic="true" className="mt-3 font-medium text-sky-200">
                   {statusText[run.status]}{run.status === "running" && stage ? ` · ${stage.title}` : ""}
                 </p>
+                <p className="mt-1 text-sm text-zinc-300">
+                  {run.status === "running" ? "Spent so far" : "Total spent"}: <strong className="tabular-nums text-white">{money(run, run.cost_usd)}</strong>
+                  {run.provider && run.provider !== "ollama" && run.cost_usd != null && <span className="text-zinc-400"> · estimated from list prices</span>}
+                </p>
                 {run.status !== "running" && run.status !== "completed" && <p className="mt-1 text-sm text-zinc-300">Incomplete run. Completed stages are saved.</p>}
                 {run.error && <p className="mt-2 text-rose-200">{run.error}</p>}
                 {stage && progress && run.status !== "completed" && (
@@ -189,7 +203,7 @@ export default function EvaluationPage() {
                 <ol className="mt-5 grid gap-2 sm:grid-cols-2">
                   {stages.map((item) => (
                     <li key={item.id} className="flex justify-between gap-2 rounded-md bg-black/20 px-3 py-2 text-sm">
-                      <span>{item.title}</span>
+                      <span>{item.title}{run.spend?.[item.id] && <span className="ml-2 tabular-nums text-zinc-400">{money(run, run.spend[item.id].cost_usd)}</span>}</span>
                       <span className={run.stages[item.id] ? "text-emerald-200" : "text-zinc-400"}>
                         {run.stages[item.id] ? "Complete" : stage?.id === item.id ? statusText[run.status] : "Waiting"}
                       </span>

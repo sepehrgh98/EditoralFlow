@@ -16,10 +16,12 @@ from fastapi.responses import Response
 from langsmith import tracing_context
 from pydantic import BaseModel, Field
 
+from app.core.config import Settings
 from app.main import create_app as create_product_app
 from evals.__main__ import STAGES, evaluate_stages, git_revision
-from evals.progress import progress_callback
+from evals.progress import progress_callback, spend_callback
 from evals.report import RESULTS_DIR, metric_values, render_markdown
+from evals.spend import Spend
 
 logger = logging.getLogger(__name__)
 type Mode = Literal["smoke", "full"]
@@ -38,12 +40,15 @@ class RunSummary(BaseModel):
     status: Status = "running"
     started_at: float = Field(default_factory=time)
     finished_at: float | None = None
+    provider: str | None = None
+    cost_usd: float | None = None  # None for runs saved before spend was tracked
 
 
 class Run(RunSummary):
     git_commit: str | None = None
     current_stage: str | None = None
     progress: dict[str, StageProgress] = Field(default_factory=dict)
+    spend: dict[str, Spend] = Field(default_factory=dict)
     stages: dict[str, dict[str, object]] = Field(default_factory=dict)
     metrics: dict[str, float] = Field(default_factory=dict)
     error: str | None = None
@@ -103,7 +108,7 @@ class RunStore:
     def start(self, mode: Mode) -> Run:
         if self.task is not None and not self.task.done():
             raise HTTPException(409, "An evaluation is already running")
-        run = Run(id=uuid4(), mode=mode)
+        run = Run(id=uuid4(), mode=mode, provider=Settings().llm_provider, cost_usd=0.0)
         self.save(run)
         self.active = run
         self.task = asyncio.create_task(self.execute(run))
@@ -125,7 +130,13 @@ class RunStore:
                 run.metrics = metric_values(run.scorecard())
             self.save(run)
 
+        def spend(stage: str, totals: Spend) -> None:
+            run.spend[stage] = totals
+            run.cost_usd = sum(item.cost_usd for item in run.spend.values())
+            self.save(run)
+
         token = progress_callback.set(progress)
+        spend_token = spend_callback.set(spend)
         try:
             run.git_commit = git_revision()
             with tracing_context(enabled=False):
@@ -140,6 +151,7 @@ class RunStore:
             run.error = str(exc)
         finally:
             progress_callback.reset(token)
+            spend_callback.reset(spend_token)
             run.finished_at = time()
             self.save(run)
 

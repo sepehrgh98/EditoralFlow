@@ -42,6 +42,7 @@ from evals.runners.extraction import evaluate_extraction
 from evals.runners.grammar import evaluate_grammar
 from evals.runners.retrieval import evaluate_retrieval
 from evals.runners.verifier import evaluate_verifier
+from evals.spend import total_cost, track_spend
 
 STAGES = {
     "retrieval": "score BM25 on the full SciFact dev split",
@@ -175,6 +176,8 @@ async def run_evaluation(
     path = write_scorecard(scorecard, output=output) if output else write_scorecard(scorecard)
     for name, value in metric_values(scorecard).items():
         print(f"{name}: {value:.4f}")
+    if stages != ["retrieval"]:
+        print(f"Estimated cost: ${total_cost(results):.4f}")
     print(f"Scorecard: {path}")
     print(f"Markdown: {path.with_suffix('.md')}")
 
@@ -221,15 +224,19 @@ async def evaluate_stages(
             "retriever": "bm25",
             "top_k": settings.fact_check_top_k,
             "prompt_version": Verifier.prompt_version,
-            **await evaluate_verifier(
-                Verifier(llm),
-                retriever,
-                corpus,
-                claims,
-                top_k=settings.fact_check_top_k,
-                examples=examples,
-            ),
         }
+        with track_spend("verifier") as spend:
+            results["verifier"].update(
+                await evaluate_verifier(
+                    Verifier(llm),
+                    retriever,
+                    corpus,
+                    claims,
+                    top_k=settings.fact_check_top_k,
+                    examples=examples,
+                )
+            )
+        results["verifier"]["spend"] = spend.model_dump()
         await report_progress("verifier", len(claims), len(claims), results["verifier"])
     if set(stages) & {"extraction", "e2e"}:
         paragraphs = load_paragraphs(dev)[:limit]
@@ -245,10 +252,12 @@ async def evaluate_stages(
         if "extraction" in stages:
             extractor = ClaimExtractor(llm, max_claims=settings.fact_check_max_claims)
             await report_progress("extraction", 0, len(paragraphs))
-            results["extraction"] = {
-                **paragraph_config,
-                **await evaluate_extraction(extractor, judge, paragraphs, examples=examples),
-            }
+            with track_spend("extraction") as spend:
+                results["extraction"] = {
+                    **paragraph_config,
+                    **await evaluate_extraction(extractor, judge, paragraphs, examples=examples),
+                }
+            results["extraction"]["spend"] = spend.model_dump()
             await report_progress(
                 "extraction", len(paragraphs), len(paragraphs), results["extraction"]
             )
@@ -267,14 +276,18 @@ async def evaluate_stages(
                 "top_k": settings.fact_check_top_k,
                 "max_concurrency": settings.fact_check_max_concurrency,
                 "verifier_prompt_version": Verifier.prompt_version,
-                **await evaluate_end_to_end(
-                    graph,
-                    judge,
-                    paragraphs,
-                    max_concurrency=settings.fact_check_max_concurrency,
-                    examples=examples,
-                ),
             }
+            with track_spend("e2e") as spend:
+                results["e2e"].update(
+                    await evaluate_end_to_end(
+                        graph,
+                        judge,
+                        paragraphs,
+                        max_concurrency=settings.fact_check_max_concurrency,
+                        examples=examples,
+                    )
+                )
+            results["e2e"]["spend"] = spend.model_dump()
             await report_progress("e2e", len(paragraphs), len(paragraphs), results["e2e"])
     if "grammar" in stages:
         cases = load_grammar_cases()[:limit]
@@ -284,8 +297,12 @@ async def evaluate_stages(
             "dataset": "scifact-grammar-cases",
             "sample_size": len(cases),
             "prompt_version": GrammarAgent.prompt_version,
-            **await evaluate_grammar(GrammarAgent(llm), cases, examples=examples),
         }
+        with track_spend("grammar") as spend:
+            results["grammar"].update(
+                await evaluate_grammar(GrammarAgent(llm), cases, examples=examples)
+            )
+        results["grammar"]["spend"] = spend.model_dump()
         await report_progress("grammar", len(cases), len(cases), results["grammar"])
     return results
 

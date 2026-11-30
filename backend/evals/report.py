@@ -98,6 +98,26 @@ def render_markdown(scorecard: Mapping[str, object]) -> str:
     lines.extend(
         f"| {_cell(key)} | {number:.4f} |" for key, number in metric_values(scorecard).items()
     )
+    spends = [
+        (stage, data["spend"])
+        for stage, data in stages.items()
+        if isinstance(data, dict) and isinstance(data.get("spend"), dict)
+    ]
+    if spends:
+        lines.extend(
+            [
+                "",
+                "## Estimated cost",
+                "",
+                "| Stage | Calls | Input tokens | Output tokens | Cost (USD) |",
+                "| --- | ---: | ---: | ---: | ---: |",
+            ]
+        )
+        for stage, spend in spends:
+            lines.append(
+                f"| {_cell(stage)} | {spend.get('calls', 0)} | {spend.get('input_tokens', 0)} | "
+                f"{spend.get('output_tokens', 0)} | {float(spend.get('cost_usd', 0)):.4f} |"
+            )
     lines.extend(["", "## Case details"])
     for stage, data in stages.items():
         if not isinstance(data, dict):
