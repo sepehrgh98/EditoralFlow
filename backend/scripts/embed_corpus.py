@@ -11,10 +11,10 @@ from uuid import NAMESPACE_URL, uuid4, uuid5
 
 from qdrant_client import AsyncQdrantClient, models
 
-from app.core.config import DEFAULT_CORPUS_PATH
+from app.core.config import DEFAULT_CORPUS_PATH, DEFAULT_EMBEDDING_MODEL, DEFAULT_QDRANT_URL
 from app.retrieval.corpus import Corpus, Document, load_corpus
-from app.retrieval.embeddings import DEFAULT_EMBEDDING_MODEL, Embedder
-from app.retrieval.vector import DEFAULT_QDRANT_URL, collection_name
+from app.retrieval.embeddings import Embedder
+from app.retrieval.vector import collection_name
 
 
 class DocumentEmbedder(Protocol):

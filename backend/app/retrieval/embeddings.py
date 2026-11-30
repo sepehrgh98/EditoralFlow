@@ -2,7 +2,8 @@
 
 from collections.abc import Sequence
 
-DEFAULT_EMBEDDING_MODEL = "BAAI/bge-small-en-v1.5"
+from app.core.config import DEFAULT_EMBEDDING_MODEL
+
 BGE_QUERY_PREFIX = "Represent this sentence for searching relevant passages: "
 
 

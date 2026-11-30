@@ -4,11 +4,15 @@ services:
       - qdrant
     build:
       context: .
+      args:
+        RETRIEVER: ${RETRIEVER:-bm25}
     env_file:
       - ./.env
     environment:
       # Ollama runs natively on the Mac (Docker on macOS cannot use the GPU);
       # inside the container, localhost would be the container itself.
+      RETRIEVER: ${RETRIEVER:-bm25}
+      QDRANT_URL: ${QDRANT_URL:-http://qdrant:6333}
       OLLAMA_HOST: http://host.docker.internal:11434
     ports:
       - "8000:8000"

@@ -6,11 +6,9 @@ from typing import Protocol
 
 from qdrant_client import AsyncQdrantClient
 
+from app.core.config import DEFAULT_EMBEDDING_MODEL
 from app.retrieval.base import Passage, Retriever
 from app.retrieval.corpus import Corpus
-from app.retrieval.embeddings import DEFAULT_EMBEDDING_MODEL
-
-DEFAULT_QDRANT_URL = "http://localhost:6333"
 
 
 def collection_name(model_name: str) -> str:

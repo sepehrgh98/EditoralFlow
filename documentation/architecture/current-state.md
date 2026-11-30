@@ -7,7 +7,7 @@ updated: 2026-11-29
 
 # Current state
 
-Snapshot during Phase 3, after adding the Checker fix, embedder, Qdrant vector search, hybrid retrieval and cross-encoder reranking. The frontend offers one Review workflow for grammar and style. When fact-checking is enabled in review, it also displays highlighted draft sentences and citations. The API exposes standalone fact-checking through `POST /fact-check`.
+Snapshot during Phase 3, after adding the Checker fix, embedder, Qdrant vector search, hybrid retrieval, cross-encoder reranking and retriever selection. The frontend offers one Review workflow for grammar and style. When fact-checking is enabled in review, it also displays highlighted draft sentences and citations. The API exposes standalone fact-checking through `POST /fact-check`.
 
 With LangSmith tracing enabled in the backend process, the graph run is named `EditoralFlow Review`. Traces include full inputs, outputs and error messages (ADR 0012), plus span metadata such as claim ID, retrieved documents, model, latency, verdict and citation IDs. Search, verification and structured model calls add child spans under the graph nodes.
 
@@ -15,9 +15,9 @@ The public SciFact trace command in `backend/scripts/trace_scifact.py` runs a da
 
 From `backend/`, run `uv run python -m evals datasets` after `make data` to see the gold label counts for SciFact dev and the fixed dev-100 sample. The loader keeps the evidence abstract IDs and each alternative set of rationale sentence indices.
 
-`make eval-retrieval` uses the production BM25 retriever on SciFact dev and writes JSON and Markdown scorecards under `backend/evals/results/`.
+`make eval-retrieval` uses the configured retriever on SciFact dev and writes JSON and Markdown scorecards under `backend/evals/results/`.
 
-The verifier evaluation CLI also runs the production verifier with BM25 results and with gold abstracts on SciFact dev-100. Its JSON scorecard contains paired verdict and citation metrics. Agent prompt versions are explicit class attributes. Verifier prompt version 2 uses six worked examples from SciFact train and tells the model to cite only the sentences that carry evidence. Verifier evals use temperature zero and seed 42 with Ollama. Anthropic uses provider sampling defaults.
+The verifier evaluation CLI also runs the production verifier with the configured retriever (BM25 by default) and with gold abstracts on SciFact dev-100. Its JSON scorecard contains paired verdict and citation metrics. Agent prompt versions are explicit class attributes. Verifier prompt version 2 uses six worked examples from SciFact train and tells the model to cite only the sentences that carry evidence. Verifier evals use temperature zero and seed 42 with Ollama. Anthropic uses provider sampling defaults.
 
 The extraction and end-to-end evaluation commands use 16 committed SciFact paragraphs. The first grades claim coverage and precision. The second grades verdicts from the full fact-check graph, counting missed gold claims as wrong. Both use the same one-to-one claim judge.
 
@@ -40,13 +40,13 @@ Paste an article in the frontend; a grammar agent and a style agent review it in
 5. `backend/app/llm/ollama.py` (or `anthropic.py`) asks the model for an answer in the `AgentResult` shape, validates it, retries once if invalid, and logs model, tokens, latency and cost.
 6. The API returns `{grammar_result, style_result}` by default and includes `fact_check_result` when `REVIEW_INCLUDE_FACT_CHECK=true`. LLM failures return 503 (unreachable, timeout) or 502 (invalid answer) with a clear `detail`.
 
-`POST /fact-check` validates the same article body as `/review` and runs the fact-check graph. It extracts claims, searches SciFact for each claim with BM25, and returns verdicts, citations and counts. The server builds the index at startup. If the corpus cannot load, fact-check requests return 503 with the reason and health reports `fact_check: unavailable`. When review is configured to include fact-checking, a corpus load failure stops startup.
+`POST /fact-check` validates the same article body as `/review` and runs the fact-check graph. It extracts claims, uses the configured `RETRIEVER` to search SciFact, and returns verdicts, citations and counts. BM25 is the default. Selecting a vector-based mode requires a populated model-specific Qdrant index. The backend fails at startup with a `make embed` hint if the index is missing. The server builds the index at startup. If the corpus cannot load, fact-check requests return 503 with the reason and health reports `fact_check: unavailable`. When review is configured to include fact-checking, a corpus load failure stops startup.
 
 ## Files
 
 | Path | Role |
 | --- | --- |
-| `backend/app/main.py` | `create_app()` factory: settings, logging, CORS; at startup builds the LLM client, BM25 index and graphs once. Started with `uvicorn --factory app.main:create_app` |
+| `backend/app/main.py` | `create_app()` factory: settings, logging, CORS; at startup builds the LLM client, configured retriever and graphs once. Started with `uvicorn --factory app.main:create_app` |
 | `backend/app/api/review.py` | `POST /review`: rejects blank articles (422), maps `LLMError` to 503 and `LLMOutputError` to 502 |
 | `backend/app/api/fact_check.py` | `POST /fact-check`: runs the fact-check graph with the configured concurrency limit |
 | `backend/app/api/schemas.py`, `errors.py` | Shared article validation (422 for blank text) and model error mapping (502 or 503) |
@@ -72,6 +72,7 @@ Paste an article in the frontend; a grammar agent and a style agent review it in
 | `backend/app/retrieval/vector.py` | `VectorRetriever` uses Qdrant cosine search and maps result IDs to the original corpus documents. Available to standalone retrieval evals. |
 | `backend/app/retrieval/fusion.py` | `HybridRetriever` runs BM25 and vector search concurrently, takes up to 20 papers from each, and merges by reciprocal rank before returning the requested count. Available to standalone retrieval evals. |
 | `backend/app/retrieval/rerank.py` | `CrossEncoderReranker` scores claim and paper pairs on CPU via the optional `embeddings` extra. `RerankingRetriever` takes up to 20 candidates by default, sorts by the new scores, and preserves first-stage order on ties. Available to standalone retrieval evals. |
+| `backend/app/retrieval/factory.py` | Builds and manages the configured retriever for API startup and evals. Vector modes validate their index before loading the embedding model. |
 | `backend/scripts/embed_corpus.py` | `make embed` embeds each title and abstract in batches and publishes the completed model-specific Qdrant index. An index rebuild switches the search alias after upload. |
 | `backend/evals/web.py`, `progress.py`, `spend.py` | Local evaluation API, progress and spend callbacks, cancellation and persisted run history. `spend.py` adds up each stage's LLM usage through the `usage_listener` hook in `app/llm/base.py`, so the panel shows live and per-run estimated cost. The development app wraps the product app |
 | `frontend/src/app/evaluation/page.tsx` | Evaluation controls, run history, live stage progress, scores and case details |
@@ -83,7 +84,7 @@ Paste an article in the frontend; a grammar agent and a style agent review it in
 | `backend/app/workflows/review_graph.py` | LangGraph graph: Prepare draft -> Grammar and Style (and Fact-check, if a fact-check graph is given) in parallel -> Merge results; `build_review_graph(llm, fact_check=None, *, fact_check_max_concurrency=4)`, `run_review(graph, article)` |
 | `backend/app/workflows/fact_check_state.py` | `FactCheckState` (`results` and `usage` reducers) and the per-claim `ClaimState` |
 | `backend/app/workflows/fact_check_graph.py` | Fact-check graph: `extract_claims` -> `Send` one `check_claim` (retrieve -> verify) per claim -> `collect` (claim order, summary log); `build_fact_check_graph(llm, retriever, top_k=3, max_claims=20)`, `run_fact_check(graph, article, max_concurrency=4)` |
-| `backend/evals/` | Offline evaluation package. `datasets.py` loads the SciFact dev answer key and selects dev-100 using `data/dev100_ids.json`. `__main__.py` provides the datasets command. `metrics.py` computes retrieval, verdict and citation scores from supplied data. `runners/retrieval.py` scores BM25 rankings, `runners/verifier.py` scores normal and oracle verdicts and citations, `runners/extraction.py` and `runners/end_to_end.py` grade paragraphs using `judge.py`, `runners/grammar.py` scores planted edits, and `report.py` writes JSON and Markdown scorecards and compares metrics, and `langsmith_upload.py` publishes completed runs on request |
+| `backend/evals/` | Offline evaluation package. `datasets.py` loads the SciFact dev answer key and selects dev-100 using `data/dev100_ids.json`. `__main__.py` provides the datasets command. `metrics.py` computes retrieval, verdict and citation scores from supplied data. `runners/retrieval.py` scores rankings from the configured retriever, `runners/verifier.py` scores normal and oracle verdicts and citations, `runners/extraction.py` and `runners/end_to_end.py` grade paragraphs using `judge.py`, `runners/grammar.py` scores planted edits, and `report.py` writes JSON and Markdown scorecards and compares metrics, and `langsmith_upload.py` publishes completed runs on request |
 | `backend/tests/` | pytest suite (config, fake, Ollama, Anthropic, factory, pricing, agent, graph and API tests); `fixtures/scifact_corpus.jsonl` is a 5-abstract fictional corpus used instead of the download; `fakes.py` holds deterministic `FakeEmbedder` and `FakeReranker` doubles and `FakeLLM` (canned answers in order or from a responder function, schema validation, call recording); async tests via pytest-asyncio |
 | `backend/.env.example` | Every setting with defaults and comments |
 | `backend/pyproject.toml`, `uv.lock`, `.python-version` | Dependencies and ruff/pyright/pytest config, managed by uv; Python pinned to 3.12 to match the Docker image |

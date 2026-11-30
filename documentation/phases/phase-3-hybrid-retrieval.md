@@ -108,7 +108,9 @@ The small model is trained on web search, not science; the ablation measures whe
 
 ## Switchable retriever and the ablation table
 
-`RETRIEVER` setting and `--retriever` eval option: `bm25`, `vector`, `hybrid`, `bm25_rerank`, `hybrid_rerank`. `build_retriever(settings)` builds it at startup.
+`RETRIEVER` setting and `--retriever` eval option: `bm25`, `vector`, `hybrid`, `bm25_rerank`, `hybrid_rerank`. `build_retriever(settings)` builds it at API startup and for retrieval-dependent eval stages. BM25 is the initial default. The CLI override takes precedence over the environment setting and is recorded in the scorecard.
+
+For local development with model-based retrieval, run `cd backend && uv sync --extra embeddings` first, then set `RETRIEVER` for `make dev`. For Docker, set `RETRIEVER` in `backend/.env` and use `make rebuild` to install the model dependencies in the image. From the repository root, `make eval-retrieval ARGS="--retriever hybrid"` runs the free retrieval-only evaluation against the Qdrant index built by `make embed`.
 
 | Retriever | Recall@1 | Recall@3 | Recall@10 | MRR | Verdict accuracy (dev-100) | Search time per claim |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -170,7 +172,7 @@ One commit at a time: explain before, explain module by module after, then stop 
 | 3 | **Qdrant and `make embed`.** Compose service, embed script, `VectorRetriever` | First meaning-search numbers via the retrieval eval | done |
 | 4 | **Hybrid with RRF.** `reciprocal_rank_fusion()`, concurrent `HybridRetriever` | Worked-example test passes; hybrid numbers | done |
 | 5 | **Reranker.** `CrossEncoderReranker`, `RerankingRetriever` | bm25_rerank and hybrid_rerank numbers with time per claim | done |
-| 6 | **Retriever setting.** `RETRIEVER`, `build_retriever()`, API and eval CLI use it; startup error if fingerprints are missing | Switch search with one setting | planned |
+| 6 | **Retriever setting.** `RETRIEVER`, `build_retriever()`, API and eval CLI use it; startup error if fingerprints are missing | Switch search with one setting | done |
 | 7 | **Ablation run.** `make eval-ablation`, every table row, verdict accuracy for the top rows | Filled table in the README | planned |
 | 8 | **New default, baseline and CI.** Default by the rule, new baseline, CI caches model and fingerprints | CI gates on the new search | planned |
 | 9 | **Docs.** current-state, roadmap, MAP, phase Outcome | Phase 3 written up | planned |

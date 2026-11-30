@@ -1,0 +1,52 @@
+"""Build and manage the configured retrieval pipeline."""
+
+import asyncio
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from qdrant_client import AsyncQdrantClient
+
+from app.core.config import Settings
+from app.retrieval.base import Retriever
+from app.retrieval.bm25 import BM25Retriever
+from app.retrieval.corpus import Corpus, load_corpus
+from app.retrieval.embeddings import Embedder
+from app.retrieval.fusion import HybridRetriever
+from app.retrieval.rerank import CrossEncoderReranker, RerankingRetriever
+from app.retrieval.vector import VectorRetriever, collection_name
+
+
+@asynccontextmanager
+async def build_retriever(
+    settings: Settings, corpus: Corpus | None = None
+) -> AsyncIterator[Retriever]:
+    if corpus is None:
+        corpus = load_corpus(settings.corpus_path)
+
+    mode = settings.retriever
+    client: AsyncQdrantClient | None = None
+    try:
+        retriever: Retriever
+        if mode in ("vector", "hybrid", "hybrid_rerank"):
+            client = AsyncQdrantClient(url=settings.qdrant_url)
+            collection = collection_name(settings.embedding_model)
+            if not await client.collection_exists(collection):
+                raise RuntimeError(
+                    f"Qdrant index {collection!r} is missing: run `make embed` first"
+                )
+            embedder = await asyncio.to_thread(Embedder, settings.embedding_model)
+            retriever = VectorRetriever(corpus, embedder, client, collection)
+            if mode != "vector":
+                retriever = HybridRetriever(BM25Retriever(corpus), retriever)
+        else:
+            retriever = BM25Retriever(corpus)
+
+        if mode in ("bm25_rerank", "hybrid_rerank"):
+            reranker = await asyncio.to_thread(CrossEncoderReranker, settings.reranker_model)
+            retriever = RerankingRetriever(
+                retriever, reranker, candidates=settings.rerank_candidates
+            )
+        yield retriever
+    finally:
+        if client is not None:
+            await client.close()

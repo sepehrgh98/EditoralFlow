@@ -22,7 +22,7 @@ ps:
 # --- Local development (uv) ---
 # Run the backend without Docker, reloading on code changes
 dev:
-	uv run uvicorn --factory evals.web:create_app --reload --port 8000
+	uv run --inexact uvicorn --factory evals.web:create_app --reload --port 8000
 
 # Download the SciFact corpus once into data/ (gitignored)
 data:
@@ -58,10 +58,10 @@ embed:
 	uv run --extra embeddings python -m scripts.embed_corpus $(ARGS)
 
 eval-retrieval:
-	uv run python -m evals run retrieval $(ARGS)
+	uv run --inexact python -m evals run retrieval $(ARGS)
 
 eval:
-	uv run python -m evals run all $(ARGS)
+	uv run --inexact python -m evals run all $(ARGS)
 
 eval-compare:
 	uv run python -m evals compare $(ARGS)

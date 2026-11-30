@@ -4,7 +4,8 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from app.retrieval.embeddings import DEFAULT_EMBEDDING_MODEL, Embedder
+from app.core.config import DEFAULT_EMBEDDING_MODEL
+from app.retrieval.embeddings import Embedder
 from tests.fakes import FakeEmbedder
 
 

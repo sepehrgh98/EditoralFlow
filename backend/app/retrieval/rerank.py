@@ -4,9 +4,8 @@ import asyncio
 from collections.abc import Sequence
 from typing import Protocol
 
+from app.core.config import DEFAULT_RERANKER_MODEL
 from app.retrieval.base import Passage, Retriever
-
-DEFAULT_RERANKER_MODEL = "cross-encoder/ms-marco-MiniLM-L6-v2"
 
 
 class Reranker(Protocol):

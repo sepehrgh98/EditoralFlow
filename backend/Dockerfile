@@ -11,7 +11,9 @@ WORKDIR /app
 
 # Install dependencies first (cached layer), exactly as pinned in uv.lock
 COPY pyproject.toml uv.lock ./
-RUN uv sync --frozen --no-dev
+ARG RETRIEVER=bm25
+RUN if [ "$RETRIEVER" = bm25 ]; then uv sync --frozen --no-dev; \
+    else uv sync --frozen --no-dev --extra embeddings; fi
 
 COPY . .
 

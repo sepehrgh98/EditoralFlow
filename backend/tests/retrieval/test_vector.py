@@ -1,7 +1,7 @@
 from qdrant_client import AsyncQdrantClient
 
+from app.core.config import DEFAULT_EMBEDDING_MODEL
 from app.retrieval.corpus import Corpus, Document
-from app.retrieval.embeddings import DEFAULT_EMBEDDING_MODEL
 from app.retrieval.vector import VectorRetriever, collection_name
 from scripts.embed_corpus import index_corpus
 from tests.fakes import FakeEmbedder

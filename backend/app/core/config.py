@@ -15,6 +15,10 @@ DEFAULT_CORPUS_PATH = BACKEND_DIR / "data" / "scifact" / "corpus.jsonl"
 
 # ollama: free, local models (default for development). anthropic: Claude API (paid).
 Provider = Literal["ollama", "anthropic"]
+DEFAULT_EMBEDDING_MODEL = "BAAI/bge-small-en-v1.5"
+DEFAULT_RERANKER_MODEL = "cross-encoder/ms-marco-MiniLM-L6-v2"
+DEFAULT_QDRANT_URL = "http://localhost:6333"
+RetrieverMode = Literal["bm25", "vector", "hybrid", "bm25_rerank", "hybrid_rerank"]
 
 
 class Settings(BaseSettings):
@@ -52,6 +56,11 @@ class Settings(BaseSettings):
     llm_max_tokens: int = Field(default=16000, gt=0)
 
     # Fact-checking
+    retriever: RetrieverMode = "bm25"
+    embedding_model: str = DEFAULT_EMBEDDING_MODEL
+    reranker_model: str = DEFAULT_RERANKER_MODEL
+    qdrant_url: str = DEFAULT_QDRANT_URL
+    rerank_candidates: int = Field(default=20, gt=0)
     corpus_path: Path = DEFAULT_CORPUS_PATH
     fact_check_top_k: int = Field(default=3, gt=0)  # abstracts searched per claim
     fact_check_max_claims: int = Field(default=20, gt=0)  # claims checked per draft

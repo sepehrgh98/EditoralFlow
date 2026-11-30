@@ -5,18 +5,21 @@ import asyncio
 import json
 import subprocess
 from collections import Counter
+from contextlib import AsyncExitStack
 from pathlib import Path
+from typing import get_args
 
 from langsmith import Client, tracing_context
 
 from app.agents.claim_extractor import ClaimExtractor
 from app.agents.grammar import GrammarAgent
 from app.agents.verifier import Verifier
-from app.core.config import Settings
+from app.core.config import RetrieverMode, Settings
 from app.llm.base import LLMError
 from app.llm.factory import build_llm_client
-from app.retrieval.bm25 import BM25Retriever
-from app.retrieval.corpus import CorpusError, load_corpus
+from app.retrieval.base import Retriever
+from app.retrieval.corpus import Corpus, CorpusError, load_corpus
+from app.retrieval.factory import build_retriever
 from app.workflows.fact_check_graph import build_fact_check_graph
 from evals.datasets import (
     DEV_PATH,
@@ -45,7 +48,7 @@ from evals.runners.verifier import evaluate_verifier
 from evals.spend import total_cost, track_spend
 
 STAGES = {
-    "retrieval": "score BM25 on the full SciFact dev split",
+    "retrieval": "score ranked search on the full SciFact dev split",
     "verifier": "score verdicts and citations on dev-100",
     "extraction": "score claim extraction on SciFact paragraphs",
     "e2e": "score the full fact-check graph on SciFact paragraphs",
@@ -72,6 +75,8 @@ def main(argv: list[str] | None = None) -> None:
             evaluation.add_argument("--output", type=Path, help="write to this JSON path")
         else:
             evaluation.add_argument("--limit", type=positive_limit, metavar="N")
+        if name in {"all", "retrieval", "verifier", "e2e"}:
+            evaluation.add_argument("--retriever", choices=get_args(RetrieverMode))
         evaluation.add_argument(
             "--langsmith", action="store_true", help="upload a LangSmith experiment"
         )
@@ -101,6 +106,7 @@ def main(argv: list[str] | None = None) -> None:
                     getattr(args, "limit", None),
                     args.langsmith,
                     output=getattr(args, "output", None),
+                    retriever_mode=getattr(args, "retriever", None),
                 )
             )
         elif args.command == "check-judge":
@@ -165,13 +171,18 @@ async def run_judge_check() -> None:
 
 
 async def run_evaluation(
-    evaluation: str, limit: int | None, publish: bool, *, output: Path | None = None
+    evaluation: str,
+    limit: int | None,
+    publish: bool,
+    *,
+    output: Path | None = None,
+    retriever_mode: RetrieverMode | None = None,
 ) -> None:
     stages = list(STAGES) if evaluation == "all" else [evaluation]
     config = {"git_commit": git_revision(), "evaluation": evaluation}
     examples: list[EvalExample] | None = [] if publish else None
     with tracing_context(enabled=False):
-        results = await evaluate_stages(stages, limit, examples)
+        results = await evaluate_stages(stages, limit, examples, retriever_mode=retriever_mode)
     scorecard = {**config, **({"stages": results} if evaluation == "all" else results[evaluation])}
     path = write_scorecard(scorecard, output=output) if output else write_scorecard(scorecard)
     for name, value in metric_values(scorecard).items():
@@ -192,25 +203,52 @@ async def run_evaluation(
 
 
 async def evaluate_stages(
-    stages: list[str], limit: int | None, examples: list[EvalExample] | None
+    stages: list[str],
+    limit: int | None,
+    examples: list[EvalExample] | None,
+    *,
+    retriever_mode: RetrieverMode | None = None,
+) -> dict[str, dict[str, object]]:
+    if stages == ["retrieval"]:
+        settings = Settings(llm_provider="ollama")
+    else:
+        settings = Settings(ollama_temperature=0, ollama_seed=42)
+    if retriever_mode is not None:
+        settings = settings.model_copy(update={"retriever": retriever_mode})
+    corpus = (
+        load_corpus(settings.corpus_path)
+        if set(stages) & {"retrieval", "verifier", "e2e"}
+        else None
+    )
+    async with AsyncExitStack() as resources:
+        retriever = None
+        if corpus is not None:
+            retriever = await resources.enter_async_context(build_retriever(settings, corpus))
+        return await _evaluate_stages(stages, limit, examples, settings, corpus, retriever)
+
+
+async def _evaluate_stages(
+    stages: list[str],
+    limit: int | None,
+    examples: list[EvalExample] | None,
+    settings: Settings,
+    corpus: Corpus | None,
+    retriever: Retriever | None,
 ) -> dict[str, dict[str, object]]:
     results: dict[str, dict[str, object]] = {}
     dev = load_scifact_dev() if stages != ["grammar"] else []
-    corpus = load_corpus() if set(stages) & {"retrieval", "verifier", "e2e"} else None
-    retriever = BM25Retriever(corpus) if corpus is not None else None
     if "retrieval" in stages:
         assert retriever is not None
         await report_progress("retrieval", 0, len(dev))
         results["retrieval"] = {
             "dataset": "scifact-dev",
-            "retriever": "bm25",
+            "retriever": settings.retriever,
             **await evaluate_retrieval(retriever, dev, examples=examples),
         }
         await report_progress("retrieval", len(dev), len(dev), results["retrieval"])
     if stages == ["retrieval"]:
         return results
 
-    settings = Settings(ollama_temperature=0, ollama_seed=42)
     llm = build_llm_client(settings)
     config = model_config(settings)
     if "verifier" in stages:
@@ -221,7 +259,7 @@ async def evaluate_stages(
             **config,
             "dataset": "scifact-dev-100",
             "sample_size": len(claims),
-            "retriever": "bm25",
+            "retriever": settings.retriever,
             "top_k": settings.fact_check_top_k,
             "prompt_version": Verifier.prompt_version,
         }
@@ -272,7 +310,7 @@ async def evaluate_stages(
             await report_progress("e2e", 0, len(paragraphs))
             results["e2e"] = {
                 **paragraph_config,
-                "retriever": "bm25",
+                "retriever": settings.retriever,
                 "top_k": settings.fact_check_top_k,
                 "max_concurrency": settings.fact_check_max_concurrency,
                 "verifier_prompt_version": Verifier.prompt_version,
