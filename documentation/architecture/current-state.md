@@ -7,7 +7,7 @@ updated: 2026-11-29
 
 # Current state
 
-Snapshot during Phase 3, after adding the Checker fix, embedder, Qdrant vector search, hybrid retrieval, cross-encoder reranking, retriever selection, the ablation command and the provisional BM25 + MiniLM default. The frontend offers one Review workflow for grammar and style. When fact-checking is enabled in review, it also displays highlighted draft sentences and citations. The API exposes standalone fact-checking through `POST /fact-check`.
+Snapshot after Phase 3 implementation on the `phase-3` branch, including the Checker fix, embedder, Qdrant vector search, hybrid retrieval, cross-encoder reranking, retriever selection, the ablation command and the provisional BM25 + MiniLM default. The frontend offers one Review workflow for grammar and style. When fact-checking is enabled in review, it also displays highlighted draft sentences and citations. The API exposes standalone fact-checking through `POST /fact-check`.
 
 With LangSmith tracing enabled in the backend process, the graph run is named `EditoralFlow Review`. Traces include full inputs, outputs and error messages (ADR 0012), plus span metadata such as claim ID, retrieved documents, model, latency, verdict and citation IDs. Search, verification and structured model calls add child spans under the graph nodes.
 
@@ -101,7 +101,7 @@ Paste an article in the frontend; a grammar agent and a style agent review it in
 ## Known weaknesses
 
 - The verifier over-abstains: in the baseline, 12 of its 18 wrong verdicts on dev-100 were "not enough info" when the evidence settled the claim, and oracle mode abstained on 15 of 70 claims with gold evidence. See the [Phase 3 Checker fix](../phases/phase-3-hybrid-retrieval.md#step-0-the-checker-fix) for the prompt change and the status of the dev-100 comparison.
-- The provisional default raised recall@3 from 85.2% to 89.1% on SciFact dev. The larger BGE ablation row remains pending.
+- The provisional default raised recall@3 from 85.2% to 89.1% on SciFact dev. The larger BGE ablation row and Claude dev-100 comparison remain pending. The hosted CI gate and updated Docker backend image still need verification.
 - The paragraph (16) and grammar (20) evaluation sets are small, so their scores move several points per case.
 - Frontend has no automated checks in CI. Phase 1 verified the live browser flow on five SciFact claims. Phase 2 evaluates the backend stages and the fact-check graph.
 - The local 8B model sometimes reports an issue under the wrong agent (a style issue from the grammar agent) or merges two problems into one issue. The Phase 2 grammar evaluation measures planted-error precision and recall on 20 sentences.
