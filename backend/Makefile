@@ -1,11 +1,11 @@
-.PHONY: start stop restart rebuild logs ps dev data install hooks lint format typecheck test test-live check eval-retrieval eval eval-compare
+.PHONY: start stop restart rebuild logs ps dev data embed install hooks lint format typecheck test test-live check eval-retrieval eval eval-compare
 
 # --- Docker ---
 start:
 	docker compose up -d backend
 
 stop:
-	docker compose stop backend
+	docker compose stop backend qdrant
 
 restart:
 	docker compose restart backend
@@ -53,6 +53,9 @@ hooks:
 	cd .. && uv run --project backend pre-commit install
 
 check: lint typecheck test
+
+embed:
+	uv run --extra embeddings python -m scripts.embed_corpus $(ARGS)
 
 eval-retrieval:
 	uv run python -m evals run retrieval $(ARGS)

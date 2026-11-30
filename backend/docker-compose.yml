@@ -1,5 +1,7 @@
 services:
   backend:
+    depends_on:
+      - qdrant
     build:
       context: .
     env_file:
@@ -12,3 +14,12 @@ services:
       - "8000:8000"
     volumes:
       - .:/app
+  qdrant:
+    image: qdrant/qdrant:v1.20.0
+    ports:
+      - "127.0.0.1:6333:6333"
+    volumes:
+      - qdrant-data:/qdrant/storage
+
+volumes:
+  qdrant-data:
