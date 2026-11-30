@@ -56,7 +56,7 @@ class Settings(BaseSettings):
     llm_max_tokens: int = Field(default=16000, gt=0)
 
     # Fact-checking
-    retriever: RetrieverMode = "bm25"
+    retriever: RetrieverMode = "bm25_rerank"
     embedding_model: str = DEFAULT_EMBEDDING_MODEL
     reranker_model: str = DEFAULT_RERANKER_MODEL
     qdrant_url: str = DEFAULT_QDRANT_URL

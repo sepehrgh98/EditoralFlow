@@ -34,6 +34,7 @@ from evals.langsmith_upload import EvalExample, upload_experiment
 from evals.progress import report_progress
 from evals.report import (
     BASELINE_PATH,
+    RETRIEVAL_BASELINE_PATH,
     compare,
     format_comparison,
     latest_scorecard,
@@ -83,7 +84,7 @@ def main(argv: list[str] | None = None) -> None:
 
     comparison = commands.add_parser("compare", help="compare a scorecard with the baseline")
     comparison.add_argument("--scorecard", type=Path, help="defaults to the latest local scorecard")
-    comparison.add_argument("--baseline", type=Path, default=BASELINE_PATH)
+    comparison.add_argument("--baseline", type=Path)
     comparison.add_argument("--stage", choices=STAGES, help="compare one stage only")
     commands.add_parser("check-judge", help="compare the claim judge with 20 hand-labeled pairs")
     args = parser.parse_args(argv)
@@ -91,8 +92,11 @@ def main(argv: list[str] | None = None) -> None:
     try:
         if args.command == "compare":
             current = args.scorecard or latest_scorecard()
+            baseline = args.baseline or (
+                RETRIEVAL_BASELINE_PATH if args.stage == "retrieval" else BASELINE_PATH
+            )
             rows = compare(
-                json.loads(args.baseline.read_text(encoding="utf-8")),
+                json.loads(baseline.read_text(encoding="utf-8")),
                 json.loads(current.read_text(encoding="utf-8")),
                 stage=args.stage,
             )

@@ -52,6 +52,8 @@ jobs:
     defaults:
       run:
         working-directory: backend
+    env:
+      HF_HOME: ${{ github.workspace }}/.cache/retrieval-models
     steps:
       - uses: actions/checkout@v4
 
@@ -61,16 +63,22 @@ jobs:
           enable-cache: true
           cache-dependency-glob: backend/uv.lock
 
-      - name: Install dependencies exactly as locked
-        run: uv sync --frozen
+      - name: Install CPU model dependencies exactly as locked
+        run: uv sync --frozen --extra embeddings
+
+      - name: Cache retrieval model weights
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.HF_HOME }}/hub
+          key: retrieval-models-${{ runner.os }}-${{ hashFiles('backend/app/core/config.py', 'backend/uv.lock') }}
 
       - name: Install SciFact
         run: make data
 
-      - name: Evaluate BM25 retrieval
-        run: uv run python -m evals run retrieval --output "$RUNNER_TEMP/retrieval-scorecard.json"
+      - name: Evaluate the default retriever
+        run: uv run --extra embeddings python -m evals run retrieval --output "$RUNNER_TEMP/retrieval-scorecard.json"
 
       - name: Compare retrieval with the baseline
         run: >-
           uv run python -m evals compare --stage retrieval
-          --scorecard "$RUNNER_TEMP/retrieval-scorecard.json"
+          --scorecard "$RUNNER_TEMP/retrieval-scorecard.json" --baseline evals/retrieval_baseline.json

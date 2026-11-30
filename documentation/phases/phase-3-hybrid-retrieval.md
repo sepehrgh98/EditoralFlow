@@ -108,9 +108,9 @@ The small model is trained on web search, not science; the ablation measures whe
 
 ## Switchable retriever and the ablation table
 
-`RETRIEVER` setting and `--retriever` eval option: `bm25`, `vector`, `hybrid`, `bm25_rerank`, `hybrid_rerank`. `build_retriever(settings)` builds it at API startup and for retrieval-dependent eval stages. BM25 is the initial default. The CLI override takes precedence over the environment setting and is recorded in the scorecard.
+`RETRIEVER` setting and `--retriever` eval option: `bm25`, `vector`, `hybrid`, `bm25_rerank`, `hybrid_rerank`. `build_retriever(settings)` builds it at API startup and for retrieval-dependent eval stages. BM25 with MiniLM reranking is the provisional default. The CLI override takes precedence over the environment setting and is recorded in the scorecard.
 
-For local development with model-based retrieval, run `cd backend && uv sync --extra embeddings` first, then set `RETRIEVER` for `make dev`. For Docker, set `RETRIEVER` in `backend/.env` and use `make rebuild` to install the model dependencies in the image. From the repository root, `make eval-retrieval ARGS="--retriever hybrid"` runs the free retrieval-only evaluation against the Qdrant index built by `make embed`.
+`make dev` installs the optional model dependencies for local development. Set `RETRIEVER` to override the default. For Docker, set `RETRIEVER` in `backend/.env` and use `make rebuild` to install the model dependencies in the image. From the repository root, `make eval-retrieval ARGS="--retriever hybrid"` runs the free retrieval-only evaluation against the Qdrant index built by `make embed`.
 
 | Retriever | Recall@1 | Recall@3 | Recall@10 | MRR | Verdict accuracy (dev-100) | Search time per claim |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -126,7 +126,7 @@ For local development with model-based retrieval, run `cd backend && uv sync --e
 - Verdict accuracy (paid): BM25 after Step 0 and the top two search rows.
 - **Default rule:** the cheapest option whose recall@3 is within 1 point of the best.
 
-CI gates on the new default. The embedding model and fingerprints are cached between CI runs (keyed on model name and corpus), with Qdrant in local mode; an empty cache is rebuilt once.
+BM25 + MiniLM is the provisional default. It scored 89.07% recall@3 at 186.9 ms per claim, within 0.96 percentage points of hybrid + MiniLM at 90.03%. CI gates the default against its dedicated retrieval scorecard and caches the MiniLM weights. The default uses a BM25 candidate index and has no Qdrant fingerprints. Revisit the choice after the BGE Base row is measured. See [ADR 0021](../decisions/0021-provisional-bm25-minilm-default.md).
 
 ## Where the code goes
 
@@ -175,7 +175,7 @@ One commit at a time: explain before, explain module by module after, then stop 
 | 5 | **Reranker.** `CrossEncoderReranker`, `RerankingRetriever` | bm25_rerank and hybrid_rerank numbers with time per claim | done |
 | 6 | **Retriever setting.** `RETRIEVER`, `build_retriever()`, API and eval CLI use it; startup error if fingerprints are missing | Switch search with one setting | done |
 | 7 | **Ablation run.** `make eval-ablation`, every table row, verdict accuracy for the top rows | Five completed rows in the README | committed (BGE row pending, Claude comparison deferred) |
-| 8 | **New default, baseline and CI.** Default by the rule, new baseline, CI caches model and fingerprints | CI gates on the new search | planned |
+| 8 | **New default, baseline and CI.** Default by the rule, new baseline, CI caches model and fingerprints | CI gates on the new search | done (provisional default) |
 | 9 | **Docs.** current-state, roadmap, MAP, phase Outcome | Phase 3 written up | planned |
 
 ## Done when

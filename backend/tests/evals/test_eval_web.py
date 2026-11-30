@@ -5,8 +5,11 @@ from time import monotonic, sleep
 import pytest
 from fastapi.testclient import TestClient
 
+from app.main import create_app
 from evals import web
 from evals.progress import report_progress
+from tests.fakes import FakeLLM
+from tests.test_api import make_settings
 
 
 def test_run_history_stop_and_download(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -20,6 +23,7 @@ def test_run_history_stop_and_download(tmp_path: Path, monkeypatch: pytest.Monke
         await report_progress("verifier", 1, 2)
         await asyncio.Event().wait()
 
+    monkeypatch.setattr(web, "create_product_app", lambda: create_app(make_settings(), FakeLLM()))
     monkeypatch.setattr(web, "evaluate_stages", evaluate)
     with TestClient(web.create_app(tmp_path), client=("127.0.0.1", 10000)) as client:
         response = client.post("/evaluations", json={"mode": "smoke"})

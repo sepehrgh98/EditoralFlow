@@ -7,10 +7,13 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.llm.base import Usage, log_usage, usage_listener
+from app.main import create_app
 from evals import web
 from evals.progress import report_progress, spend_callback
 from evals.report import render_markdown
 from evals.spend import Spend, total_cost, track_spend
+from tests.fakes import FakeLLM
+from tests.test_api import make_settings
 
 logger = logging.getLogger(__name__)
 
@@ -66,6 +69,7 @@ def test_panel_run_shows_spend(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
         await report_progress("verifier", 1, 2)
         await asyncio.Event().wait()
 
+    monkeypatch.setattr(web, "create_product_app", lambda: create_app(make_settings(), FakeLLM()))
     monkeypatch.setattr(web, "evaluate_stages", evaluate)
     with TestClient(web.create_app(tmp_path), client=("127.0.0.1", 10000)) as client:
         run_id = client.post("/evaluations", json={"mode": "smoke"}).json()["id"]

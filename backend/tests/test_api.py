@@ -27,7 +27,7 @@ async def by_agent(call: FakeCall) -> FakeAnswer:
 
 def make_settings(**overrides: object) -> Settings:
     """Settings without backend/.env, using the 5-abstract fixture corpus."""
-    values = {"corpus_path": FIXTURE_CORPUS_PATH, **overrides}
+    values = {"corpus_path": FIXTURE_CORPUS_PATH, "retriever": "bm25", **overrides}
     return Settings(_env_file=None, **values)  # type: ignore[call-arg]
 
 

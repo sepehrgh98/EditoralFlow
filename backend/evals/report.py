@@ -12,6 +12,7 @@ from evals.runners.retrieval import RetrievalResult
 
 RESULTS_DIR = Path(__file__).with_name("results")
 BASELINE_PATH = RESULTS_DIR.with_name("baseline.json")
+RETRIEVAL_BASELINE_PATH = RESULTS_DIR.with_name("retrieval_baseline.json")
 DROP_MARGIN = 0.01
 VERDICT_METRICS = ("accuracy", "macro_f1", "flip_rate", "abstention_rate")
 

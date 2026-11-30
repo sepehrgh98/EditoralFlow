@@ -22,7 +22,7 @@ ps:
 # --- Local development (uv) ---
 # Run the backend without Docker, reloading on code changes
 dev:
-	uv run --inexact uvicorn --factory evals.web:create_app --reload --port 8000
+	uv run --extra embeddings uvicorn --factory evals.web:create_app --reload --port 8000
 
 # Download the SciFact corpus once into data/ (gitignored)
 data:
@@ -46,7 +46,7 @@ test:
 
 # Calls the real model from your settings (Ollama: free). Not run by check or CI.
 test-live:
-	uv run pytest -m live -v
+	uv run --extra embeddings pytest -m live -v
 
 # Turn on the pre-commit checks for this clone (once)
 hooks:
@@ -58,13 +58,13 @@ embed:
 	uv run --extra embeddings python -m scripts.embed_corpus $(ARGS)
 
 eval-retrieval:
-	uv run --inexact python -m evals run retrieval $(ARGS)
+	uv run --extra embeddings python -m evals run retrieval $(ARGS)
 
 eval-ablation:
 	uv run --extra embeddings python -m evals.ablation
 
 eval:
-	uv run --inexact python -m evals run all $(ARGS)
+	uv run --extra embeddings python -m evals run all $(ARGS)
 
 eval-compare:
 	uv run python -m evals compare $(ARGS)

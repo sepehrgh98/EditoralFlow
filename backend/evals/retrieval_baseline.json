@@ -1,0 +1,15 @@
+{
+  "evaluation": "retrieval",
+  "dataset": "scifact-dev",
+  "retriever": "bm25_rerank",
+  "reranker_model": "cross-encoder/ms-marco-MiniLM-L6-v2",
+  "rerank_candidates": 20,
+  "claims_searched": 300,
+  "claims_scored": 188,
+  "metrics": {
+    "recall@1": 0.7535460992907801,
+    "recall@3": 0.8906914893617021,
+    "recall@10": 0.9405141843971631,
+    "mrr": 0.8376984126984126
+  }
+}

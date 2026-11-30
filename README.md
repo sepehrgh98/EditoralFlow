@@ -155,7 +155,7 @@ make eval-compare            # Compare the latest scorecard with the saved basel
 
 With the local backend running via `make dev`, open the **Evaluation** tab in the frontend to start a smoke test or full run, follow progress, and inspect saved runs. A stopped run keeps scores for completed stages. The tab provides JSON and Markdown downloads.
 
-CLI runs write JSON and Markdown scorecards under `backend/evals/results/`. The committed baseline is [backend/evals/baseline.json](backend/evals/baseline.json). Pull requests targeting `main` check retrieval against this baseline. [Phase 2 evaluation design](documentation/phases/phase-2-evaluation-harness.md)
+CLI runs write JSON and Markdown scorecards under `backend/evals/results/`. The committed baseline is [backend/evals/baseline.json](backend/evals/baseline.json). Pull requests targeting `main` check the provisional BM25 + MiniLM default against [the retrieval baseline](backend/evals/retrieval_baseline.json). [Phase 2 evaluation design](documentation/phases/phase-2-evaluation-harness.md)
 
 ### Baseline results
 
@@ -188,7 +188,7 @@ Run `make embed` against the local Qdrant service, then `make eval-ablation`. Ea
 | Hybrid + MiniLM reranker | 76.6% | 90.0% | 95.8% | 0.8534 | 201.3 ms |
 | Hybrid + BGE Base reranker | Pending | Pending | Pending | Pending | Pending |
 
-Times are means on the development Mac with Docker Qdrant. They include query embedding, search and reranking where applicable. Model loading and corpus indexing are outside the timed calls. The BGE Base run stopped after 150 claims because the laptop was heating up. A completed six-row run saves detailed JSON in `backend/evals/results/ablation/`. The paid dev-100 verdict comparison is deferred until Phase 3 is complete.
+BM25 + MiniLM is the provisional default. It is the fastest completed option within one percentage point of the best recall@3. Times are means on the development Mac with Docker Qdrant. They include query embedding, search and reranking where applicable. Model loading and corpus indexing are outside the timed calls. The BGE Base run stopped after 150 claims because the laptop was heating up. A completed six-row run saves detailed JSON in `backend/evals/results/ablation/`. The paid dev-100 verdict comparison is deferred until Phase 3 is complete.
 
 ## Testing
 
