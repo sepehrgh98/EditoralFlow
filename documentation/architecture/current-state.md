@@ -15,7 +15,7 @@ The public SciFact trace command in `backend/scripts/trace_scifact.py` runs a da
 
 From `backend/`, run `uv run python -m evals datasets` after `make data` to see the gold label counts for SciFact dev and the fixed dev-100 sample. The loader keeps the evidence abstract IDs and each alternative set of rationale sentence indices.
 
-`make eval-retrieval` uses the configured retriever on SciFact dev and writes JSON and Markdown scorecards under `backend/evals/results/`.
+`make eval-retrieval` uses the configured retriever on SciFact dev and writes JSON and Markdown scorecards under `backend/evals/results/`. Pass `ARGS="--ci-sample"` to use the 50-claim CI sample.
 
 `make eval-ablation` compares all six Phase 3 retrieval configurations on the same 300 SciFact dev claims. It times each search call and writes the complete per-mode results under `backend/evals/results/ablation/`.
 
@@ -92,7 +92,7 @@ Paste an article in the frontend; a grammar agent and a style agent review it in
 | `backend/pyproject.toml`, `uv.lock`, `.python-version` | Dependencies and ruff/pyright/pytest config, managed by uv; Python pinned to 3.12 to match the Docker image |
 | `backend/Dockerfile`, `docker-compose.yml` | Backend image installed from the lock; Compose points `OLLAMA_HOST` at the Mac (`host.docker.internal`) and starts a Qdrant service with a persistent volume and a localhost-only port |
 | `Makefile`, `backend/Makefile` | `make start` / `stop` / `logs` (Docker), `make dev` (without Docker), `make check` (ruff lint + format check, pyright, tests), `make test-live` (real model), `make hooks` (turn on pre-commit), `make data` (download SciFact), `make embed` (write the SciFact vectors to Qdrant), `make eval-retrieval` (score the selected retriever on SciFact dev), `make eval-ablation` (compare six retrieval configurations), `make eval` (all stages), `make eval-compare` (compare with the baseline) |
-| `.github/workflows/ci.yml` | GitHub Actions: on every push and pull request, ruff, pyright and pytest for the backend. On PRs targeting `main`, a separate job runs the default BM25 + MiniLM mode on SciFact dev, caches the MiniLM weights, and checks the retrieval baseline |
+| `.github/workflows/ci.yml` | GitHub Actions: on every push and pull request, ruff, pyright and pytest for the backend. On PRs targeting `main`, a separate job runs the default BM25 + MiniLM mode on a fixed 50-claim sample, caches the MiniLM weights and checks the sample baseline. A manual run checks all 300 claims |
 | `.pre-commit-config.yaml` | ruff check and format on changed backend files at each commit |
 | `backend/tests/test_live.py` | Live tests against the model in settings; marker `live`, skipped unless `make test-live` |
 | `frontend/src/app/page.tsx` | Sends the draft to the review API and displays scores, issues and optional fact-check evidence |

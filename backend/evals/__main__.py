@@ -48,6 +48,8 @@ from evals.runners.retrieval import evaluate_retrieval
 from evals.runners.verifier import evaluate_verifier
 from evals.spend import total_cost, track_spend
 
+CI_RETRIEVAL_SAMPLE_SIZE = 50
+
 STAGES = {
     "retrieval": "score ranked search on the full SciFact dev split",
     "verifier": "score verdicts and citations on dev-100",
@@ -74,6 +76,13 @@ def main(argv: list[str] | None = None) -> None:
         evaluation = evaluations.add_parser(name, help=description)
         if name == "retrieval":
             evaluation.add_argument("--output", type=Path, help="write to this JSON path")
+            evaluation.add_argument(
+                "--ci-sample",
+                dest="limit",
+                action="store_const",
+                const=CI_RETRIEVAL_SAMPLE_SIZE,
+                help="run the fixed 50-claim CI sample",
+            )
         else:
             evaluation.add_argument("--limit", type=positive_limit, metavar="N")
         if name in {"all", "retrieval", "verifier", "e2e"}:
@@ -243,13 +252,15 @@ async def _evaluate_stages(
     dev = load_scifact_dev() if stages != ["grammar"] else []
     if "retrieval" in stages:
         assert retriever is not None
-        await report_progress("retrieval", 0, len(dev))
+        use_ci_sample = stages == ["retrieval"] and limit == CI_RETRIEVAL_SAMPLE_SIZE
+        claims = select_dev100(dev)[:CI_RETRIEVAL_SAMPLE_SIZE] if use_ci_sample else dev
+        await report_progress("retrieval", 0, len(claims))
         results["retrieval"] = {
-            "dataset": "scifact-dev",
+            "dataset": "scifact-dev-ci-50" if use_ci_sample else "scifact-dev",
             "retriever": settings.retriever,
-            **await evaluate_retrieval(retriever, dev, examples=examples),
+            **await evaluate_retrieval(retriever, claims, examples=examples),
         }
-        await report_progress("retrieval", len(dev), len(dev), results["retrieval"])
+        await report_progress("retrieval", len(claims), len(claims), results["retrieval"])
     if stages == ["retrieval"]:
         return results
 

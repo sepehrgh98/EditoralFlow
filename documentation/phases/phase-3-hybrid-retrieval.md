@@ -126,7 +126,7 @@ The small model is trained on web search, not science; the ablation measures whe
 - Verdict accuracy (paid): BM25 after Step 0 and the top two search rows.
 - **Default rule:** the cheapest option whose recall@3 is within 1 point of the best.
 
-BM25 + MiniLM is the provisional default. It scored 89.07% recall@3 at 186.9 ms per claim, within 0.96 percentage points of hybrid + MiniLM at 90.03%. CI gates the default against its dedicated retrieval scorecard and caches the MiniLM weights. The default uses a BM25 candidate index and has no Qdrant fingerprints. Revisit the choice after the BGE Base row is measured. See [ADR 0021](../decisions/0021-provisional-bm25-minilm-default.md).
+BM25 + MiniLM is the provisional default. It scored 89.07% recall@3 at 186.9 ms per claim, within 0.96 percentage points of hybrid + MiniLM at 90.03%. CI gates the default on 50 fixed dev claims against a matching sample baseline and caches the MiniLM weights. Manual CI runs use all 300 dev claims and the full retrieval baseline. See [ADR 0022](../decisions/0022-sampled-retrieval-gate.md). The default uses a BM25 candidate index and has no Qdrant fingerprints. Revisit the choice after the BGE Base row is measured. See [ADR 0021](../decisions/0021-provisional-bm25-minilm-default.md).
 
 ## Where the code goes
 
