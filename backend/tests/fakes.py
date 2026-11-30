@@ -122,3 +122,15 @@ class FakeEmbedder:
 
     def embed_query(self, query: str) -> list[float]:
         return self.vectors[query].copy()
+
+
+class FakeReranker:
+    """Score exact query and paper pairs using test-supplied values."""
+
+    def __init__(self, scores: dict[tuple[str, str], float]) -> None:
+        self.scores = scores
+        self.calls: list[list[tuple[str, str]]] = []
+
+    def score(self, pairs: Iterable[tuple[str, str]]) -> list[float]:
+        self.calls.append(list(pairs))
+        return [self.scores[pair] for pair in self.calls[-1]]
