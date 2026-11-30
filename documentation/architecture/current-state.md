@@ -7,7 +7,7 @@ updated: 2026-11-29
 
 # Current state
 
-Snapshot after Phase 3 implementation on the `phase-3` branch, including the Checker fix, embedder, Qdrant vector search, hybrid retrieval, cross-encoder reranking, retriever selection, the ablation command and the provisional BM25 + MiniLM default. The frontend offers one Review workflow for grammar and style. When fact-checking is enabled in review, it also displays highlighted draft sentences and citations. The API exposes standalone fact-checking through `POST /fact-check`.
+Snapshot after the Phase 3 merge, including the Checker fix, embedder, Qdrant vector search, hybrid retrieval, cross-encoder reranking, retriever selection, the ablation command and the BM25 + MiniLM default. The frontend offers one Review workflow for grammar and style. When fact-checking is enabled in review, it also displays highlighted draft sentences and citations. The API exposes standalone fact-checking through `POST /fact-check`.
 
 With LangSmith tracing enabled in the backend process, the graph run is named `EditoralFlow Review`. Traces include full inputs, outputs and error messages (ADR 0012), plus span metadata such as claim ID, retrieved documents, model, latency, verdict and citation IDs. Search, verification and structured model calls add child spans under the graph nodes.
 
@@ -42,7 +42,7 @@ Paste an article in the frontend; a grammar agent and a style agent review it in
 5. `backend/app/llm/ollama.py` (or `anthropic.py`) asks the model for an answer in the `AgentResult` shape, validates it, retries once if invalid, and logs model, tokens, latency and cost.
 6. The API returns `{grammar_result, style_result}` by default and includes `fact_check_result` when `REVIEW_INCLUDE_FACT_CHECK=true`. LLM failures return 503 (unreachable, timeout) or 502 (invalid answer) with a clear `detail`.
 
-`POST /fact-check` validates the same article body as `/review` and runs the fact-check graph. It extracts claims, uses the configured `RETRIEVER` to search SciFact, and returns verdicts, citations and counts. BM25 with MiniLM reranking is the provisional default. Selecting a vector-based mode requires a populated model-specific Qdrant index. The backend fails at startup with a `make embed` hint if the index is missing. The server builds the index at startup. If the corpus cannot load, fact-check requests return 503 with the reason and health reports `fact_check: unavailable`. When review is configured to include fact-checking, a corpus load failure stops startup.
+`POST /fact-check` validates the same article body as `/review` and runs the fact-check graph. It extracts claims, uses the configured `RETRIEVER` to search SciFact, and returns verdicts, citations and counts. BM25 with MiniLM reranking is the default. Selecting a vector-based mode requires a populated model-specific Qdrant index. The backend fails at startup with a `make embed` hint if the index is missing. The server builds the index at startup. If the corpus cannot load, fact-check requests return 503 with the reason and health reports `fact_check: unavailable`. When review is configured to include fact-checking, a corpus load failure stops startup.
 
 ## Files
 

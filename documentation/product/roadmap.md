@@ -55,7 +55,7 @@ The MVP ends at Phase 2. Each later stage starts only when the previous one pass
 - **Scope:** train-only verifier examples, local BGE Small embeddings in Qdrant, BM25 and vector search fused with reciprocal rank fusion, local cross-encoder reranking, and a retrieval ablation on recall and latency.
 - **Design and outcome:** [phases/phase-3-hybrid-retrieval.md](../phases/phase-3-hybrid-retrieval.md). Metadata filters are deferred because SciFact has no real metadata.
 - **Done when:** recall@3 exceeds 85.2%, verdict accuracy exceeds 82% without a higher flip rate, the ablation is complete, and the 50-claim retrieval gate passes on a pull request to `main`. A full retrieval check is available through manual CI dispatch.
-- **Status:** implementation complete on `phase-3` (2026-11-29). Provisional BM25 + MiniLM reached 89.07% recall@3. The BGE Base row, Claude verdict comparison and hosted CI verification remain pending. See [ADR 0021](../decisions/0021-provisional-bm25-minilm-default.md).
+- **Status:** implementation merged into `main` (2026-11-29). The full retrieval ablation confirms BM25 + MiniLM at 89.07% recall@3, and the hosted 50-claim CI gate passed. The Claude verdict comparison remains pending. See [ADR 0023](../decisions/0023-bm25-minilm-retrieval-default.md).
 
 ## Phase 4: Self-correcting verification
 
