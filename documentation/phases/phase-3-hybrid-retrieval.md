@@ -1,0 +1,183 @@
+---
+title: Phase 3 design - Smarter search and a confident checker
+summary: Fix the over-cautious verifier first, then add meaning search (bge-small + Qdrant), hybrid fusion with hand-written RRF and a cross-encoder reranker behind the existing Retriever interface; prove each part with an ablation table.
+status: agreed
+updated: 2026-11-29
+---
+
+# Phase 3: Smarter search and a confident checker
+
+## Goal
+
+**Find the right paper more often, and decide with confidence once it is found. Prove both with the Phase 2 exam.**
+
+What the Phase 2 report card says:
+
+| Finding | Number | Meaning | Fix in Phase 3 |
+| --- | --- | --- | --- |
+| The checker says "not enough info" when the evidence settles the claim | 12 of 18 verdict errors | The checker is too timid | Step 0: clearer verifier instructions |
+| Oracle mode still abstains on claims the gold abstract settles | 15 claims | It is the checker, not the search | Step 0 |
+| Gold paper missing from the top 3 | 15% of claims (recall@3 = 85.2%) | Search ranks it too low | Meaning search, hybrid, reranker |
+| Gold paper in the top 10 | 94% of claims (recall@10 = 94.2%) | Usually found, just not near the top | The reranker targets this gap |
+
+**Baseline to beat:** recall@3 85.2%, MRR 0.81, verdict accuracy 82 of 100.
+
+**Out of scope:** query rewriting and a second search round (Phase 4); metadata filters (SciFact has no real metadata, moved to later); sentence-level search (only if the numbers ask for it).
+
+## How a claim is checked after Phase 3
+
+```mermaid
+flowchart LR
+    claim[Claim<br/>from the extractor] --> word[Word search<br/>BM25, top 20]
+    claim --> meaning[Meaning search<br/>bge-small + Qdrant, top 20]
+    word --> merge[Merge lists<br/>RRF]
+    meaning --> merge
+    merge --> rerank[Reranker<br/>reads 20, keeps best 3]
+    rerank --> checker[Checker<br/>clearer rule for enough]
+    checker --> verdict[Verdict<br/>label + citations]
+    classDef new fill:#e7f1fb,stroke:#2f6fd0,stroke-width:2px
+    class meaning,merge,rerank,checker new
+```
+
+Blue boxes are new or changed. The claim goes to both searches at once; their lists are merged; the reranker rereads the candidates next to the claim and keeps the best 3; the checker decides. Extraction, the subgraph, the API and the frontend do not change, because every search option implements `Retriever.search(query, k)`.
+
+## Step 0: the checker fix
+
+Only the verifier prompt and its version string change. The new instructions say when evidence is enough:
+
+- **Supported** when a sentence states the claim, or something that directly implies it (same direction, same or clearly broader population).
+- **Contradicted** when a sentence states the opposite, or a result that rules the claim out.
+- **Not enough info** only when no sentence addresses the claim, or the evidence is about something genuinely different (population, outcome, intervention).
+- Differences in wording, units or detail are not a reason to abstain.
+- Two or three worked examples of each case, from the SciFact **train** split, never dev.
+- Citations: cite every sentence that carries the evidence, and only those.
+
+**Measured by** the verifier eval on dev-100, normal and oracle mode, same models as the baseline: accuracy, abstention rate, flip rate, citation precision/recall before and after.
+
+**Risk:** pushed to decide, the checker may start guessing. If the flip rate rises, the fix went too far.
+
+## Meaning search: embeddings and Qdrant
+
+A small model turns text into 384 numbers (its location on a map of meaning). Papers nearest to the claim, by cosine similarity, are the results.
+
+**Fingerprint the library once** with `make embed` (`scripts/embed_corpus.py`):
+
+1. Read the 5,183 SciFact papers; join title and abstract, as BM25 does.
+2. Embed with `BAAI/bge-small-en-v1.5` (sentence-transformers, about 130 MB, CPU). Up to 512 tokens; longer abstracts are truncated.
+3. Store each vector with its paper ID in a Qdrant collection named after the model (e.g. `scifact__bge-small-en-v1.5`), so vectors from different models never mix.
+
+**Search per claim:** embed the claim with the bge query prefix ("Represent this sentence for searching relevant passages: ", applied inside the retriever), ask Qdrant for the nearest 20, return `Passage` objects. Class: `VectorRetriever`.
+
+| Where | How Qdrant runs |
+| --- | --- |
+| App (`make start`) | Qdrant service in `backend/docker-compose.yml`, data on a volume |
+| Tests and CI | Qdrant local mode (same client, in-process, no server) |
+
+If the collection is missing at startup, the backend stops with "run `make embed` first". It never silently falls back.
+
+Known weakness: meaning search can miss exact tokens (gene names, "IL-6", "40%"), which word search handles. Hence hybrid. One vector per paper, not per sentence: the exam grades papers, and the checker already picks sentences.
+
+## Merging with Reciprocal Rank Fusion
+
+Scores are in different units (BM25 12.4, cosine 0.83), so RRF uses positions only:
+
+`score(paper) = Σ over lists of 1 / (60 + position in that list)`; a paper missing from a list gets nothing from it.
+
+| Paper | Word position | Meaning position | RRF score | Merged |
+| --- | --- | --- | --- | --- |
+| B | 3 | 3 | 1/63 + 1/63 = 0.0317 | 1st |
+| A | 1 | 8 | 1/61 + 1/68 = 0.0311 | 2nd |
+| C | not listed | 1 | 1/61 = 0.0164 | 3rd |
+
+`reciprocal_rank_fusion(lists, k=60)` is a pure, hand-written function, unit tested with this table. `HybridRetriever` runs both searches concurrently and merges their top 20.
+
+## Reranker
+
+Meaning search embeds claim and paper separately. A cross-encoder reads them **together** and scores relevance, so it notices details like "in mice" vs. "in humans". Too slow for 5,183 papers, fine for 20.
+
+| Model | Size | Role |
+| --- | --- | --- |
+| `cross-encoder/ms-marco-MiniLM-L-6-v2` | about 90 MB | Default, light on the laptop |
+| `BAAI/bge-reranker-base` | about 1.1 GB | Extra ablation row: does a bigger reranker earn its cost? |
+
+The small model is trained on web search, not science; the ablation measures whether it helps. `RerankingRetriever(inner, reranker, candidates=20)` wraps any retriever and returns the best `k` with the reranker score.
+
+## Switchable retriever and the ablation table
+
+`RETRIEVER` setting and `--retriever` eval option: `bm25`, `vector`, `hybrid`, `bm25_rerank`, `hybrid_rerank`. `build_retriever(settings)` builds it at startup.
+
+| Retriever | Recall@1 | Recall@3 | Recall@10 | MRR | Verdict accuracy (dev-100) | Search time per claim |
+| --- | --- | --- | --- | --- | --- | --- |
+| bm25 (baseline) | 71.2% | 85.2% | 94.2% | 0.81 | after Step 0 | measured |
+| vector | | | | | | |
+| hybrid | | | | | | |
+| bm25_rerank | | | | | | |
+| hybrid_rerank | | | | | | |
+| hybrid_rerank, bge-reranker-base | | | | | | |
+
+- Search columns: all 300 dev claims, every row, no LLM.
+- Verdict accuracy (paid): BM25 after Step 0 and the top two search rows.
+- **Default rule:** the cheapest option whose recall@3 is within 1 point of the best.
+
+CI gates on the new default. The embedding model and fingerprints are cached between CI runs (keyed on model name and corpus), with Qdrant in local mode; an empty cache is rebuilt once.
+
+## Where the code goes
+
+```
+backend/
+  app/
+    agents/verifier.py         Step 0: new prompt + version string
+    core/config.py             RETRIEVER, EMBEDDING_MODEL, RERANKER_MODEL, QDRANT_URL, RERANK_CANDIDATES
+    retrieval/
+      base.py, bm25.py         unchanged
+      embeddings.py            Embedder (bge-small, query prefix, batching)
+      vector.py                VectorRetriever (Qdrant)
+      fusion.py                reciprocal_rank_fusion() + HybridRetriever
+      rerank.py                CrossEncoderReranker + RerankingRetriever
+      factory.py               build_retriever(settings)
+    api/deps.py                uses build_retriever()
+  scripts/embed_corpus.py      make embed
+  evals/                       --retriever option; retrieval runner records retriever and search time
+  tests/retrieval/             fusion table, fake embedder, local-mode Qdrant, reranker order
+  docker-compose.yml           + qdrant service with a data volume
+Makefile                       + embed, eval-ablation
+```
+
+Unit tests use a fake embedder (deterministic vectors) and a fake reranker, like FakeLLM. Only `make embed` and evals download real models.
+
+## Decisions
+
+| # | Decision | Record |
+| --- | --- | --- |
+| 1 | Checker fix is Step 0 of Phase 3, measured before any search change | This file |
+| 2 | Qdrant for vectors: Docker for the app, local mode for tests and CI | [ADR 0018](../decisions/0018-qdrant-vector-store.md) |
+| 3 | Local models: bge-small embeddings, MiniLM cross-encoder reranker | [ADR 0019](../decisions/0019-local-embedding-and-reranker-models.md) |
+| 4 | Hybrid search with hand-written RRF, optional reranking, one vector per paper; default chosen by the ablation rule | [ADR 0020](../decisions/0020-hybrid-retrieval-with-rrf-and-reranking.md) |
+| 5 | Metadata filters moved out of Phase 3 (SciFact has no real metadata) | This file, roadmap |
+
+## Commit plan
+
+One commit at a time: explain before, explain module by module after, then stop for the owner's go.
+
+| # | Commit | Visible result | Status |
+| --- | --- | --- | --- |
+| 1 | **Checker fix.** New verifier prompt with train-split examples, version bump, verifier eval rerun in normal and oracle mode | Before/after: accuracy, abstention, flip rate, citation P/R | planned |
+| 2 | **Embeddings.** `Embedder` with the bge query prefix; fake embedder for tests | Unit tests; similar sentences score high | planned |
+| 3 | **Qdrant and `make embed`.** Compose service, embed script, `VectorRetriever` | First meaning-search numbers via the retrieval eval | planned |
+| 4 | **Hybrid with RRF.** `reciprocal_rank_fusion()`, concurrent `HybridRetriever` | Worked-example test passes; hybrid numbers | planned |
+| 5 | **Reranker.** `CrossEncoderReranker`, `RerankingRetriever` | bm25_rerank and hybrid_rerank numbers with time per claim | planned |
+| 6 | **Retriever setting.** `RETRIEVER`, `build_retriever()`, API and eval CLI use it; startup error if fingerprints are missing | Switch search with one setting | planned |
+| 7 | **Ablation run.** `make eval-ablation`, every table row, verdict accuracy for the top rows | Filled table in the README | planned |
+| 8 | **New default, baseline and CI.** Default by the rule, new baseline, CI caches model and fingerprints | CI gates on the new search | planned |
+| 9 | **Docs.** current-state, roadmap, MAP, phase Outcome | Phase 3 written up | planned |
+
+## Done when
+
+- Recall@3 beats 85.2% on SciFact dev.
+- Verdict accuracy beats 82 of 100, without a higher flip rate.
+- The ablation table shows what each part adds and costs per claim.
+- The app runs on the chosen default, CI gates on it, and the docs explain every part in plain English.
+
+## Outcome
+
+To be filled in when the phase ends.

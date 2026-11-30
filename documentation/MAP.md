@@ -2,7 +2,7 @@
 title: Documentation map
 summary: Start here. Index of all EditoralFlow documentation for humans and AI agents, plus the rules for keeping it current.
 status: current
-updated: 2026-11-27
+updated: 2026-11-29
 ---
 
 # Documentation map
@@ -42,6 +42,9 @@ Start here. Every documentation file is listed below with what it answers. Files
 | [0015](decisions/0015-ci-eval-gate.md) | CI eval gate on retrieval | accepted (triggers superseded by 0016) |
 | [0016](decisions/0016-retrieval-gate-on-pull-requests-to-main.md) | Run the retrieval gate on pull requests targeting main | accepted |
 | [0017](decisions/0017-local-evaluation-panel.md) | Keep evaluation run controls in the local development app | accepted |
+| [0018](decisions/0018-qdrant-vector-store.md) | Qdrant vector store | accepted |
+| [0019](decisions/0019-local-embedding-and-reranker-models.md) | Local embedding and reranker models | accepted |
+| [0020](decisions/0020-hybrid-retrieval-with-rrf-and-reranking.md) | Hybrid retrieval with RRF and reranking | accepted |
 
 ### Phases
 
@@ -51,6 +54,7 @@ Start here. Every documentation file is listed below with what it answers. Files
 | 1 Fact-check MVP | [phase-1-fact-check-mvp.md](phases/phase-1-fact-check-mvp.md) | done |
 | 1.5 LangSmith tracing | [phase-1.5-langsmith-tracing.md](phases/phase-1.5-langsmith-tracing.md) | done |
 | 2 Evaluation harness | [phase-2-evaluation-harness.md](phases/phase-2-evaluation-harness.md) | complete |
+| 3 Smarter search and a confident checker | [phase-3-hybrid-retrieval.md](phases/phase-3-hybrid-retrieval.md) | agreed, in progress |
 
 ## Status values
 

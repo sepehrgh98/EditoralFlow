@@ -2,7 +2,7 @@
 title: Roadmap
 summary: The phased plan from MVP to production, with goals, scope, gates and deferred items.
 status: agreed
-updated: 2026-11-27
+updated: 2026-11-29
 ---
 
 # Roadmap
@@ -53,7 +53,9 @@ The MVP ends at Phase 2. Each later stage starts only when the previous one pass
 
 - **Goal:** find the right evidence more often.
 - **Scope:** embeddings + Qdrant; BM25 + vector search fused with reciprocal rank fusion; cross-encoder reranker; metadata filters; ablation table (BM25, vector, hybrid, hybrid + rerank) on recall and latency.
+- **Design:** [phases/phase-3-hybrid-retrieval.md](../phases/phase-3-hybrid-retrieval.md). Agreed changes: a verifier prompt fix comes first (Phase 2 oracle mode showed the checker over-abstains); metadata filters are moved out because SciFact has no real metadata; Qdrant, bge-small and a MiniLM reranker confirmed (ADRs 0018-0020).
 - **Done when:** evidence recall beats the Phase 1 baseline, with numbers and latency cost written down.
+- **Status:** design agreed (2026-11-29); implementation in progress.
 
 ## Phase 4: Self-correcting verification
 
