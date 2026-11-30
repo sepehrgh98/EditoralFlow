@@ -2,12 +2,12 @@
 title: Current state
 summary: What the code does today, file by file, and its known weaknesses. Update after every phase.
 status: current
-updated: 2026-11-27
+updated: 2026-11-29
 ---
 
 # Current state
 
-Snapshot after Phase 1.5 and the Phase 2 local Evaluation panel. The frontend offers one Review workflow for grammar and style. When fact-checking is enabled in review, it also displays highlighted draft sentences and citations. The API exposes standalone fact-checking through `POST /fact-check`.
+Snapshot after Phase 2 (evaluation harness). The frontend offers one Review workflow for grammar and style. When fact-checking is enabled in review, it also displays highlighted draft sentences and citations. The API exposes standalone fact-checking through `POST /fact-check`.
 
 With LangSmith tracing enabled in the backend process, the graph run is named `EditoralFlow Review`. Traces include full inputs, outputs and error messages (ADR 0012), plus span metadata such as claim ID, retrieved documents, model, latency, verdict and citation IDs. Search, verification and structured model calls add child spans under the graph nodes.
 
@@ -23,7 +23,7 @@ The extraction and end-to-end evaluation commands use 16 committed SciFact parag
 
 The grammar evaluation uses 20 committed SciFact sentence cases, including four clean controls. The seeded generator records edits that the runner uses to score precision and recall against the production grammar agent.
 
-`make eval` runs all five evaluations and writes one JSON and Markdown scorecard. Each model-based stage records its calls, tokens and estimated cost (from `app/llm/pricing.py`) under `spend`, and the command prints the run's estimated total. `make eval-compare` compares a saved run with the committed baseline in `backend/evals/baseline.json`. To compare a retrieval-only run, pass `ARGS="--stage retrieval"`. LangSmith experiment uploads are opt-in and run after local files are written.
+`make eval` runs all five evaluations and writes one JSON and Markdown scorecard. Each model-based stage records its calls, tokens and estimated cost (from `app/llm/pricing.py`) under `spend`, and the command prints the run's estimated total. `make eval-compare` compares a saved run with the committed baseline in `backend/evals/baseline.json`, a full Claude run from 2026-11-29 (results in the README). To compare a retrieval-only run, pass `ARGS="--stage retrieval"`. LangSmith experiment uploads are opt-in and run after local files are written.
 
 The frontend **Evaluation** tab connects to the local development backend from `make dev`. It starts smoke and full runs, displays progress and results, and keeps a history of stopped, failed, interrupted and completed runs. Downloads include completed results from incomplete runs.
 
@@ -92,6 +92,9 @@ Paste an article in the frontend; a grammar agent and a style agent review it in
 
 ## Known weaknesses
 
+- The verifier over-abstains: in the baseline, 12 of its 18 wrong verdicts on dev-100 were "not enough info" when the evidence settled the claim, including with gold abstracts. Its sentence-level citations are loose (precision near 50%).
+- BM25 misses the gold abstract in the top 3 for 15% of SciFact dev claims; Phase 3 targets this.
+- The paragraph (16) and grammar (20) evaluation sets are small, so their scores move several points per case.
 - Frontend has no automated checks in CI. Phase 1 verified the live browser flow on five SciFact claims. Phase 2 evaluates the backend stages and the fact-check graph.
 - The local 8B model sometimes reports an issue under the wrong agent (a style issue from the grammar agent) or merges two problems into one issue. The Phase 2 grammar evaluation measures planted-error precision and recall on 20 sentences.
 - Ollama answers one request at a time unless `OLLAMA_NUM_PARALLEL` is raised, so the two agents' calls queue there.

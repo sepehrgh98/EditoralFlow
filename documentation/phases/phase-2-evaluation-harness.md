@@ -196,7 +196,7 @@ One commit at a time: explain before, explain module by module after, then stop 
 | 8 | **CI gate.** Retrieval eval in GitHub Actions against the baseline, only on pull requests targeting `main` | Red build if search gets worse | done |
 | 8a | **Local Evaluation panel.** Live progress, cancellation, saved history, stage results and downloads | Inspect active and past evaluation runs in the frontend | done |
 | 8b | **Spend per run.** Count every LLM call's estimated cost per stage; show it live in the panel, in run history and on the scorecard | "Spent so far: $X" while a run is going | done |
-| 9 | **Full baseline run and docs.** Run everything, commit `baseline.json`, update `current-state.md`, roadmap, README results table, MAP | Phase 2 scorecard in the repo | planned |
+| 9 | **Full baseline run and docs.** Run everything, commit `baseline.json`, update `current-state.md`, roadmap, README results table, MAP | Phase 2 scorecard in the repo | done |
 
 ## Done when
 
@@ -208,4 +208,15 @@ One commit at a time: explain before, explain module by module after, then stop 
 
 ## Outcome
 
-To be filled in when the phase ends.
+Phase 2 finished on 2026-11-29. Commits 1 to 9 are done. The full baseline in `backend/evals/baseline.json` comes from a Claude run (Sonnet 5.5 for verdicts and the judge, Haiku 5.5 for extraction and grammar) at an estimated cost of $1.31. The README has the results table.
+
+What the numbers show:
+
+- **The verifier is too cautious.** It got 82 of 100 verdicts right. Twelve of the 18 errors were "not enough info" when the evidence settled the claim. Three were flips and three found support where the gold label is not enough info.
+- **Oracle mode points at the verifier, not retrieval.** Given the gold abstracts, it still abstained on 15 claims that the abstract settles, and paired accuracy was slightly lower (75.7%) than with retrieved abstracts (78.6%). A clearer verifier prompt on when evidence is enough is the cheapest improvement.
+- **Retrieval caps the rest.** The gold abstract is missing from the top 3 for 15% of claims. Phase 3 (hybrid retrieval and reranking) targets this.
+- **Citations are loose, not wrong.** With gold abstracts, the verifier never cited a wrong paper. It cited neighbouring sentences or skipped one of several gold sentences, which keeps sentence-level citation precision near 50%.
+- **Extraction misses are mostly granularity.** Two of three errors split one gold claim into two finer claims, and one extracted a sentence the answer key does not mark as a claim.
+- **The claim judge matches all 20 hand-labelled pairs on Sonnet 5.5** ([judge_agreement.json](../../backend/evals/data/judge_agreement.json)).
+
+Changes during the phase: the CI gate runs on the full SciFact dev retrieval split rather than a subset ([ADR 0016](../decisions/0016-retrieval-gate-on-pull-requests-to-main.md)), the local Evaluation panel was added (commit 8a, [ADR 0017](../decisions/0017-local-evaluation-panel.md)), and every run records its estimated spend (commit 8b). The baseline was produced with Claude because the local 14B model overheated the development laptop on a full run.

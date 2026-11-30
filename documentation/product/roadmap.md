@@ -44,10 +44,10 @@ The MVP ends at Phase 2. Each later stage starts only when the previous one pass
 ## Phase 2: Evaluation harness
 
 - **Goal:** know how good it is, and catch it getting worse.
-- **Scope:** eval runner over the SciFact dev set; verdict accuracy, evidence recall@k, citation correctness and abstention rate; a small hand-labelled set of real-style articles; LLM-as-a-judge for claim extraction; use Phase 1.5 traces to evaluate the trajectory; a CI job on a fixed subset that fails on regression; results table in the README.
+- **Scope:** eval runner over the SciFact dev set; verdict accuracy, evidence recall@k, citation correctness and abstention rate; a small hand-labelled set of real-style articles; LLM-as-a-judge for claim extraction; use Phase 1.5 traces to evaluate the trajectory; a CI job on the full SciFact dev retrieval split that fails on regression; results table in the README.
 - **Design:** [phases/phase-2-evaluation-harness.md](../phases/phase-2-evaluation-harness.md). Agreed refinements: step-wise scores with an oracle mode; grammar evaluated lightly, style not until Phase 5; CI gates on the free retrieval eval only on pull requests targeting `main`. LLM evals run locally with results committed in the baseline ([ADR 0015](../decisions/0015-ci-eval-gate.md) and [ADR 0016](../decisions/0016-retrieval-gate-on-pull-requests-to-main.md)).
-- **Done when:** every pull request shows the score change, and a baseline is recorded.
-- **Status:** design agreed (2026-11-27); implementation in progress.
+- **Done when:** pull requests targeting `main` report retrieval score changes and a full evaluation baseline is committed.
+- **Status:** complete (2026-11-29). Full Claude baseline committed; results in the README. See the design file's Outcome.
 
 ## Phase 3: Hybrid retrieval and reranking
 

@@ -1,281 +1,3611 @@
 {
-  "dataset": "scifact-dev",
-  "retriever": "bm25",
-  "git_commit": "ed5633dc44ff281d7a28f14fd569200f32b18528",
-  "claims_searched": 300,
-  "claims_scored": 188,
-  "metrics": {
-    "recall@1": 0.712322695035461,
-    "recall@3": 0.8515070921985816,
-    "recall@10": 0.9418439716312057,
-    "mrr": 0.8088335866261398
-  },
-  "misses": [
-    {
-      "claim_id": 179,
-      "gold_doc_ids": [
-        "16322674",
-        "17450673",
-        "23557241",
-        "27123743"
-      ],
-      "retrieved_doc_ids": [
-        "16322674",
-        "17450673",
-        "37480103",
-        "5487448",
-        "13765757",
-        "16098747",
-        "22007333",
-        "13831842",
-        "25973484",
-        "23557241"
+  "evaluation": "all",
+  "status": "completed",
+  "mode": "full",
+  "git_commit": "0578c6d26f4474c44a144125ff0c6236b540f7e7",
+  "stages": {
+    "retrieval": {
+      "dataset": "scifact-dev",
+      "retriever": "bm25",
+      "claims_searched": 300,
+      "claims_scored": 188,
+      "metrics": {
+        "recall@1": 0.712322695035461,
+        "recall@3": 0.8515070921985816,
+        "recall@10": 0.9418439716312057,
+        "mrr": 0.8088335866261398
+      },
+      "misses": [
+        {
+          "claim_id": 179,
+          "gold_doc_ids": [
+            "16322674",
+            "17450673",
+            "23557241",
+            "27123743"
+          ],
+          "retrieved_doc_ids": [
+            "16322674",
+            "17450673",
+            "37480103",
+            "5487448",
+            "13765757",
+            "16098747",
+            "22007333",
+            "13831842",
+            "25973484",
+            "23557241"
+          ]
+        },
+        {
+          "claim_id": 239,
+          "gold_doc_ids": [
+            "14079881"
+          ],
+          "retrieved_doc_ids": [
+            "16233471",
+            "3952288",
+            "40349336",
+            "7042304",
+            "8520041",
+            "516867",
+            "13934676",
+            "25121903",
+            "615047",
+            "752423"
+          ]
+        },
+        {
+          "claim_id": 275,
+          "gold_doc_ids": [
+            "14241418",
+            "4961038"
+          ],
+          "retrieved_doc_ids": [
+            "4961038",
+            "4920376",
+            "85665741",
+            "2272614",
+            "28651643",
+            "11200685",
+            "24190159",
+            "1285713",
+            "36310858",
+            "41650417"
+          ]
+        },
+        {
+          "claim_id": 431,
+          "gold_doc_ids": [
+            "28937856"
+          ],
+          "retrieved_doc_ids": [
+            "19922508",
+            "36838958",
+            "10993232",
+            "22696649",
+            "24746892",
+            "2543135",
+            "23887844",
+            "29073751",
+            "14092737",
+            "5765455"
+          ]
+        },
+        {
+          "claim_id": 452,
+          "gold_doc_ids": [
+            "12804937",
+            "464511"
+          ],
+          "retrieved_doc_ids": [
+            "11411060",
+            "2722988",
+            "37488367",
+            "1669173",
+            "42106119",
+            "18747744",
+            "4378885",
+            "1067605",
+            "19058822",
+            "8386609"
+          ]
+        },
+        {
+          "claim_id": 475,
+          "gold_doc_ids": [
+            "18678095"
+          ],
+          "retrieved_doc_ids": [
+            "23576165",
+            "8477699",
+            "195689757",
+            "4423401",
+            "23148978",
+            "8724666",
+            "1605196",
+            "33030946",
+            "1917068",
+            "7560876"
+          ]
+        },
+        {
+          "claim_id": 873,
+          "gold_doc_ids": [
+            "1180972",
+            "19307912",
+            "27393799",
+            "29025270",
+            "3315558"
+          ],
+          "retrieved_doc_ids": [
+            "27686445",
+            "12658073",
+            "13083189",
+            "52805891",
+            "21874312",
+            "25973484",
+            "25315295",
+            "24625323",
+            "3315558",
+            "29025270"
+          ]
+        },
+        {
+          "claim_id": 1029,
+          "gold_doc_ids": [
+            "11899391",
+            "13923140",
+            "13940200"
+          ],
+          "retrieved_doc_ids": [
+            "13923140",
+            "11899391",
+            "2388819",
+            "34025053",
+            "7115651",
+            "15578265",
+            "36642096",
+            "22852120",
+            "43534665",
+            "24069089"
+          ]
+        },
+        {
+          "claim_id": 1049,
+          "gold_doc_ids": [
+            "12486491"
+          ],
+          "retrieved_doc_ids": [
+            "24737389",
+            "7487927",
+            "8925851",
+            "40781557",
+            "4380287",
+            "20839751",
+            "25950264",
+            "24414345",
+            "30813140",
+            "24044977"
+          ]
+        },
+        {
+          "claim_id": 1088,
+          "gold_doc_ids": [
+            "37549932"
+          ],
+          "retrieved_doc_ids": [
+            "6923961",
+            "5765455",
+            "11915280",
+            "14863011",
+            "41548287",
+            "31902335",
+            "24282306",
+            "7736860",
+            "3840043",
+            "3376731"
+          ]
+        },
+        {
+          "claim_id": 1110,
+          "gold_doc_ids": [
+            "13770184"
+          ],
+          "retrieved_doc_ids": [
+            "756887",
+            "2787558",
+            "22236223",
+            "27408104",
+            "31562330",
+            "10010651",
+            "20188586",
+            "18988265",
+            "70704988",
+            "2032877"
+          ]
+        },
+        {
+          "claim_id": 1221,
+          "gold_doc_ids": [
+            "19736671"
+          ],
+          "retrieved_doc_ids": [
+            "21855837",
+            "21479575",
+            "470625",
+            "8208212",
+            "11861374",
+            "1866911",
+            "16732790",
+            "11935250",
+            "25900857",
+            "7211056"
+          ]
+        },
+        {
+          "claim_id": 1368,
+          "gold_doc_ids": [
+            "2425364"
+          ],
+          "retrieved_doc_ids": [
+            "13312471",
+            "8856690",
+            "23267371",
+            "12009265",
+            "21380348",
+            "23868856",
+            "30720103",
+            "275294",
+            "11748341",
+            "3150030"
+          ]
+        },
+        {
+          "claim_id": 1379,
+          "gold_doc_ids": [
+            "16322674",
+            "17450673",
+            "23557241",
+            "27123743"
+          ],
+          "retrieved_doc_ids": [
+            "37480103",
+            "17450673",
+            "5487448",
+            "38784540",
+            "16322674",
+            "16098747",
+            "25973484",
+            "13765757",
+            "22007333",
+            "23557241"
+          ]
+        }
       ]
     },
-    {
-      "claim_id": 239,
-      "gold_doc_ids": [
-        "14079881"
-      ],
-      "retrieved_doc_ids": [
-        "16233471",
-        "3952288",
-        "40349336",
-        "7042304",
-        "8520041",
-        "516867",
-        "13934676",
-        "25121903",
-        "615047",
-        "752423"
-      ]
+    "verifier": {
+      "provider": "anthropic",
+      "strong_model": "claude-sonnet-5-5",
+      "fast_model": "claude-haiku-5-5",
+      "temperature": null,
+      "seed": null,
+      "thinking": null,
+      "dataset": "scifact-dev-100",
+      "sample_size": 100,
+      "retriever": "bm25",
+      "top_k": 3,
+      "prompt_version": "1",
+      "normal_all": {
+        "claims": 100,
+        "accuracy": 0.82,
+        "macro_f1": 0.8207049561638934,
+        "confusion_matrix": {
+          "supported": {
+            "supported": 34,
+            "contradicted": 3,
+            "not_enough_info": 7
+          },
+          "contradicted": {
+            "supported": 0,
+            "contradicted": 21,
+            "not_enough_info": 5
+          },
+          "not_enough_info": {
+            "supported": 3,
+            "contradicted": 0,
+            "not_enough_info": 27
+          }
+        },
+        "flip_rate": 0.04285714285714286,
+        "abstention_rate": 0.39,
+        "model_calls": 100,
+        "model_latency_ms_per_claim": 2505.3971811799784,
+        "cost_usd_per_claim": 0.0065259
+      },
+      "paired": {
+        "normal": {
+          "claims": 70,
+          "accuracy": 0.7857142857142857,
+          "macro_f1": 0.5705982905982906,
+          "confusion_matrix": {
+            "supported": {
+              "supported": 34,
+              "contradicted": 3,
+              "not_enough_info": 7
+            },
+            "contradicted": {
+              "supported": 0,
+              "contradicted": 21,
+              "not_enough_info": 5
+            },
+            "not_enough_info": {
+              "supported": 0,
+              "contradicted": 0,
+              "not_enough_info": 0
+            }
+          },
+          "flip_rate": 0.04285714285714286,
+          "abstention_rate": 0.17142857142857143,
+          "model_calls": 70,
+          "model_latency_ms_per_claim": 2445.521843971411,
+          "cost_usd_per_claim": 0.0066952,
+          "citations": {
+            "precision": 0.4813605442176871,
+            "recall": 0.6273809523809524
+          }
+        },
+        "oracle": {
+          "claims": 70,
+          "accuracy": 0.7571428571428571,
+          "macro_f1": 0.5688888888888889,
+          "confusion_matrix": {
+            "supported": {
+              "supported": 31,
+              "contradicted": 2,
+              "not_enough_info": 11
+            },
+            "contradicted": {
+              "supported": 0,
+              "contradicted": 22,
+              "not_enough_info": 4
+            },
+            "not_enough_info": {
+              "supported": 0,
+              "contradicted": 0,
+              "not_enough_info": 0
+            }
+          },
+          "flip_rate": 0.02857142857142857,
+          "abstention_rate": 0.21428571428571427,
+          "model_calls": 70,
+          "model_latency_ms_per_claim": 2459.1250315427324,
+          "cost_usd_per_claim": 0.004264371428571429,
+          "citations": {
+            "precision": 0.5423809523809524,
+            "recall": 0.6711904761904762
+          }
+        }
+      },
+      "errors": {
+        "normal": [
+          {
+            "claim_id": 54,
+            "gold_label": "contradicted",
+            "predicted_label": "contradicted",
+            "gold_citations": [
+              [
+                "49556906",
+                5
+              ],
+              [
+                "49556906",
+                6
+              ],
+              [
+                "49556906",
+                7
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "3973445",
+                1
+              ],
+              [
+                "49556906",
+                4
+              ],
+              [
+                "49556906",
+                5
+              ],
+              [
+                "49556906",
+                6
+              ],
+              [
+                "49556906",
+                7
+              ]
+            ]
+          },
+          {
+            "claim_id": 56,
+            "gold_label": "supported",
+            "predicted_label": "supported",
+            "gold_citations": [
+              [
+                "4709641",
+                1
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "4709641",
+                1
+              ],
+              [
+                "4709641",
+                2
+              ],
+              [
+                "4709641",
+                4
+              ]
+            ]
+          },
+          {
+            "claim_id": 57,
+            "gold_label": "contradicted",
+            "predicted_label": "contradicted",
+            "gold_citations": [
+              [
+                "4709641",
+                1
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "4709641",
+                1
+              ],
+              [
+                "4709641",
+                2
+              ]
+            ]
+          },
+          {
+            "claim_id": 70,
+            "gold_label": "supported",
+            "predicted_label": "supported",
+            "gold_citations": [
+              [
+                "4414547",
+                5
+              ],
+              [
+                "5956380",
+                5
+              ],
+              [
+                "5956380",
+                6
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "4414547",
+                5
+              ],
+              [
+                "4414547",
+                6
+              ],
+              [
+                "5956380",
+                5
+              ],
+              [
+                "5956380",
+                6
+              ]
+            ]
+          },
+          {
+            "claim_id": 113,
+            "gold_label": "supported",
+            "predicted_label": "supported",
+            "gold_citations": [
+              [
+                "6157837",
+                2
+              ],
+              [
+                "6157837",
+                7
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "6157837",
+                2
+              ],
+              [
+                "6157837",
+                3
+              ],
+              [
+                "6157837",
+                7
+              ]
+            ]
+          },
+          {
+            "claim_id": 118,
+            "gold_label": "supported",
+            "predicted_label": "supported",
+            "gold_citations": [
+              [
+                "6372244",
+                0
+              ],
+              [
+                "6372244",
+                4
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "4465735",
+                1
+              ],
+              [
+                "6372244",
+                0
+              ],
+              [
+                "6372244",
+                1
+              ],
+              [
+                "6372244",
+                4
+              ]
+            ]
+          },
+          {
+            "claim_id": 183,
+            "gold_label": "contradicted",
+            "predicted_label": "not_enough_info",
+            "gold_citations": [
+              [
+                "12827098",
+                3
+              ]
+            ],
+            "predicted_citations": []
+          },
+          {
+            "claim_id": 185,
+            "gold_label": "contradicted",
+            "predicted_label": "contradicted",
+            "gold_citations": [
+              [
+                "18340282",
+                2
+              ],
+              [
+                "18340282",
+                6
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "23557241",
+                1
+              ],
+              [
+                "23557241",
+                6
+              ],
+              [
+                "23557241",
+                9
+              ]
+            ]
+          },
+          {
+            "claim_id": 208,
+            "gold_label": "supported",
+            "predicted_label": "contradicted",
+            "gold_citations": [
+              [
+                "13519661",
+                7
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "13519661",
+                1
+              ],
+              [
+                "13519661",
+                7
+              ],
+              [
+                "13519661",
+                8
+              ]
+            ]
+          },
+          {
+            "claim_id": 212,
+            "gold_label": "contradicted",
+            "predicted_label": "not_enough_info",
+            "gold_citations": [
+              [
+                "22038539",
+                1
+              ],
+              [
+                "22038539",
+                3
+              ],
+              [
+                "22038539",
+                4
+              ],
+              [
+                "22038539",
+                7
+              ],
+              [
+                "22038539",
+                8
+              ]
+            ],
+            "predicted_citations": []
+          },
+          {
+            "claim_id": 219,
+            "gold_label": "contradicted",
+            "predicted_label": "contradicted",
+            "gold_citations": [
+              [
+                "21366394",
+                2
+              ],
+              [
+                "21366394",
+                3
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "21366394",
+                2
+              ],
+              [
+                "21366394",
+                3
+              ],
+              [
+                "21366394",
+                4
+              ]
+            ]
+          },
+          {
+            "claim_id": 236,
+            "gold_label": "supported",
+            "predicted_label": "not_enough_info",
+            "gold_citations": [
+              [
+                "4388470",
+                3
+              ],
+              [
+                "4388470",
+                6
+              ],
+              [
+                "4388470",
+                7
+              ]
+            ],
+            "predicted_citations": []
+          },
+          {
+            "claim_id": 239,
+            "gold_label": "supported",
+            "predicted_label": "supported",
+            "gold_citations": [
+              [
+                "14079881",
+                10
+              ],
+              [
+                "14079881",
+                11
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "40349336",
+                2
+              ],
+              [
+                "40349336",
+                4
+              ],
+              [
+                "40349336",
+                5
+              ]
+            ]
+          },
+          {
+            "claim_id": 248,
+            "gold_label": "supported",
+            "predicted_label": "supported",
+            "gold_citations": [
+              [
+                "1568684",
+                1
+              ],
+              [
+                "1568684",
+                3
+              ],
+              [
+                "1568684",
+                4
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "1568684",
+                2
+              ],
+              [
+                "1568684",
+                4
+              ]
+            ]
+          },
+          {
+            "claim_id": 249,
+            "gold_label": "contradicted",
+            "predicted_label": "contradicted",
+            "gold_citations": [
+              [
+                "1568684",
+                1
+              ],
+              [
+                "1568684",
+                3
+              ],
+              [
+                "1568684",
+                4
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "1568684",
+                4
+              ]
+            ]
+          },
+          {
+            "claim_id": 261,
+            "gold_label": "supported",
+            "predicted_label": "supported",
+            "gold_citations": [
+              [
+                "10697096",
+                12
+              ],
+              [
+                "1122279",
+                5
+              ],
+              [
+                "1122279",
+                10
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "25822299",
+                15
+              ],
+              [
+                "32322418",
+                10
+              ],
+              [
+                "32322418",
+                11
+              ],
+              [
+                "35271381",
+                4
+              ],
+              [
+                "35271381",
+                9
+              ]
+            ]
+          },
+          {
+            "claim_id": 274,
+            "gold_label": "contradicted",
+            "predicted_label": "contradicted",
+            "gold_citations": [
+              [
+                "11614737",
+                10
+              ],
+              [
+                "11614737",
+                13
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "11614737",
+                10
+              ],
+              [
+                "11614737",
+                13
+              ],
+              [
+                "5114940",
+                22
+              ],
+              [
+                "5114940",
+                37
+              ]
+            ]
+          },
+          {
+            "claim_id": 275,
+            "gold_label": "supported",
+            "predicted_label": "supported",
+            "gold_citations": [
+              [
+                "14241418",
+                10
+              ],
+              [
+                "4961038",
+                7
+              ],
+              [
+                "4961038",
+                8
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "4961038",
+                7
+              ],
+              [
+                "4961038",
+                8
+              ]
+            ]
+          },
+          {
+            "claim_id": 314,
+            "gold_label": "supported",
+            "predicted_label": "supported",
+            "gold_citations": [
+              [
+                "4347374",
+                3
+              ],
+              [
+                "4347374",
+                5
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "2638387",
+                4
+              ],
+              [
+                "2638387",
+                6
+              ],
+              [
+                "4347374",
+                5
+              ],
+              [
+                "544971",
+                1
+              ]
+            ]
+          },
+          {
+            "claim_id": 338,
+            "gold_label": "contradicted",
+            "predicted_label": "contradicted",
+            "gold_citations": [
+              [
+                "23349986",
+                10
+              ],
+              [
+                "23349986",
+                11
+              ],
+              [
+                "23349986",
+                12
+              ],
+              [
+                "23349986",
+                15
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "23349986",
+                11
+              ],
+              [
+                "23349986",
+                12
+              ],
+              [
+                "23349986",
+                13
+              ],
+              [
+                "23349986",
+                15
+              ]
+            ]
+          },
+          {
+            "claim_id": 380,
+            "gold_label": "supported",
+            "predicted_label": "supported",
+            "gold_citations": [
+              [
+                "19005293",
+                2
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "19005293",
+                2
+              ],
+              [
+                "19005293",
+                4
+              ]
+            ]
+          },
+          {
+            "claim_id": 385,
+            "gold_label": "supported",
+            "predicted_label": "supported",
+            "gold_citations": [
+              [
+                "9955779",
+                4
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "9767444",
+                2
+              ],
+              [
+                "9767444",
+                4
+              ],
+              [
+                "9767444",
+                6
+              ]
+            ]
+          },
+          {
+            "claim_id": 436,
+            "gold_label": "supported",
+            "predicted_label": "supported",
+            "gold_citations": [
+              [
+                "14637235",
+                1
+              ],
+              [
+                "14637235",
+                2
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "14637235",
+                0
+              ],
+              [
+                "14637235",
+                1
+              ]
+            ]
+          },
+          {
+            "claim_id": 507,
+            "gold_label": "not_enough_info",
+            "predicted_label": "supported",
+            "gold_citations": [],
+            "predicted_citations": [
+              [
+                "30774694",
+                4
+              ],
+              [
+                "7433668",
+                4
+              ],
+              [
+                "7433668",
+                5
+              ],
+              [
+                "7433668",
+                6
+              ],
+              [
+                "7433668",
+                7
+              ]
+            ]
+          },
+          {
+            "claim_id": 528,
+            "gold_label": "supported",
+            "predicted_label": "supported",
+            "gold_citations": [
+              [
+                "5476778",
+                10
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "5476778",
+                9
+              ],
+              [
+                "5476778",
+                10
+              ]
+            ]
+          },
+          {
+            "claim_id": 532,
+            "gold_label": "contradicted",
+            "predicted_label": "contradicted",
+            "gold_citations": [
+              [
+                "12991445",
+                5
+              ],
+              [
+                "12991445",
+                9
+              ],
+              [
+                "12991445",
+                11
+              ],
+              [
+                "12991445",
+                12
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "12991445",
+                5
+              ],
+              [
+                "12991445",
+                9
+              ],
+              [
+                "12991445",
+                11
+              ]
+            ]
+          },
+          {
+            "claim_id": 533,
+            "gold_label": "supported",
+            "predicted_label": "supported",
+            "gold_citations": [
+              [
+                "12991445",
+                5
+              ],
+              [
+                "12991445",
+                9
+              ],
+              [
+                "12991445",
+                11
+              ],
+              [
+                "12991445",
+                12
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "12991445",
+                5
+              ],
+              [
+                "12991445",
+                9
+              ],
+              [
+                "12991445",
+                11
+              ]
+            ]
+          },
+          {
+            "claim_id": 536,
+            "gold_label": "supported",
+            "predicted_label": "supported",
+            "gold_citations": [
+              [
+                "16056514",
+                4
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "16056514",
+                3
+              ],
+              [
+                "16056514",
+                4
+              ]
+            ]
+          },
+          {
+            "claim_id": 540,
+            "gold_label": "supported",
+            "predicted_label": "not_enough_info",
+            "gold_citations": [
+              [
+                "11886686",
+                5
+              ]
+            ],
+            "predicted_citations": []
+          },
+          {
+            "claim_id": 636,
+            "gold_label": "supported",
+            "predicted_label": "supported",
+            "gold_citations": [
+              [
+                "24294572",
+                4
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "24294572",
+                4
+              ],
+              [
+                "24294572",
+                5
+              ]
+            ]
+          },
+          {
+            "claim_id": 692,
+            "gold_label": "contradicted",
+            "predicted_label": "contradicted",
+            "gold_citations": [
+              [
+                "24088502",
+                8
+              ],
+              [
+                "24088502",
+                9
+              ],
+              [
+                "24088502",
+                10
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "24088502",
+                8
+              ]
+            ]
+          },
+          {
+            "claim_id": 723,
+            "gold_label": "supported",
+            "predicted_label": "supported",
+            "gold_citations": [
+              [
+                "5531479",
+                1
+              ],
+              [
+                "5531479",
+                5
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "5531479",
+                1
+              ],
+              [
+                "5531479",
+                3
+              ],
+              [
+                "5531479",
+                5
+              ],
+              [
+                "5531479",
+                6
+              ]
+            ]
+          },
+          {
+            "claim_id": 756,
+            "gold_label": "supported",
+            "predicted_label": "supported",
+            "gold_citations": [
+              [
+                "2831620",
+                0
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "17919731",
+                3
+              ],
+              [
+                "27134527",
+                0
+              ],
+              [
+                "27134527",
+                1
+              ]
+            ]
+          },
+          {
+            "claim_id": 759,
+            "gold_label": "contradicted",
+            "predicted_label": "not_enough_info",
+            "gold_citations": [
+              [
+                "1805641",
+                13
+              ]
+            ],
+            "predicted_citations": []
+          },
+          {
+            "claim_id": 770,
+            "gold_label": "supported",
+            "predicted_label": "not_enough_info",
+            "gold_citations": [
+              [
+                "15476777",
+                16
+              ]
+            ],
+            "predicted_citations": []
+          },
+          {
+            "claim_id": 784,
+            "gold_label": "supported",
+            "predicted_label": "supported",
+            "gold_citations": [
+              [
+                "2356950",
+                3
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "2356950",
+                2
+              ],
+              [
+                "2356950",
+                3
+              ],
+              [
+                "2356950",
+                6
+              ]
+            ]
+          },
+          {
+            "claim_id": 793,
+            "gold_label": "contradicted",
+            "predicted_label": "contradicted",
+            "gold_citations": [
+              [
+                "8551160",
+                1
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "23403754",
+                7
+              ],
+              [
+                "8551160",
+                1
+              ],
+              [
+                "9588931",
+                5
+              ]
+            ]
+          },
+          {
+            "claim_id": 808,
+            "gold_label": "supported",
+            "predicted_label": "contradicted",
+            "gold_citations": [
+              [
+                "36606083",
+                1
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "36606083",
+                3
+              ]
+            ]
+          },
+          {
+            "claim_id": 811,
+            "gold_label": "contradicted",
+            "predicted_label": "contradicted",
+            "gold_citations": [
+              [
+                "19799455",
+                4
+              ],
+              [
+                "19799455",
+                8
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "19799455",
+                4
+              ],
+              [
+                "19799455",
+                9
+              ]
+            ]
+          },
+          {
+            "claim_id": 823,
+            "gold_label": "supported",
+            "predicted_label": "supported",
+            "gold_citations": [
+              [
+                "15319019",
+                14
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "15319019",
+                12
+              ],
+              [
+                "15319019",
+                14
+              ]
+            ]
+          },
+          {
+            "claim_id": 834,
+            "gold_label": "not_enough_info",
+            "predicted_label": "supported",
+            "gold_citations": [],
+            "predicted_citations": [
+              [
+                "23100962",
+                8
+              ],
+              [
+                "23122306",
+                1
+              ],
+              [
+                "23122306",
+                3
+              ]
+            ]
+          },
+          {
+            "claim_id": 839,
+            "gold_label": "supported",
+            "predicted_label": "supported",
+            "gold_citations": [
+              [
+                "1469751",
+                2
+              ],
+              [
+                "1469751",
+                3
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "1469751",
+                1
+              ],
+              [
+                "1469751",
+                2
+              ],
+              [
+                "1469751",
+                3
+              ]
+            ]
+          },
+          {
+            "claim_id": 904,
+            "gold_label": "supported",
+            "predicted_label": "supported",
+            "gold_citations": [
+              [
+                "7370282",
+                6
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "7370282",
+                4
+              ],
+              [
+                "7370282",
+                5
+              ],
+              [
+                "7370282",
+                6
+              ]
+            ]
+          },
+          {
+            "claim_id": 907,
+            "gold_label": "not_enough_info",
+            "predicted_label": "supported",
+            "gold_citations": [],
+            "predicted_citations": [
+              [
+                "6923961",
+                1
+              ]
+            ]
+          },
+          {
+            "claim_id": 993,
+            "gold_label": "contradicted",
+            "predicted_label": "contradicted",
+            "gold_citations": [
+              [
+                "16472469",
+                4
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "16472469",
+                4
+              ],
+              [
+                "16472469",
+                7
+              ]
+            ]
+          },
+          {
+            "claim_id": 1012,
+            "gold_label": "supported",
+            "predicted_label": "supported",
+            "gold_citations": [
+              [
+                "9745001",
+                6
+              ],
+              [
+                "9745001",
+                12
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "9745001",
+                6
+              ],
+              [
+                "9745001",
+                7
+              ],
+              [
+                "9745001",
+                12
+              ]
+            ]
+          },
+          {
+            "claim_id": 1019,
+            "gold_label": "supported",
+            "predicted_label": "contradicted",
+            "gold_citations": [
+              [
+                "11603066",
+                7
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "1225513",
+                8
+              ],
+              [
+                "1225513",
+                11
+              ]
+            ]
+          },
+          {
+            "claim_id": 1021,
+            "gold_label": "contradicted",
+            "predicted_label": "contradicted",
+            "gold_citations": [
+              [
+                "9433958",
+                3
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "9433958",
+                2
+              ],
+              [
+                "9433958",
+                3
+              ],
+              [
+                "9433958",
+                4
+              ]
+            ]
+          },
+          {
+            "claim_id": 1041,
+            "gold_label": "contradicted",
+            "predicted_label": "not_enough_info",
+            "gold_citations": [
+              [
+                "25254425",
+                3
+              ]
+            ],
+            "predicted_citations": []
+          },
+          {
+            "claim_id": 1104,
+            "gold_label": "supported",
+            "predicted_label": "supported",
+            "gold_citations": [
+              [
+                "3898784",
+                8
+              ],
+              [
+                "3898784",
+                9
+              ],
+              [
+                "3898784",
+                10
+              ],
+              [
+                "3898784",
+                13
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "3898784",
+                10
+              ],
+              [
+                "3898784",
+                13
+              ]
+            ]
+          },
+          {
+            "claim_id": 1132,
+            "gold_label": "supported",
+            "predicted_label": "not_enough_info",
+            "gold_citations": [
+              [
+                "33499189",
+                3
+              ],
+              [
+                "33499189",
+                4
+              ]
+            ],
+            "predicted_citations": []
+          },
+          {
+            "claim_id": 1137,
+            "gold_label": "contradicted",
+            "predicted_label": "contradicted",
+            "gold_citations": [
+              [
+                "33370",
+                6
+              ],
+              [
+                "33370",
+                9
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "33370",
+                2
+              ],
+              [
+                "33370",
+                7
+              ],
+              [
+                "33370",
+                9
+              ]
+            ]
+          },
+          {
+            "claim_id": 1163,
+            "gold_label": "supported",
+            "predicted_label": "not_enough_info",
+            "gold_citations": [
+              [
+                "15305881",
+                5
+              ]
+            ],
+            "predicted_citations": []
+          },
+          {
+            "claim_id": 1225,
+            "gold_label": "supported",
+            "predicted_label": "supported",
+            "gold_citations": [
+              [
+                "9650982",
+                3
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "9650982",
+                3
+              ],
+              [
+                "9650982",
+                4
+              ]
+            ]
+          },
+          {
+            "claim_id": 1259,
+            "gold_label": "supported",
+            "predicted_label": "supported",
+            "gold_citations": [
+              [
+                "24341590",
+                11
+              ],
+              [
+                "24341590",
+                12
+              ],
+              [
+                "24341590",
+                13
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "13069283",
+                6
+              ],
+              [
+                "13069283",
+                8
+              ],
+              [
+                "24341590",
+                0
+              ],
+              [
+                "24341590",
+                1
+              ],
+              [
+                "24341590",
+                11
+              ],
+              [
+                "24341590",
+                12
+              ],
+              [
+                "24341590",
+                13
+              ]
+            ]
+          },
+          {
+            "claim_id": 1266,
+            "gold_label": "supported",
+            "predicted_label": "not_enough_info",
+            "gold_citations": [
+              [
+                "37480103",
+                10
+              ],
+              [
+                "37480103",
+                12
+              ]
+            ],
+            "predicted_citations": []
+          },
+          {
+            "claim_id": 1298,
+            "gold_label": "supported",
+            "predicted_label": "supported",
+            "gold_citations": [
+              [
+                "11718220",
+                11
+              ],
+              [
+                "11718220",
+                13
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "11718220",
+                4
+              ],
+              [
+                "11718220",
+                11
+              ],
+              [
+                "11718220",
+                13
+              ]
+            ]
+          },
+          {
+            "claim_id": 1303,
+            "gold_label": "contradicted",
+            "predicted_label": "not_enough_info",
+            "gold_citations": [
+              [
+                "12631697",
+                1
+              ],
+              [
+                "12631697",
+                2
+              ]
+            ],
+            "predicted_citations": []
+          },
+          {
+            "claim_id": 1339,
+            "gold_label": "contradicted",
+            "predicted_label": "contradicted",
+            "gold_citations": [
+              [
+                "15482274",
+                7
+              ],
+              [
+                "15482274",
+                8
+              ],
+              [
+                "15482274",
+                9
+              ],
+              [
+                "15482274",
+                10
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "15482274",
+                9
+              ],
+              [
+                "15482274",
+                10
+              ]
+            ]
+          },
+          {
+            "claim_id": 1352,
+            "gold_label": "supported",
+            "predicted_label": "supported",
+            "gold_citations": [
+              [
+                "12885341",
+                3
+              ],
+              [
+                "12885341",
+                5
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "12885341",
+                1
+              ]
+            ]
+          },
+          {
+            "claim_id": 1359,
+            "gold_label": "contradicted",
+            "predicted_label": "contradicted",
+            "gold_citations": [
+              [
+                "11614737",
+                8
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "11614737",
+                8
+              ],
+              [
+                "11614737",
+                12
+              ],
+              [
+                "5114940",
+                22
+              ],
+              [
+                "5114940",
+                37
+              ]
+            ]
+          },
+          {
+            "claim_id": 1368,
+            "gold_label": "supported",
+            "predicted_label": "not_enough_info",
+            "gold_citations": [
+              [
+                "2425364",
+                9
+              ],
+              [
+                "2425364",
+                10
+              ],
+              [
+                "2425364",
+                11
+              ],
+              [
+                "2425364",
+                12
+              ]
+            ],
+            "predicted_citations": []
+          }
+        ],
+        "oracle": [
+          {
+            "claim_id": 54,
+            "gold_label": "contradicted",
+            "predicted_label": "contradicted",
+            "gold_citations": [
+              [
+                "49556906",
+                5
+              ],
+              [
+                "49556906",
+                6
+              ],
+              [
+                "49556906",
+                7
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "49556906",
+                4
+              ],
+              [
+                "49556906",
+                5
+              ],
+              [
+                "49556906",
+                6
+              ],
+              [
+                "49556906",
+                7
+              ]
+            ]
+          },
+          {
+            "claim_id": 56,
+            "gold_label": "supported",
+            "predicted_label": "not_enough_info",
+            "gold_citations": [
+              [
+                "4709641",
+                1
+              ]
+            ],
+            "predicted_citations": []
+          },
+          {
+            "claim_id": 57,
+            "gold_label": "contradicted",
+            "predicted_label": "contradicted",
+            "gold_citations": [
+              [
+                "4709641",
+                1
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "4709641",
+                1
+              ],
+              [
+                "4709641",
+                2
+              ]
+            ]
+          },
+          {
+            "claim_id": 70,
+            "gold_label": "supported",
+            "predicted_label": "supported",
+            "gold_citations": [
+              [
+                "4414547",
+                5
+              ],
+              [
+                "5956380",
+                5
+              ],
+              [
+                "5956380",
+                6
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "4414547",
+                5
+              ],
+              [
+                "4414547",
+                6
+              ],
+              [
+                "5956380",
+                5
+              ],
+              [
+                "5956380",
+                6
+              ]
+            ]
+          },
+          {
+            "claim_id": 113,
+            "gold_label": "supported",
+            "predicted_label": "supported",
+            "gold_citations": [
+              [
+                "6157837",
+                2
+              ],
+              [
+                "6157837",
+                7
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "6157837",
+                2
+              ],
+              [
+                "6157837",
+                3
+              ],
+              [
+                "6157837",
+                7
+              ]
+            ]
+          },
+          {
+            "claim_id": 118,
+            "gold_label": "supported",
+            "predicted_label": "supported",
+            "gold_citations": [
+              [
+                "6372244",
+                0
+              ],
+              [
+                "6372244",
+                4
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "6372244",
+                0
+              ],
+              [
+                "6372244",
+                1
+              ],
+              [
+                "6372244",
+                4
+              ]
+            ]
+          },
+          {
+            "claim_id": 183,
+            "gold_label": "contradicted",
+            "predicted_label": "not_enough_info",
+            "gold_citations": [
+              [
+                "12827098",
+                3
+              ]
+            ],
+            "predicted_citations": []
+          },
+          {
+            "claim_id": 185,
+            "gold_label": "contradicted",
+            "predicted_label": "contradicted",
+            "gold_citations": [
+              [
+                "18340282",
+                2
+              ],
+              [
+                "18340282",
+                6
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "18340282",
+                0
+              ],
+              [
+                "18340282",
+                2
+              ],
+              [
+                "18340282",
+                6
+              ]
+            ]
+          },
+          {
+            "claim_id": 208,
+            "gold_label": "supported",
+            "predicted_label": "contradicted",
+            "gold_citations": [
+              [
+                "13519661",
+                7
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "13519661",
+                1
+              ],
+              [
+                "13519661",
+                7
+              ],
+              [
+                "13519661",
+                8
+              ]
+            ]
+          },
+          {
+            "claim_id": 212,
+            "gold_label": "contradicted",
+            "predicted_label": "contradicted",
+            "gold_citations": [
+              [
+                "22038539",
+                1
+              ],
+              [
+                "22038539",
+                3
+              ],
+              [
+                "22038539",
+                4
+              ],
+              [
+                "22038539",
+                7
+              ],
+              [
+                "22038539",
+                8
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "22038539",
+                3
+              ],
+              [
+                "22038539",
+                8
+              ]
+            ]
+          },
+          {
+            "claim_id": 219,
+            "gold_label": "contradicted",
+            "predicted_label": "contradicted",
+            "gold_citations": [
+              [
+                "21366394",
+                2
+              ],
+              [
+                "21366394",
+                3
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "21366394",
+                2
+              ],
+              [
+                "21366394",
+                3
+              ],
+              [
+                "21366394",
+                4
+              ]
+            ]
+          },
+          {
+            "claim_id": 236,
+            "gold_label": "supported",
+            "predicted_label": "not_enough_info",
+            "gold_citations": [
+              [
+                "4388470",
+                3
+              ],
+              [
+                "4388470",
+                6
+              ],
+              [
+                "4388470",
+                7
+              ]
+            ],
+            "predicted_citations": []
+          },
+          {
+            "claim_id": 239,
+            "gold_label": "supported",
+            "predicted_label": "supported",
+            "gold_citations": [
+              [
+                "14079881",
+                10
+              ],
+              [
+                "14079881",
+                11
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "14079881",
+                5
+              ],
+              [
+                "14079881",
+                10
+              ],
+              [
+                "14079881",
+                11
+              ]
+            ]
+          },
+          {
+            "claim_id": 248,
+            "gold_label": "supported",
+            "predicted_label": "supported",
+            "gold_citations": [
+              [
+                "1568684",
+                1
+              ],
+              [
+                "1568684",
+                3
+              ],
+              [
+                "1568684",
+                4
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "1568684",
+                4
+              ]
+            ]
+          },
+          {
+            "claim_id": 249,
+            "gold_label": "contradicted",
+            "predicted_label": "contradicted",
+            "gold_citations": [
+              [
+                "1568684",
+                1
+              ],
+              [
+                "1568684",
+                3
+              ],
+              [
+                "1568684",
+                4
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "1568684",
+                4
+              ]
+            ]
+          },
+          {
+            "claim_id": 261,
+            "gold_label": "supported",
+            "predicted_label": "supported",
+            "gold_citations": [
+              [
+                "10697096",
+                12
+              ],
+              [
+                "1122279",
+                5
+              ],
+              [
+                "1122279",
+                10
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "10697096",
+                5
+              ],
+              [
+                "10697096",
+                11
+              ],
+              [
+                "10697096",
+                12
+              ],
+              [
+                "1122279",
+                10
+              ]
+            ]
+          },
+          {
+            "claim_id": 275,
+            "gold_label": "supported",
+            "predicted_label": "supported",
+            "gold_citations": [
+              [
+                "14241418",
+                10
+              ],
+              [
+                "4961038",
+                7
+              ],
+              [
+                "4961038",
+                8
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "4961038",
+                7
+              ],
+              [
+                "4961038",
+                8
+              ]
+            ]
+          },
+          {
+            "claim_id": 314,
+            "gold_label": "supported",
+            "predicted_label": "not_enough_info",
+            "gold_citations": [
+              [
+                "4347374",
+                3
+              ],
+              [
+                "4347374",
+                5
+              ]
+            ],
+            "predicted_citations": []
+          },
+          {
+            "claim_id": 338,
+            "gold_label": "contradicted",
+            "predicted_label": "contradicted",
+            "gold_citations": [
+              [
+                "23349986",
+                10
+              ],
+              [
+                "23349986",
+                11
+              ],
+              [
+                "23349986",
+                12
+              ],
+              [
+                "23349986",
+                15
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "23349986",
+                11
+              ],
+              [
+                "23349986",
+                12
+              ],
+              [
+                "23349986",
+                13
+              ],
+              [
+                "23349986",
+                15
+              ]
+            ]
+          },
+          {
+            "claim_id": 380,
+            "gold_label": "supported",
+            "predicted_label": "supported",
+            "gold_citations": [
+              [
+                "19005293",
+                2
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "19005293",
+                2
+              ],
+              [
+                "19005293",
+                4
+              ]
+            ]
+          },
+          {
+            "claim_id": 385,
+            "gold_label": "supported",
+            "predicted_label": "supported",
+            "gold_citations": [
+              [
+                "9955779",
+                4
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "9955779",
+                2
+              ],
+              [
+                "9955779",
+                4
+              ]
+            ]
+          },
+          {
+            "claim_id": 436,
+            "gold_label": "supported",
+            "predicted_label": "supported",
+            "gold_citations": [
+              [
+                "14637235",
+                1
+              ],
+              [
+                "14637235",
+                2
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "14637235",
+                0
+              ],
+              [
+                "14637235",
+                1
+              ]
+            ]
+          },
+          {
+            "claim_id": 528,
+            "gold_label": "supported",
+            "predicted_label": "not_enough_info",
+            "gold_citations": [
+              [
+                "5476778",
+                10
+              ]
+            ],
+            "predicted_citations": []
+          },
+          {
+            "claim_id": 532,
+            "gold_label": "contradicted",
+            "predicted_label": "contradicted",
+            "gold_citations": [
+              [
+                "12991445",
+                5
+              ],
+              [
+                "12991445",
+                9
+              ],
+              [
+                "12991445",
+                11
+              ],
+              [
+                "12991445",
+                12
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "12991445",
+                5
+              ],
+              [
+                "12991445",
+                9
+              ],
+              [
+                "12991445",
+                11
+              ]
+            ]
+          },
+          {
+            "claim_id": 533,
+            "gold_label": "supported",
+            "predicted_label": "supported",
+            "gold_citations": [
+              [
+                "12991445",
+                5
+              ],
+              [
+                "12991445",
+                9
+              ],
+              [
+                "12991445",
+                11
+              ],
+              [
+                "12991445",
+                12
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "12991445",
+                5
+              ],
+              [
+                "12991445",
+                9
+              ],
+              [
+                "12991445",
+                11
+              ]
+            ]
+          },
+          {
+            "claim_id": 536,
+            "gold_label": "supported",
+            "predicted_label": "supported",
+            "gold_citations": [
+              [
+                "16056514",
+                4
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "16056514",
+                3
+              ],
+              [
+                "16056514",
+                4
+              ]
+            ]
+          },
+          {
+            "claim_id": 540,
+            "gold_label": "supported",
+            "predicted_label": "not_enough_info",
+            "gold_citations": [
+              [
+                "11886686",
+                5
+              ]
+            ],
+            "predicted_citations": []
+          },
+          {
+            "claim_id": 636,
+            "gold_label": "supported",
+            "predicted_label": "supported",
+            "gold_citations": [
+              [
+                "24294572",
+                4
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "24294572",
+                4
+              ],
+              [
+                "24294572",
+                5
+              ]
+            ]
+          },
+          {
+            "claim_id": 692,
+            "gold_label": "contradicted",
+            "predicted_label": "contradicted",
+            "gold_citations": [
+              [
+                "24088502",
+                8
+              ],
+              [
+                "24088502",
+                9
+              ],
+              [
+                "24088502",
+                10
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "24088502",
+                8
+              ],
+              [
+                "24088502",
+                9
+              ]
+            ]
+          },
+          {
+            "claim_id": 723,
+            "gold_label": "supported",
+            "predicted_label": "supported",
+            "gold_citations": [
+              [
+                "5531479",
+                1
+              ],
+              [
+                "5531479",
+                5
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "5531479",
+                1
+              ],
+              [
+                "5531479",
+                3
+              ],
+              [
+                "5531479",
+                5
+              ],
+              [
+                "5531479",
+                6
+              ]
+            ]
+          },
+          {
+            "claim_id": 756,
+            "gold_label": "supported",
+            "predicted_label": "not_enough_info",
+            "gold_citations": [
+              [
+                "2831620",
+                0
+              ]
+            ],
+            "predicted_citations": []
+          },
+          {
+            "claim_id": 759,
+            "gold_label": "contradicted",
+            "predicted_label": "not_enough_info",
+            "gold_citations": [
+              [
+                "1805641",
+                13
+              ]
+            ],
+            "predicted_citations": []
+          },
+          {
+            "claim_id": 770,
+            "gold_label": "supported",
+            "predicted_label": "not_enough_info",
+            "gold_citations": [
+              [
+                "15476777",
+                16
+              ]
+            ],
+            "predicted_citations": []
+          },
+          {
+            "claim_id": 784,
+            "gold_label": "supported",
+            "predicted_label": "supported",
+            "gold_citations": [
+              [
+                "2356950",
+                3
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "2356950",
+                2
+              ],
+              [
+                "2356950",
+                3
+              ],
+              [
+                "2356950",
+                6
+              ]
+            ]
+          },
+          {
+            "claim_id": 808,
+            "gold_label": "supported",
+            "predicted_label": "contradicted",
+            "gold_citations": [
+              [
+                "36606083",
+                1
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "36606083",
+                3
+              ]
+            ]
+          },
+          {
+            "claim_id": 811,
+            "gold_label": "contradicted",
+            "predicted_label": "contradicted",
+            "gold_citations": [
+              [
+                "19799455",
+                4
+              ],
+              [
+                "19799455",
+                8
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "19799455",
+                4
+              ],
+              [
+                "19799455",
+                9
+              ]
+            ]
+          },
+          {
+            "claim_id": 823,
+            "gold_label": "supported",
+            "predicted_label": "supported",
+            "gold_citations": [
+              [
+                "15319019",
+                14
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "15319019",
+                12
+              ],
+              [
+                "15319019",
+                14
+              ]
+            ]
+          },
+          {
+            "claim_id": 839,
+            "gold_label": "supported",
+            "predicted_label": "supported",
+            "gold_citations": [
+              [
+                "1469751",
+                2
+              ],
+              [
+                "1469751",
+                3
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "1469751",
+                1
+              ],
+              [
+                "1469751",
+                2
+              ],
+              [
+                "1469751",
+                3
+              ]
+            ]
+          },
+          {
+            "claim_id": 904,
+            "gold_label": "supported",
+            "predicted_label": "supported",
+            "gold_citations": [
+              [
+                "7370282",
+                6
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "7370282",
+                1
+              ],
+              [
+                "7370282",
+                4
+              ],
+              [
+                "7370282",
+                5
+              ],
+              [
+                "7370282",
+                6
+              ]
+            ]
+          },
+          {
+            "claim_id": 993,
+            "gold_label": "contradicted",
+            "predicted_label": "contradicted",
+            "gold_citations": [
+              [
+                "16472469",
+                4
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "16472469",
+                4
+              ],
+              [
+                "16472469",
+                7
+              ]
+            ]
+          },
+          {
+            "claim_id": 1012,
+            "gold_label": "supported",
+            "predicted_label": "supported",
+            "gold_citations": [
+              [
+                "9745001",
+                6
+              ],
+              [
+                "9745001",
+                12
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "9745001",
+                6
+              ],
+              [
+                "9745001",
+                7
+              ],
+              [
+                "9745001",
+                12
+              ]
+            ]
+          },
+          {
+            "claim_id": 1019,
+            "gold_label": "supported",
+            "predicted_label": "not_enough_info",
+            "gold_citations": [
+              [
+                "11603066",
+                7
+              ]
+            ],
+            "predicted_citations": []
+          },
+          {
+            "claim_id": 1021,
+            "gold_label": "contradicted",
+            "predicted_label": "contradicted",
+            "gold_citations": [
+              [
+                "9433958",
+                3
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "9433958",
+                2
+              ],
+              [
+                "9433958",
+                3
+              ],
+              [
+                "9433958",
+                4
+              ],
+              [
+                "9433958",
+                5
+              ]
+            ]
+          },
+          {
+            "claim_id": 1041,
+            "gold_label": "contradicted",
+            "predicted_label": "not_enough_info",
+            "gold_citations": [
+              [
+                "25254425",
+                3
+              ]
+            ],
+            "predicted_citations": []
+          },
+          {
+            "claim_id": 1104,
+            "gold_label": "supported",
+            "predicted_label": "supported",
+            "gold_citations": [
+              [
+                "3898784",
+                8
+              ],
+              [
+                "3898784",
+                9
+              ],
+              [
+                "3898784",
+                10
+              ],
+              [
+                "3898784",
+                13
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "3898784",
+                10
+              ],
+              [
+                "3898784",
+                13
+              ]
+            ]
+          },
+          {
+            "claim_id": 1132,
+            "gold_label": "supported",
+            "predicted_label": "not_enough_info",
+            "gold_citations": [
+              [
+                "33499189",
+                3
+              ],
+              [
+                "33499189",
+                4
+              ]
+            ],
+            "predicted_citations": []
+          },
+          {
+            "claim_id": 1137,
+            "gold_label": "contradicted",
+            "predicted_label": "contradicted",
+            "gold_citations": [
+              [
+                "33370",
+                6
+              ],
+              [
+                "33370",
+                9
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "33370",
+                2
+              ],
+              [
+                "33370",
+                4
+              ],
+              [
+                "33370",
+                6
+              ],
+              [
+                "33370",
+                7
+              ],
+              [
+                "33370",
+                9
+              ]
+            ]
+          },
+          {
+            "claim_id": 1163,
+            "gold_label": "supported",
+            "predicted_label": "supported",
+            "gold_citations": [
+              [
+                "15305881",
+                5
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "15305881",
+                2
+              ],
+              [
+                "15305881",
+                4
+              ],
+              [
+                "15305881",
+                5
+              ],
+              [
+                "15305881",
+                6
+              ]
+            ]
+          },
+          {
+            "claim_id": 1225,
+            "gold_label": "supported",
+            "predicted_label": "supported",
+            "gold_citations": [
+              [
+                "9650982",
+                3
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "9650982",
+                3
+              ],
+              [
+                "9650982",
+                4
+              ]
+            ]
+          },
+          {
+            "claim_id": 1259,
+            "gold_label": "supported",
+            "predicted_label": "supported",
+            "gold_citations": [
+              [
+                "24341590",
+                11
+              ],
+              [
+                "24341590",
+                12
+              ],
+              [
+                "24341590",
+                13
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "24341590",
+                1
+              ],
+              [
+                "24341590",
+                6
+              ],
+              [
+                "24341590",
+                7
+              ],
+              [
+                "24341590",
+                11
+              ],
+              [
+                "24341590",
+                13
+              ]
+            ]
+          },
+          {
+            "claim_id": 1266,
+            "gold_label": "supported",
+            "predicted_label": "not_enough_info",
+            "gold_citations": [
+              [
+                "37480103",
+                10
+              ],
+              [
+                "37480103",
+                12
+              ]
+            ],
+            "predicted_citations": []
+          },
+          {
+            "claim_id": 1298,
+            "gold_label": "supported",
+            "predicted_label": "supported",
+            "gold_citations": [
+              [
+                "11718220",
+                11
+              ],
+              [
+                "11718220",
+                13
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "11718220",
+                4
+              ],
+              [
+                "11718220",
+                11
+              ],
+              [
+                "11718220",
+                13
+              ]
+            ]
+          },
+          {
+            "claim_id": 1303,
+            "gold_label": "contradicted",
+            "predicted_label": "not_enough_info",
+            "gold_citations": [
+              [
+                "12631697",
+                1
+              ],
+              [
+                "12631697",
+                2
+              ]
+            ],
+            "predicted_citations": []
+          },
+          {
+            "claim_id": 1339,
+            "gold_label": "contradicted",
+            "predicted_label": "contradicted",
+            "gold_citations": [
+              [
+                "15482274",
+                7
+              ],
+              [
+                "15482274",
+                8
+              ],
+              [
+                "15482274",
+                9
+              ],
+              [
+                "15482274",
+                10
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "15482274",
+                9
+              ],
+              [
+                "15482274",
+                10
+              ]
+            ]
+          },
+          {
+            "claim_id": 1352,
+            "gold_label": "supported",
+            "predicted_label": "supported",
+            "gold_citations": [
+              [
+                "12885341",
+                3
+              ],
+              [
+                "12885341",
+                5
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "12885341",
+                1
+              ]
+            ]
+          },
+          {
+            "claim_id": 1359,
+            "gold_label": "contradicted",
+            "predicted_label": "contradicted",
+            "gold_citations": [
+              [
+                "11614737",
+                8
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "11614737",
+                8
+              ],
+              [
+                "11614737",
+                12
+              ]
+            ]
+          },
+          {
+            "claim_id": 1368,
+            "gold_label": "supported",
+            "predicted_label": "not_enough_info",
+            "gold_citations": [
+              [
+                "2425364",
+                9
+              ],
+              [
+                "2425364",
+                10
+              ],
+              [
+                "2425364",
+                11
+              ],
+              [
+                "2425364",
+                12
+              ]
+            ],
+            "predicted_citations": []
+          },
+          {
+            "claim_id": 1370,
+            "gold_label": "contradicted",
+            "predicted_label": "contradicted",
+            "gold_citations": [
+              [
+                "2425364",
+                10
+              ],
+              [
+                "2425364",
+                12
+              ]
+            ],
+            "predicted_citations": [
+              [
+                "2425364",
+                9
+              ],
+              [
+                "2425364",
+                10
+              ],
+              [
+                "2425364",
+                12
+              ]
+            ]
+          }
+        ]
+      },
+      "spend": {
+        "calls": 170,
+        "input_tokens": 377803,
+        "output_tokens": 19549,
+        "cost_usd": 0.9510959999999998,
+        "unpriced_calls": 0
+      }
     },
-    {
-      "claim_id": 275,
-      "gold_doc_ids": [
-        "14241418",
-        "4961038"
+    "extraction": {
+      "provider": "anthropic",
+      "strong_model": "claude-sonnet-5-5",
+      "fast_model": "claude-haiku-5-5",
+      "temperature": null,
+      "seed": null,
+      "thinking": null,
+      "dataset": "scifact-paragraphs",
+      "sample_size": 16,
+      "extractor_prompt_version": "1",
+      "judge_prompt_version": "1",
+      "max_claims": 20,
+      "gold_claims": 32,
+      "extracted_claims": 35,
+      "matched_claims": 30,
+      "metrics": {
+        "recall": 0.9375,
+        "precision": 0.8571428571428571
+      },
+      "errors": [
+        {
+          "paragraph_id": "cervical-incidence",
+          "missed_claim_ids": [],
+          "extra": [
+            "Incidence rates of cervical cancer have increased."
+          ]
+        },
+        {
+          "paragraph_id": "breast-cancer-risk",
+          "missed_claim_ids": [
+            1266
+          ],
+          "extra": [
+            "The risk of breast cancer among parous women increases with the placental weight of their pregnancies.",
+            "The association between placental weight of pregnancies and breast cancer risk among parous women is strongest for premenopausal breast cancer."
+          ]
+        },
+        {
+          "paragraph_id": "aging",
+          "missed_claim_ids": [
+            800
+          ],
+          "extra": [
+            "Modifying the epigenome in the brain affects the normal human aging process.",
+            "Modifying the epigenome in the brain affects certain genes related to neurogenesis."
+          ]
+        }
       ],
-      "retrieved_doc_ids": [
-        "4961038",
-        "4920376",
-        "85665741",
-        "2272614",
-        "28651643",
-        "11200685",
-        "24190159",
-        "1285713",
-        "36310858",
-        "41650417"
-      ]
+      "spend": {
+        "calls": 67,
+        "input_tokens": 39139,
+        "output_tokens": 4818,
+        "cost_usd": 0.05175570000000001,
+        "unpriced_calls": 0
+      }
     },
-    {
-      "claim_id": 431,
-      "gold_doc_ids": [
-        "28937856"
+    "e2e": {
+      "provider": "anthropic",
+      "strong_model": "claude-sonnet-5-5",
+      "fast_model": "claude-haiku-5-5",
+      "temperature": null,
+      "seed": null,
+      "thinking": null,
+      "dataset": "scifact-paragraphs",
+      "sample_size": 16,
+      "extractor_prompt_version": "1",
+      "judge_prompt_version": "1",
+      "max_claims": 20,
+      "retriever": "bm25",
+      "top_k": 3,
+      "max_concurrency": 4,
+      "verifier_prompt_version": "1",
+      "gold_claims": 32,
+      "correct_verdicts": 27,
+      "metrics": {
+        "paragraph_verdict_accuracy": 0.84375
+      },
+      "errors": [
+        {
+          "paragraph_id": "weight-and-environment",
+          "gold_claim_id": 870,
+          "gold_label": "not_enough_info",
+          "predicted_label": "supported",
+          "predicted_claim": "Obesity decreases life quality."
+        },
+        {
+          "paragraph_id": "weight-and-environment",
+          "gold_claim_id": 873,
+          "gold_label": "contradicted",
+          "predicted_label": "not_enough_info",
+          "predicted_claim": "Obesity is determined solely by environmental factors."
+        },
+        {
+          "paragraph_id": "vitamin-d-and-birth",
+          "gold_claim_id": 1368,
+          "gold_label": "supported",
+          "predicted_label": "not_enough_info",
+          "predicted_claim": "Vitamin D deficiency affects the timing of delivery."
+        },
+        {
+          "paragraph_id": "breast-cancer-risk",
+          "gold_claim_id": 1266,
+          "gold_label": "supported",
+          "predicted_label": null,
+          "predicted_claim": null
+        },
+        {
+          "paragraph_id": "aging",
+          "gold_claim_id": 800,
+          "gold_label": "not_enough_info",
+          "predicted_label": null,
+          "predicted_claim": null
+        }
       ],
-      "retrieved_doc_ids": [
-        "19922508",
-        "36838958",
-        "10993232",
-        "22696649",
-        "24746892",
-        "2543135",
-        "23887844",
-        "29073751",
-        "14092737",
-        "5765455"
-      ]
+      "spend": {
+        "calls": 103,
+        "input_tokens": 144517,
+        "output_tokens": 8446,
+        "cost_usd": 0.3007011999999999,
+        "unpriced_calls": 0
+      }
     },
-    {
-      "claim_id": 452,
-      "gold_doc_ids": [
-        "12804937",
-        "464511"
+    "grammar": {
+      "provider": "anthropic",
+      "strong_model": "claude-sonnet-5-5",
+      "fast_model": "claude-haiku-5-5",
+      "temperature": null,
+      "seed": null,
+      "thinking": null,
+      "dataset": "scifact-grammar-cases",
+      "sample_size": 20,
+      "prompt_version": "1",
+      "planted_errors": 16,
+      "found_errors": 15,
+      "reported_issues": 16,
+      "clean_cases": 4,
+      "clean_cases_with_reports": 0,
+      "metrics": {
+        "precision": 0.9375,
+        "recall": 0.9375
+      },
+      "by_error_type": {
+        "agreement": {
+          "planted": 4,
+          "found": 3
+        },
+        "tense": {
+          "planted": 4,
+          "found": 4
+        },
+        "article": {
+          "planted": 4,
+          "found": 4
+        },
+        "spelling": {
+          "planted": 4,
+          "found": 4
+        }
+      },
+      "errors": [
+        {
+          "case_id": "12471115:6",
+          "text": "Twenty pneumococcal serotyping methods was used to test 81 laboratory-prepared (spiked) samples.",
+          "missed_edit": {
+            "kind": "agreement",
+            "start": 39,
+            "end": 42,
+            "incorrect": "was",
+            "correction": "were"
+          },
+          "unmatched_issues": [
+            {
+              "type": "grammar",
+              "text": "Twenty pneumococcal serotyping methods was used",
+              "issue": "Subject-verb agreement: the plural subject 'methods' requires the plural verb 'were'.",
+              "suggestion": "Twenty pneumococcal serotyping methods were used to test 81 laboratory-prepared (spiked) samples."
+            }
+          ]
+        }
       ],
-      "retrieved_doc_ids": [
-        "11411060",
-        "2722988",
-        "37488367",
-        "1669173",
-        "42106119",
-        "18747744",
-        "4378885",
-        "1067605",
-        "19058822",
-        "8386609"
-      ]
-    },
-    {
-      "claim_id": 475,
-      "gold_doc_ids": [
-        "18678095"
-      ],
-      "retrieved_doc_ids": [
-        "23576165",
-        "8477699",
-        "195689757",
-        "4423401",
-        "23148978",
-        "8724666",
-        "1605196",
-        "33030946",
-        "1917068",
-        "7560876"
-      ]
-    },
-    {
-      "claim_id": 873,
-      "gold_doc_ids": [
-        "1180972",
-        "19307912",
-        "27393799",
-        "29025270",
-        "3315558"
-      ],
-      "retrieved_doc_ids": [
-        "27686445",
-        "12658073",
-        "13083189",
-        "52805891",
-        "21874312",
-        "25973484",
-        "25315295",
-        "24625323",
-        "3315558",
-        "29025270"
-      ]
-    },
-    {
-      "claim_id": 1029,
-      "gold_doc_ids": [
-        "11899391",
-        "13923140",
-        "13940200"
-      ],
-      "retrieved_doc_ids": [
-        "13923140",
-        "11899391",
-        "2388819",
-        "34025053",
-        "7115651",
-        "15578265",
-        "36642096",
-        "22852120",
-        "43534665",
-        "24069089"
-      ]
-    },
-    {
-      "claim_id": 1049,
-      "gold_doc_ids": [
-        "12486491"
-      ],
-      "retrieved_doc_ids": [
-        "24737389",
-        "7487927",
-        "8925851",
-        "40781557",
-        "4380287",
-        "20839751",
-        "25950264",
-        "24414345",
-        "30813140",
-        "24044977"
-      ]
-    },
-    {
-      "claim_id": 1088,
-      "gold_doc_ids": [
-        "37549932"
-      ],
-      "retrieved_doc_ids": [
-        "6923961",
-        "5765455",
-        "11915280",
-        "14863011",
-        "41548287",
-        "31902335",
-        "24282306",
-        "7736860",
-        "3840043",
-        "3376731"
-      ]
-    },
-    {
-      "claim_id": 1110,
-      "gold_doc_ids": [
-        "13770184"
-      ],
-      "retrieved_doc_ids": [
-        "756887",
-        "2787558",
-        "22236223",
-        "27408104",
-        "31562330",
-        "10010651",
-        "20188586",
-        "18988265",
-        "70704988",
-        "2032877"
-      ]
-    },
-    {
-      "claim_id": 1221,
-      "gold_doc_ids": [
-        "19736671"
-      ],
-      "retrieved_doc_ids": [
-        "21855837",
-        "21479575",
-        "470625",
-        "8208212",
-        "11861374",
-        "1866911",
-        "16732790",
-        "11935250",
-        "25900857",
-        "7211056"
-      ]
-    },
-    {
-      "claim_id": 1368,
-      "gold_doc_ids": [
-        "2425364"
-      ],
-      "retrieved_doc_ids": [
-        "13312471",
-        "8856690",
-        "23267371",
-        "12009265",
-        "21380348",
-        "23868856",
-        "30720103",
-        "275294",
-        "11748341",
-        "3150030"
-      ]
-    },
-    {
-      "claim_id": 1379,
-      "gold_doc_ids": [
-        "16322674",
-        "17450673",
-        "23557241",
-        "27123743"
-      ],
-      "retrieved_doc_ids": [
-        "37480103",
-        "17450673",
-        "5487448",
-        "38784540",
-        "16322674",
-        "16098747",
-        "25973484",
-        "13765757",
-        "22007333",
-        "23557241"
-      ]
+      "spend": {
+        "calls": 20,
+        "input_tokens": 23214,
+        "output_tokens": 3791,
+        "cost_usd": 0.0042169,
+        "unpriced_calls": 0
+      }
     }
-  ]
+  }
 }

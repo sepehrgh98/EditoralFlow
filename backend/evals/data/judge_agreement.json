@@ -1,9 +1,7 @@
 {
-  "model": "qwen3:14b",
+  "model": "claude-sonnet-5-5",
+  "provider": "anthropic",
   "prompt_version": "1",
-  "temperature": 0,
-  "seed": 42,
-  "thinking": false,
   "pairs": 20,
   "agreement": 1.0,
   "disagreement_pair_numbers": []
