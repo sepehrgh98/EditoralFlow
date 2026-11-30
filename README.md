@@ -155,7 +155,7 @@ make eval-compare            # Compare the latest scorecard with the saved basel
 
 With the local backend running via `make dev`, open the **Evaluation** tab in the frontend to start a smoke test or full run, follow progress, and inspect saved runs. A stopped run keeps scores for completed stages. The tab provides JSON and Markdown downloads.
 
-CLI runs write JSON and Markdown scorecards under `backend/evals/results/`. The committed baseline is [backend/evals/baseline.json](backend/evals/baseline.json). Pull requests targeting `main` check the provisional BM25 + MiniLM default on a [fixed 50-claim sample](backend/evals/retrieval_ci_baseline.json). A manual CI run compares all 300 claims against [the full retrieval baseline](backend/evals/retrieval_baseline.json). [Phase 2 evaluation design](documentation/phases/phase-2-evaluation-harness.md)
+CLI runs write JSON and Markdown scorecards under `backend/evals/results/`. The committed baseline is [backend/evals/baseline.json](backend/evals/baseline.json). Pull requests targeting `main` check the BM25 + MiniLM default on a [fixed 50-claim sample](backend/evals/retrieval_ci_baseline.json). A manual CI run compares all 300 claims against [the full retrieval baseline](backend/evals/retrieval_baseline.json). [Phase 2 evaluation design](documentation/phases/phase-2-evaluation-harness.md)
 
 ### Baseline results
 
@@ -186,9 +186,9 @@ Run `make embed` against the local Qdrant service, then `make eval-ablation`. Ea
 | Hybrid (BM25 + vector) | 75.1% | 88.5% | 95.3% | 0.8440 | 12.2 ms |
 | BM25 + MiniLM reranker | 75.4% | 89.1% | 94.1% | 0.8377 | 186.9 ms |
 | Hybrid + MiniLM reranker | 76.6% | 90.0% | 95.8% | 0.8534 | 201.3 ms |
-| Hybrid + BGE Base reranker | Pending | Pending | Pending | Pending | Pending |
+| Hybrid + BGE Base reranker | 74.4% | 87.7% | 96.1% | 0.8379 | 1,935.7 ms |
 
-BM25 + MiniLM is the provisional default. It is the fastest completed option within one percentage point of the best recall@3. Times are means on the development Mac with Docker Qdrant. They include query embedding, search and reranking where applicable. Model loading and corpus indexing are outside the timed calls. The BGE Base run stopped after 150 claims because the laptop was heating up. A completed six-row run saves detailed JSON in `backend/evals/results/ablation/`. The paid dev-100 verdict comparison is deferred until Phase 3 is complete.
+BM25 + MiniLM is the fastest option within one percentage point of the best recall@3. Times are means on the development Mac with Docker Qdrant. They include query embedding, search and reranking where applicable. Model loading and corpus indexing are outside the timed calls. BGE Base was measured with one CPU thread and cooldowns excluded from timing. The paid Claude dev-100 verdict comparison remains pending.
 
 ## Testing
 

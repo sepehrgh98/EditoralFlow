@@ -45,8 +45,9 @@ Start here. Every documentation file is listed below with what it answers. Files
 | [0018](decisions/0018-qdrant-vector-store.md) | Qdrant vector store | accepted |
 | [0019](decisions/0019-local-embedding-and-reranker-models.md) | Local embedding and reranker models | accepted |
 | [0020](decisions/0020-hybrid-retrieval-with-rrf-and-reranking.md) | Hybrid retrieval with RRF and reranking | accepted |
-| [0021](decisions/0021-provisional-bm25-minilm-default.md) | Provisional BM25 and MiniLM default | accepted |
+| [0021](decisions/0021-provisional-bm25-minilm-default.md) | Provisional BM25 and MiniLM default | superseded by 0023 |
 | [0022](decisions/0022-sampled-retrieval-gate.md) | Sampled retrieval gate for pull requests | accepted |
+| [0023](decisions/0023-bm25-minilm-retrieval-default.md) | Confirm BM25 and MiniLM as the retrieval default | accepted |
 
 ### Phases
 
@@ -56,7 +57,7 @@ Start here. Every documentation file is listed below with what it answers. Files
 | 1 Fact-check MVP | [phase-1-fact-check-mvp.md](phases/phase-1-fact-check-mvp.md) | done |
 | 1.5 LangSmith tracing | [phase-1.5-langsmith-tracing.md](phases/phase-1.5-langsmith-tracing.md) | done |
 | 2 Evaluation harness | [phase-2-evaluation-harness.md](phases/phase-2-evaluation-harness.md) | complete |
-| 3 Smarter search and a confident checker | [phase-3-hybrid-retrieval.md](phases/phase-3-hybrid-retrieval.md) | implementation complete, verification pending |
+| 3 Smarter search and a confident checker | [phase-3-hybrid-retrieval.md](phases/phase-3-hybrid-retrieval.md) | merged, verdict comparison pending |
 
 ## Status values
 

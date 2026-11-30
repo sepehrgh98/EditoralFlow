@@ -108,7 +108,7 @@ The small model is trained on web search, not science; the ablation measures whe
 
 ## Switchable retriever and the ablation table
 
-`RETRIEVER` setting and `--retriever` eval option: `bm25`, `vector`, `hybrid`, `bm25_rerank`, `hybrid_rerank`. `build_retriever(settings)` builds it at API startup and for retrieval-dependent eval stages. BM25 with MiniLM reranking is the provisional default. The CLI override takes precedence over the environment setting and is recorded in the scorecard.
+`RETRIEVER` setting and `--retriever` eval option: `bm25`, `vector`, `hybrid`, `bm25_rerank`, `hybrid_rerank`. `build_retriever(settings)` builds it at API startup and for retrieval-dependent eval stages. BM25 with MiniLM reranking is the default. The CLI override takes precedence over the environment setting and is recorded in the scorecard.
 
 `make dev` installs the optional model dependencies for local development. Set `RETRIEVER` to override the default. For Docker, set `RETRIEVER` in `backend/.env` and use `make rebuild` to install the model dependencies in the image. From the repository root, `make eval-retrieval ARGS="--retriever hybrid"` runs the free retrieval-only evaluation against the Qdrant index built by `make embed`.
 
@@ -119,14 +119,14 @@ The small model is trained on web search, not science; the ablation measures whe
 | hybrid | 75.1% | 88.5% | 95.3% | 0.8440 | | 12.2 ms |
 | bm25_rerank | 75.4% | 89.1% | 94.1% | 0.8377 | | 186.9 ms |
 | hybrid_rerank | 76.6% | 90.0% | 95.8% | 0.8534 | | 201.3 ms |
-| hybrid_rerank, bge-reranker-base | pending | pending | pending | pending | | pending |
+| hybrid_rerank, bge-reranker-base | 74.4% | 87.7% | 96.1% | 0.8379 | | 1,935.7 ms |
 
-- Search columns use all 300 dev claims with no LLM. Retrieval metrics are scored on the 188 claims with gold papers. Mean search times on the development Mac with Docker Qdrant exclude model loading and index construction. The BGE Base row stopped after 150 claims because the laptop was heating up.
+- Search columns use all 300 dev claims with no LLM. Retrieval metrics are scored on the 188 claims with gold papers. Mean search times on the development Mac with Docker Qdrant exclude model loading and index construction. After the initial run stopped at 150 claims, a checkpointed BGE Base run finished all 300 on one CPU thread. Its timing excludes the cooldowns between batches.
 
 - Verdict accuracy (paid): BM25 after Step 0 and the top two search rows.
 - **Default rule:** the cheapest option whose recall@3 is within 1 point of the best.
 
-BM25 + MiniLM is the provisional default. It scored 89.07% recall@3 at 186.9 ms per claim, within 0.96 percentage points of hybrid + MiniLM at 90.03%. CI gates the default on 50 fixed dev claims against a matching sample baseline and caches the MiniLM weights. Manual CI runs use all 300 dev claims and the full retrieval baseline. See [ADR 0022](../decisions/0022-sampled-retrieval-gate.md). The default uses a BM25 candidate index and has no Qdrant fingerprints. Revisit the choice after the BGE Base row is measured. See [ADR 0021](../decisions/0021-provisional-bm25-minilm-default.md).
+The completed ablation confirms BM25 + MiniLM as the default. It scored 89.07% recall@3 at 186.9 ms per claim, within 0.96 percentage points of hybrid + MiniLM at 90.03%. CI gates the default on 50 fixed dev claims against a matching sample baseline and caches the MiniLM weights. Manual CI runs use all 300 dev claims and the full retrieval baseline. See [ADR 0022](../decisions/0022-sampled-retrieval-gate.md). The default uses a BM25 candidate index and has no Qdrant fingerprints. BGE Base reached 87.65% recall@3 and falls outside the one-point window. See [ADR 0023](../decisions/0023-bm25-minilm-retrieval-default.md).
 
 ## Where the code goes
 
@@ -161,7 +161,7 @@ Unit tests use a fake embedder (deterministic vectors), a fake reranker and Fake
 | 3 | Local models: bge-small embeddings, MiniLM cross-encoder reranker | [ADR 0019](../decisions/0019-local-embedding-and-reranker-models.md) |
 | 4 | Hybrid search with hand-written RRF, optional reranking, one vector per paper; default chosen by the ablation rule | [ADR 0020](../decisions/0020-hybrid-retrieval-with-rrf-and-reranking.md) |
 | 5 | Metadata filters moved out of Phase 3 (SciFact has no real metadata) | This file, roadmap |
-| 6 | Provisional BM25 + MiniLM default and dedicated retrieval baseline | [ADR 0021](../decisions/0021-provisional-bm25-minilm-default.md) |
+| 6 | BM25 + MiniLM default and dedicated retrieval baseline | [ADR 0023](../decisions/0023-bm25-minilm-retrieval-default.md) |
 
 ## Commit plan
 
@@ -175,8 +175,8 @@ One commit at a time: explain before, explain module by module after, then stop 
 | 4 | **Hybrid with RRF.** `reciprocal_rank_fusion()`, concurrent `HybridRetriever` | Worked-example test passes; hybrid numbers | done |
 | 5 | **Reranker.** `CrossEncoderReranker`, `RerankingRetriever` | bm25_rerank and hybrid_rerank numbers with time per claim | done |
 | 6 | **Retriever setting.** `RETRIEVER`, `build_retriever()`, API and eval CLI use it; startup error if fingerprints are missing | Switch search with one setting | done |
-| 7 | **Ablation run.** `make eval-ablation`, every table row, verdict accuracy for the top rows | Five completed rows in the README | committed (BGE row pending, Claude comparison deferred) |
-| 8 | **New default, baseline and CI.** Default by the rule, new baseline, CI caches model and fingerprints | CI gates on the new search | done (provisional default) |
+| 7 | **Ablation run.** `make eval-ablation`, every table row, verdict accuracy for the top rows | Six completed retrieval rows in the README | retrieval complete, Claude comparison deferred |
+| 8 | **New default, baseline and CI.** Default by the rule, new baseline, CI caches model and fingerprints | CI gates on the new search | done |
 | 9 | **Docs.** current-state, roadmap, MAP, phase Outcome | Phase 3 written up | done |
 
 ## Done when
@@ -188,13 +188,13 @@ One commit at a time: explain before, explain module by module after, then stop 
 
 ## Outcome
 
-Implementation is complete on `phase-3`. The backend supports BM25, vector, hybrid, BM25 with reranking, and hybrid with reranking. Verifier prompt version 2 uses six SciFact train cases. The Qdrant indexing command published all 5,183 paper vectors, and `make check` passed with 221 tests.
+Implementation merged into `main` in [PR #6](https://github.com/sepehrgh98/EditoralFlow/pull/6). The backend supports BM25, vector, hybrid, BM25 with reranking, and hybrid with reranking. Verifier prompt version 2 uses six SciFact train cases. The Qdrant indexing command published all 5,183 paper vectors, and `make check` passed with 221 tests.
 
 | Completion criterion | Outcome |
 | --- | --- |
-| Recall@3 above 85.2% | Met. Provisional BM25 + MiniLM scored 89.07% at 186.9 ms per claim. Hybrid + MiniLM scored 90.03% at 201.3 ms. |
+| Recall@3 above 85.2% | Met. BM25 + MiniLM scored 89.07% at 186.9 ms per claim. Hybrid + MiniLM scored 90.03% at 201.3 ms. |
 | Verdict accuracy above 82% without a higher flip rate | Pending. Anthropic rejected requests for insufficient credits after 20 of 100 verifier cases. The full dev-100 comparison with the original Claude models is deferred. |
-| Ablation shows the effect and latency of each component | Five of six rows completed. The BGE Base run stopped at 150 of 300 claims after the laptop heated up. |
-| App default, retrieval gate and documentation | The provisional default passed a local MiniLM smoke test, and the new gate rejected the old BM25-only scorecard in a local check. The updated Docker backend image and hosted pull-request gate still need verification. |
+| Ablation shows the effect and latency of each component | All six retrieval rows completed. BGE Base reached 87.65% recall@3 and 96.12% recall@10. |
+| App default, retrieval gate and documentation | The default passed a local MiniLM smoke test. The Docker backend build and hosted 50-claim gate passed before merge. |
 
 For the Checker comparison, rerun verifier prompt version 2 with BM25 and the Phase 2 Claude configuration, then compare retrieved and gold-abstract results to the historical scorecard. Record accuracy, abstention, flip rate, and citation precision and recall before evaluating verdicts with the strongest retrieval configurations. Confirm API cost and obtain approval before the paid run.
