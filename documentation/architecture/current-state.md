@@ -7,7 +7,7 @@ updated: 2026-11-29
 
 # Current state
 
-Snapshot during Phase 3, after adding the Checker fix, embedder and Qdrant vector search. The frontend offers one Review workflow for grammar and style. When fact-checking is enabled in review, it also displays highlighted draft sentences and citations. The API exposes standalone fact-checking through `POST /fact-check`.
+Snapshot during Phase 3, after adding the Checker fix, embedder, Qdrant vector search and hybrid retrieval. The frontend offers one Review workflow for grammar and style. When fact-checking is enabled in review, it also displays highlighted draft sentences and citations. The API exposes standalone fact-checking through `POST /fact-check`.
 
 With LangSmith tracing enabled in the backend process, the graph run is named `EditoralFlow Review`. Traces include full inputs, outputs and error messages (ADR 0012), plus span metadata such as claim ID, retrieved documents, model, latency, verdict and citation IDs. Search, verification and structured model calls add child spans under the graph nodes.
 
@@ -70,6 +70,7 @@ Paste an article in the frontend; a grammar agent and a style agent review it in
 | `backend/app/retrieval/bm25.py` | `BM25Retriever` (`bm25s` + English stemming, stopwords dropped), title + abstract indexed in memory (about 0.35 s for 5,183 abstracts); returns up to k passages with score > 0 |
 | `backend/app/retrieval/embeddings.py` | `Embedder` runs BGE Small on CPU via the optional `embeddings` dependency extra. It returns normalized 384-dimensional vectors by default, batches paper text and prefixes queries for passage search. |
 | `backend/app/retrieval/vector.py` | `VectorRetriever` uses Qdrant cosine search and maps result IDs to the original corpus documents. Available to standalone retrieval evals. |
+| `backend/app/retrieval/fusion.py` | `HybridRetriever` runs BM25 and vector search concurrently, takes up to 20 papers from each, and merges by reciprocal rank before returning the requested count. Available to standalone retrieval evals. |
 | `backend/scripts/embed_corpus.py` | `make embed` embeds each title and abstract in batches and publishes the completed model-specific Qdrant index. An index rebuild switches the search alias after upload. |
 | `backend/evals/web.py`, `progress.py`, `spend.py` | Local evaluation API, progress and spend callbacks, cancellation and persisted run history. `spend.py` adds up each stage's LLM usage through the `usage_listener` hook in `app/llm/base.py`, so the panel shows live and per-run estimated cost. The development app wraps the product app |
 | `frontend/src/app/evaluation/page.tsx` | Evaluation controls, run history, live stage progress, scores and case details |

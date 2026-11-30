@@ -93,7 +93,7 @@ Scores are in different units (BM25 12.4, cosine 0.83), so RRF uses positions on
 | A | 1 | 8 | 1/61 + 1/68 = 0.0311 | 2nd |
 | C | not listed | 1 | 1/61 = 0.0164 | 3rd |
 
-`reciprocal_rank_fusion(lists, k=60)` is a pure, hand-written function, unit tested with this table. `HybridRetriever` runs both searches concurrently and merges their top 20.
+`reciprocal_rank_fusion(lists, k=60)` is a pure, hand-written function, unit tested with this table. `HybridRetriever` runs both searches concurrently and merges their top 20. Tied scores retain first-seen order, starting with the BM25 list.
 
 ## Reranker
 
@@ -114,12 +114,12 @@ The small model is trained on web search, not science; the ablation measures whe
 | --- | --- | --- | --- | --- | --- | --- |
 | bm25 (baseline) | 71.2% | 85.2% | 94.2% | 0.81 | after Step 0 | measured |
 | vector (initial local run) | 75.2% | 86.6% | 95.7% | 0.8400 | | |
-| hybrid | | | | | | |
+| hybrid (initial run) | 75.1% | 88.5% | 95.3% | 0.8440 | | |
 | bm25_rerank | | | | | | |
 | hybrid_rerank | | | | | | |
 | hybrid_rerank, bge-reranker-base | | | | | | |
 
-- Search columns: all 300 dev claims, every row, no LLM. The initial vector run indexed 5,183 abstracts and searched all 300 claims in Qdrant local mode. Retrieval metrics were scored on the 188 claims with gold papers.
+- Search columns: all 300 dev claims, every row, no LLM. The initial vector run indexed 5,183 abstracts and searched all 300 claims in Qdrant local mode. The hybrid comparison used the Docker Qdrant index and reproduced the original BM25 and vector scores. Retrieval metrics were scored on the 188 claims with gold papers.
 - Verdict accuracy (paid): BM25 after Step 0 and the top two search rows.
 - **Default rule:** the cheapest option whose recall@3 is within 1 point of the best.
 
@@ -168,7 +168,7 @@ One commit at a time: explain before, explain module by module after, then stop 
 | 1 | **Checker fix.** New verifier prompt with train-split examples, version bump, verifier eval rerun in normal and oracle mode | Before/after: accuracy, abstention, flip rate, citation P/R | done (Claude comparison deferred to phase end) |
 | 2 | **Embeddings.** `Embedder` with the bge query prefix; fake embedder for tests | Unit tests; similar sentences score high | done |
 | 3 | **Qdrant and `make embed`.** Compose service, embed script, `VectorRetriever` | First meaning-search numbers via the retrieval eval | done |
-| 4 | **Hybrid with RRF.** `reciprocal_rank_fusion()`, concurrent `HybridRetriever` | Worked-example test passes; hybrid numbers | planned |
+| 4 | **Hybrid with RRF.** `reciprocal_rank_fusion()`, concurrent `HybridRetriever` | Worked-example test passes; hybrid numbers | done |
 | 5 | **Reranker.** `CrossEncoderReranker`, `RerankingRetriever` | bm25_rerank and hybrid_rerank numbers with time per claim | planned |
 | 6 | **Retriever setting.** `RETRIEVER`, `build_retriever()`, API and eval CLI use it; startup error if fingerprints are missing | Switch search with one setting | planned |
 | 7 | **Ablation run.** `make eval-ablation`, every table row, verdict accuracy for the top rows | Filled table in the README | planned |
