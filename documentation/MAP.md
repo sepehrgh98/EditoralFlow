@@ -2,7 +2,7 @@
 title: Documentation map
 summary: Start here. Index of all EditoralFlow documentation for humans and AI agents, plus the rules for keeping it current.
 status: current
-updated: 2026-11-27
+updated: 2026-11-29
 ---
 
 # Documentation map
@@ -17,7 +17,7 @@ Start here. Every documentation file is listed below with what it answers. Files
 | [product/roadmap.md](product/roadmap.md) | What gets built in which phase, and when is a phase done? | agreed |
 | [product/concept-priorities.md](product/concept-priorities.md) | Which AI engineering concepts matter, and where does each appear? | agreed |
 | [architecture/target-architecture.md](architecture/target-architecture.md) | What will the finished system look like, and with which stack? | agreed |
-| [architecture/current-state.md](architecture/current-state.md) | What does the code do now, including the Review workflow, SciFact tracing, the retrieval CI gate, combined scorecards and the local Evaluation panel with per-run spend? | current |
+| [architecture/current-state.md](architecture/current-state.md) | What does the code do now, including the verifier’s train-only examples, the local embedder, Qdrant index, hybrid retrieval, reranking, retriever selection and the ablation command, SciFact tracing, the default retrieval mode, its CI gate and the local Evaluation panel? | current |
 | [decisions/](decisions/) | Why was each significant choice made? (ADRs, numbered) | ongoing |
 | [phases/](phases/) | Detailed design and outcome of each phase | ongoing |
 
@@ -39,9 +39,14 @@ Start here. Every documentation file is listed below with what it answers. Files
 | [0012](decisions/0012-full-content-langsmith-traces.md) | Full-content LangSmith traces | accepted |
 | [0013](decisions/0013-own-eval-runner-with-langsmith-experiments.md) | Own eval runner with optional LangSmith experiments | accepted |
 | [0014](decisions/0014-step-wise-evaluation.md) | Step-wise evaluation with oracle mode | accepted |
-| [0015](decisions/0015-ci-eval-gate.md) | CI eval gate on retrieval | accepted (triggers superseded by 0016) |
+| [0015](decisions/0015-ci-eval-gate.md) | CI eval gate on retrieval | accepted (triggers updated by 0016, sample size by 0022) |
 | [0016](decisions/0016-retrieval-gate-on-pull-requests-to-main.md) | Run the retrieval gate on pull requests targeting main | accepted |
 | [0017](decisions/0017-local-evaluation-panel.md) | Keep evaluation run controls in the local development app | accepted |
+| [0018](decisions/0018-qdrant-vector-store.md) | Qdrant vector store | accepted |
+| [0019](decisions/0019-local-embedding-and-reranker-models.md) | Local embedding and reranker models | accepted |
+| [0020](decisions/0020-hybrid-retrieval-with-rrf-and-reranking.md) | Hybrid retrieval with RRF and reranking | accepted |
+| [0021](decisions/0021-provisional-bm25-minilm-default.md) | Provisional BM25 and MiniLM default | accepted |
+| [0022](decisions/0022-sampled-retrieval-gate.md) | Sampled retrieval gate for pull requests | accepted |
 
 ### Phases
 
@@ -51,6 +56,7 @@ Start here. Every documentation file is listed below with what it answers. Files
 | 1 Fact-check MVP | [phase-1-fact-check-mvp.md](phases/phase-1-fact-check-mvp.md) | done |
 | 1.5 LangSmith tracing | [phase-1.5-langsmith-tracing.md](phases/phase-1.5-langsmith-tracing.md) | done |
 | 2 Evaluation harness | [phase-2-evaluation-harness.md](phases/phase-2-evaluation-harness.md) | complete |
+| 3 Smarter search and a confident checker | [phase-3-hybrid-retrieval.md](phases/phase-3-hybrid-retrieval.md) | implementation complete, verification pending |
 
 ## Status values
 

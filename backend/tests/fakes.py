@@ -109,3 +109,28 @@ class FakeLLM(LLMClient):
         return Usage(
             model=f"fake-{tier}", input_tokens=0, output_tokens=0, latency_ms=0.0, cost_usd=0.0
         )
+
+
+class FakeEmbedder:
+    """Return deterministic vectors supplied by the test."""
+
+    def __init__(self, vectors: dict[str, list[float]]) -> None:
+        self.vectors = vectors
+
+    def embed_documents(self, texts: Iterable[str], *, batch_size: int = 32) -> list[list[float]]:
+        return [self.vectors[text].copy() for text in texts]
+
+    def embed_query(self, query: str) -> list[float]:
+        return self.vectors[query].copy()
+
+
+class FakeReranker:
+    """Score exact query and paper pairs using test-supplied values."""
+
+    def __init__(self, scores: dict[tuple[str, str], float]) -> None:
+        self.scores = scores
+        self.calls: list[list[tuple[str, str]]] = []
+
+    def score(self, pairs: Iterable[tuple[str, str]]) -> list[float]:
+        self.calls.append(list(pairs))
+        return [self.scores[pair] for pair in self.calls[-1]]

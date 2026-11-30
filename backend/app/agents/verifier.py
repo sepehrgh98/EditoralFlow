@@ -67,7 +67,7 @@ class Verifier(BaseAgent[VerifierAnswer]):
     """Strong tier: judging evidence is the hard part."""
 
     name = "verifier"
-    prompt_version = "1"
+    prompt_version = "2"
     output_schema = VerifierAnswer
     slots = ("claim", "passages")
     tier = "strong"

@@ -149,7 +149,7 @@ async def test_upload_replays_outputs_and_reuses_dataset() -> None:
 async def test_upload_failure_leaves_local_scorecards(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    async def fake_stages(*args):
+    async def fake_stages(*args, **kwargs):
         return {"retrieval": BASELINE}
 
     async def failed_upload(*args):

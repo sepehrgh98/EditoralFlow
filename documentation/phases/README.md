@@ -2,7 +2,7 @@
 title: Phase designs
 summary: How per-phase design documents are written and kept.
 status: guide
-updated: 2026-11-27
+updated: 2026-11-29
 ---
 
 # Phase designs
@@ -17,4 +17,4 @@ Each phase file contains:
 4. **Done when:** the checks that close the phase.
 5. **Outcome** (filled in at the end): what was built, the numbers, what changed from the plan.
 
-Agreed so far: [Phase 0](phase-0-foundation.md) (done), [Phase 1](phase-1-fact-check-mvp.md) (done), [Phase 1.5](phase-1.5-langsmith-tracing.md) (done), [Phase 2](phase-2-evaluation-harness.md) (in progress).
+Agreed so far: [Phase 0](phase-0-foundation.md) (done), [Phase 1](phase-1-fact-check-mvp.md) (done), [Phase 1.5](phase-1.5-langsmith-tracing.md) (done), [Phase 2](phase-2-evaluation-harness.md) (done), [Phase 3](phase-3-hybrid-retrieval.md) (in progress).

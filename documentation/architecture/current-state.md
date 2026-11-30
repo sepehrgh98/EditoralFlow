@@ -7,7 +7,7 @@ updated: 2026-11-29
 
 # Current state
 
-Snapshot after Phase 2 (evaluation harness). The frontend offers one Review workflow for grammar and style. When fact-checking is enabled in review, it also displays highlighted draft sentences and citations. The API exposes standalone fact-checking through `POST /fact-check`.
+Snapshot after Phase 3 implementation on the `phase-3` branch, including the Checker fix, embedder, Qdrant vector search, hybrid retrieval, cross-encoder reranking, retriever selection, the ablation command and the provisional BM25 + MiniLM default. The frontend offers one Review workflow for grammar and style. When fact-checking is enabled in review, it also displays highlighted draft sentences and citations. The API exposes standalone fact-checking through `POST /fact-check`.
 
 With LangSmith tracing enabled in the backend process, the graph run is named `EditoralFlow Review`. Traces include full inputs, outputs and error messages (ADR 0012), plus span metadata such as claim ID, retrieved documents, model, latency, verdict and citation IDs. Search, verification and structured model calls add child spans under the graph nodes.
 
@@ -15,15 +15,17 @@ The public SciFact trace command in `backend/scripts/trace_scifact.py` runs a da
 
 From `backend/`, run `uv run python -m evals datasets` after `make data` to see the gold label counts for SciFact dev and the fixed dev-100 sample. The loader keeps the evidence abstract IDs and each alternative set of rationale sentence indices.
 
-`make eval-retrieval` uses the production BM25 retriever on SciFact dev and writes JSON and Markdown scorecards under `backend/evals/results/`.
+`make eval-retrieval` uses the configured retriever on SciFact dev and writes JSON and Markdown scorecards under `backend/evals/results/`. Pass `ARGS="--ci-sample"` to use the 50-claim CI sample.
 
-The verifier evaluation CLI also runs the production verifier with BM25 results and with gold abstracts on SciFact dev-100. Its JSON scorecard contains paired verdict and citation metrics. Agent prompt versions are explicit class attributes. Verifier evals use temperature zero and seed 42 with Ollama. Anthropic uses provider sampling defaults.
+`make eval-ablation` compares all six Phase 3 retrieval configurations on the same 300 SciFact dev claims. It times each search call and writes the complete per-mode results under `backend/evals/results/ablation/`.
+
+The verifier evaluation CLI also runs the production verifier with the configured retriever (BM25 + MiniLM by default) and with gold abstracts on SciFact dev-100. Its JSON scorecard contains paired verdict and citation metrics. Agent prompt versions are explicit class attributes. Verifier prompt version 2 uses six worked examples from SciFact train and tells the model to cite only the sentences that carry evidence. Verifier evals use temperature zero and seed 42 with Ollama. Anthropic uses provider sampling defaults.
 
 The extraction and end-to-end evaluation commands use 16 committed SciFact paragraphs. The first grades claim coverage and precision. The second grades verdicts from the full fact-check graph, counting missed gold claims as wrong. Both use the same one-to-one claim judge.
 
 The grammar evaluation uses 20 committed SciFact sentence cases, including four clean controls. The seeded generator records edits that the runner uses to score precision and recall against the production grammar agent.
 
-`make eval` runs all five evaluations and writes one JSON and Markdown scorecard. Each model-based stage records its calls, tokens and estimated cost (from `app/llm/pricing.py`) under `spend`, and the command prints the run's estimated total. `make eval-compare` compares a saved run with the committed baseline in `backend/evals/baseline.json`, a full Claude run from 2026-11-29 (results in the README). To compare a retrieval-only run, pass `ARGS="--stage retrieval"`. LangSmith experiment uploads are opt-in and run after local files are written.
+`make eval` runs all five evaluations and writes one JSON and Markdown scorecard. Each model-based stage records its calls, tokens and estimated cost (from `app/llm/pricing.py`) under `spend`, and the command prints the run's estimated total. `make eval-compare` compares a saved run with the committed baseline in `backend/evals/baseline.json`, a full Claude run from 2026-11-29 (results in the README). For a retrieval-only comparison, `ARGS="--stage retrieval"` uses `backend/evals/retrieval_baseline.json`. LangSmith experiment uploads are opt-in and run after local files are written.
 
 The frontend **Evaluation** tab connects to the local development backend from `make dev`. It starts smoke and full runs, displays progress and results, and keeps a history of stopped, failed, interrupted and completed runs. Downloads include completed results from incomplete runs.
 
@@ -40,13 +42,13 @@ Paste an article in the frontend; a grammar agent and a style agent review it in
 5. `backend/app/llm/ollama.py` (or `anthropic.py`) asks the model for an answer in the `AgentResult` shape, validates it, retries once if invalid, and logs model, tokens, latency and cost.
 6. The API returns `{grammar_result, style_result}` by default and includes `fact_check_result` when `REVIEW_INCLUDE_FACT_CHECK=true`. LLM failures return 503 (unreachable, timeout) or 502 (invalid answer) with a clear `detail`.
 
-`POST /fact-check` validates the same article body as `/review` and runs the fact-check graph. It extracts claims, searches SciFact for each claim with BM25, and returns verdicts, citations and counts. The server builds the index at startup. If the corpus cannot load, fact-check requests return 503 with the reason and health reports `fact_check: unavailable`. When review is configured to include fact-checking, a corpus load failure stops startup.
+`POST /fact-check` validates the same article body as `/review` and runs the fact-check graph. It extracts claims, uses the configured `RETRIEVER` to search SciFact, and returns verdicts, citations and counts. BM25 with MiniLM reranking is the provisional default. Selecting a vector-based mode requires a populated model-specific Qdrant index. The backend fails at startup with a `make embed` hint if the index is missing. The server builds the index at startup. If the corpus cannot load, fact-check requests return 503 with the reason and health reports `fact_check: unavailable`. When review is configured to include fact-checking, a corpus load failure stops startup.
 
 ## Files
 
 | Path | Role |
 | --- | --- |
-| `backend/app/main.py` | `create_app()` factory: settings, logging, CORS; at startup builds the LLM client, BM25 index and graphs once. Started with `uvicorn --factory app.main:create_app` |
+| `backend/app/main.py` | `create_app()` factory: settings, logging, CORS; at startup builds the LLM client, configured retriever and graphs once. Started with `uvicorn --factory app.main:create_app` |
 | `backend/app/api/review.py` | `POST /review`: rejects blank articles (422), maps `LLMError` to 503 and `LLMOutputError` to 502 |
 | `backend/app/api/fact_check.py` | `POST /fact-check`: runs the fact-check graph with the configured concurrency limit |
 | `backend/app/api/schemas.py`, `errors.py` | Shared article validation (422 for blank text) and model error mapping (502 or 503) |
@@ -68,6 +70,12 @@ Paste an article in the frontend; a grammar agent and a style agent review it in
 | `backend/app/retrieval/corpus.py` | `Document` (doc id, title, numbered sentences), `Corpus` (count, iterate, lookup by id), `load_corpus(path)` for SciFact-format files; clear errors for a missing or broken file |
 | `backend/app/retrieval/base.py` | `Passage` (document + score) and the async `Retriever` interface: `search(query, k)` |
 | `backend/app/retrieval/bm25.py` | `BM25Retriever` (`bm25s` + English stemming, stopwords dropped), title + abstract indexed in memory (about 0.35 s for 5,183 abstracts); returns up to k passages with score > 0 |
+| `backend/app/retrieval/embeddings.py` | `Embedder` runs BGE Small on CPU via the optional `embeddings` dependency extra. It returns normalized 384-dimensional vectors by default, batches paper text and prefixes queries for passage search. |
+| `backend/app/retrieval/vector.py` | `VectorRetriever` uses Qdrant cosine search and maps result IDs to the original corpus documents. Available to standalone retrieval evals. |
+| `backend/app/retrieval/fusion.py` | `HybridRetriever` runs BM25 and vector search concurrently, takes up to 20 papers from each, and merges by reciprocal rank before returning the requested count. Available to standalone retrieval evals. |
+| `backend/app/retrieval/rerank.py` | `CrossEncoderReranker` scores claim and paper pairs on CPU via the optional `embeddings` extra. `RerankingRetriever` takes up to 20 candidates by default, sorts by the new scores, and preserves first-stage order on ties. Available to standalone retrieval evals. |
+| `backend/app/retrieval/factory.py` | Builds and manages the configured retriever for API startup and evals. Vector modes validate their index before loading the embedding model. |
+| `backend/scripts/embed_corpus.py` | `make embed` embeds each title and abstract in batches and publishes the completed model-specific Qdrant index. An index rebuild switches the search alias after upload. |
 | `backend/evals/web.py`, `progress.py`, `spend.py` | Local evaluation API, progress and spend callbacks, cancellation and persisted run history. `spend.py` adds up each stage's LLM usage through the `usage_listener` hook in `app/llm/base.py`, so the panel shows live and per-run estimated cost. The development app wraps the product app |
 | `frontend/src/app/evaluation/page.tsx` | Evaluation controls, run history, live stage progress, scores and case details |
 | `backend/scripts/make_grammar_cases.py` | Regenerates the committed grammar cases from reviewed SciFact source sentences with seed 42 |
@@ -78,13 +86,13 @@ Paste an article in the frontend; a grammar agent and a style agent review it in
 | `backend/app/workflows/review_graph.py` | LangGraph graph: Prepare draft -> Grammar and Style (and Fact-check, if a fact-check graph is given) in parallel -> Merge results; `build_review_graph(llm, fact_check=None, *, fact_check_max_concurrency=4)`, `run_review(graph, article)` |
 | `backend/app/workflows/fact_check_state.py` | `FactCheckState` (`results` and `usage` reducers) and the per-claim `ClaimState` |
 | `backend/app/workflows/fact_check_graph.py` | Fact-check graph: `extract_claims` -> `Send` one `check_claim` (retrieve -> verify) per claim -> `collect` (claim order, summary log); `build_fact_check_graph(llm, retriever, top_k=3, max_claims=20)`, `run_fact_check(graph, article, max_concurrency=4)` |
-| `backend/evals/` | Offline evaluation package. `datasets.py` loads the SciFact dev answer key and selects dev-100 using `data/dev100_ids.json`. `__main__.py` provides the datasets command. `metrics.py` computes retrieval, verdict and citation scores from supplied data. `runners/retrieval.py` scores BM25 rankings, `runners/verifier.py` scores normal and oracle verdicts and citations, `runners/extraction.py` and `runners/end_to_end.py` grade paragraphs using `judge.py`, `runners/grammar.py` scores planted edits, and `report.py` writes JSON and Markdown scorecards and compares metrics, and `langsmith_upload.py` publishes completed runs on request |
-| `backend/tests/` | pytest suite (config, fake, Ollama, Anthropic, factory, pricing, agent, graph and API tests); `fixtures/scifact_corpus.jsonl` is a 5-abstract fictional corpus used instead of the download; `fakes.py` holds `FakeLLM` (canned answers in order or from a responder function, schema validation, call recording); async tests via pytest-asyncio |
+| `backend/evals/` | Offline evaluation package. `datasets.py` loads the SciFact dev answer key and selects dev-100 using `data/dev100_ids.json`. `__main__.py` provides the datasets command. `metrics.py` computes retrieval, verdict and citation scores from supplied data. `runners/retrieval.py` scores rankings from the configured retriever, `runners/verifier.py` scores normal and oracle verdicts and citations, `runners/extraction.py` and `runners/end_to_end.py` grade paragraphs using `judge.py`, `runners/grammar.py` scores planted edits, and `report.py` writes JSON and Markdown scorecards and compares metrics, and `langsmith_upload.py` publishes completed runs on request |
+| `backend/tests/` | pytest suite (config, fake, Ollama, Anthropic, factory, pricing, agent, graph and API tests); `fixtures/scifact_corpus.jsonl` is a 5-abstract fictional corpus used instead of the download; `fakes.py` holds deterministic `FakeEmbedder` and `FakeReranker` doubles and `FakeLLM` (canned answers in order or from a responder function, schema validation, call recording); async tests via pytest-asyncio |
 | `backend/.env.example` | Every setting with defaults and comments |
 | `backend/pyproject.toml`, `uv.lock`, `.python-version` | Dependencies and ruff/pyright/pytest config, managed by uv; Python pinned to 3.12 to match the Docker image |
-| `backend/Dockerfile`, `docker-compose.yml` | Backend image installed from the lock; Compose points `OLLAMA_HOST` at the Mac (`host.docker.internal`), since Ollama runs natively for GPU access |
-| `Makefile`, `backend/Makefile` | `make start` / `stop` / `logs` (Docker), `make dev` (without Docker), `make check` (ruff lint + format check, pyright, tests), `make test-live` (real model), `make hooks` (turn on pre-commit), `make data` (download SciFact), `make eval-retrieval` (score BM25 on SciFact dev), `make eval` (all stages), `make eval-compare` (compare with the baseline) |
-| `.github/workflows/ci.yml` | GitHub Actions: on every push and pull request, ruff, pyright and pytest for the backend. On PRs targeting `main`, a separate job runs SciFact BM25 and checks the retrieval baseline |
+| `backend/Dockerfile`, `docker-compose.yml` | Backend image installed from the lock; Compose points `OLLAMA_HOST` at the Mac (`host.docker.internal`) and starts a Qdrant service with a persistent volume and a localhost-only port |
+| `Makefile`, `backend/Makefile` | `make start` / `stop` / `logs` (Docker), `make dev` (without Docker), `make check` (ruff lint + format check, pyright, tests), `make test-live` (real model), `make hooks` (turn on pre-commit), `make data` (download SciFact), `make embed` (write the SciFact vectors to Qdrant), `make eval-retrieval` (score the selected retriever on SciFact dev), `make eval-ablation` (compare six retrieval configurations), `make eval` (all stages), `make eval-compare` (compare with the baseline) |
+| `.github/workflows/ci.yml` | GitHub Actions: on every push and pull request, ruff, pyright and pytest for the backend. On PRs targeting `main`, a separate job runs the default BM25 + MiniLM mode on a fixed 50-claim sample, caches the MiniLM weights and checks the sample baseline. A manual run checks all 300 claims |
 | `.pre-commit-config.yaml` | ruff check and format on changed backend files at each commit |
 | `backend/tests/test_live.py` | Live tests against the model in settings; marker `live`, skipped unless `make test-live` |
 | `frontend/src/app/page.tsx` | Sends the draft to the review API and displays scores, issues and optional fact-check evidence |
@@ -92,8 +100,8 @@ Paste an article in the frontend; a grammar agent and a style agent review it in
 
 ## Known weaknesses
 
-- The verifier over-abstains: in the baseline, 12 of its 18 wrong verdicts on dev-100 were "not enough info" when the evidence settled the claim, including with gold abstracts. Its sentence-level citations are loose (precision near 50%).
-- BM25 misses the gold abstract in the top 3 for 15% of SciFact dev claims; Phase 3 targets this.
+- The verifier over-abstains: in the baseline, 12 of its 18 wrong verdicts on dev-100 were "not enough info" when the evidence settled the claim, and oracle mode abstained on 15 of 70 claims with gold evidence. See the [Phase 3 Checker fix](../phases/phase-3-hybrid-retrieval.md#step-0-the-checker-fix) for the prompt change and the status of the dev-100 comparison.
+- The provisional default raised recall@3 from 85.2% to 89.1% on SciFact dev. The larger BGE ablation row and Claude dev-100 comparison remain pending. The hosted CI gate and updated Docker backend image still need verification.
 - The paragraph (16) and grammar (20) evaluation sets are small, so their scores move several points per case.
 - Frontend has no automated checks in CI. Phase 1 verified the live browser flow on five SciFact claims. Phase 2 evaluates the backend stages and the fact-check graph.
 - The local 8B model sometimes reports an issue under the wrong agent (a style issue from the grammar agent) or merges two problems into one issue. The Phase 2 grammar evaluation measures planted-error precision and recall on 20 sentences.

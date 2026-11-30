@@ -27,6 +27,7 @@ async def test_retrieval_scorecard(tmp_path: Path) -> None:
 
     assert result["claims_searched"] == 3
     assert result["claims_scored"] == 2
+    assert result["mean_search_ms"] > 0
     assert result["metrics"] == {"recall@1": 0.5, "recall@3": 0.5, "recall@10": 0.5, "mrr": 0.5}
     assert result["misses"] == [{"claim_id": 2, "gold_doc_ids": ["a"], "retrieved_doc_ids": ["b"]}]
 

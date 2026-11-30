@@ -2,7 +2,7 @@
 title: Roadmap
 summary: The phased plan from MVP to production, with goals, scope, gates and deferred items.
 status: agreed
-updated: 2026-11-27
+updated: 2026-11-29
 ---
 
 # Roadmap
@@ -51,9 +51,11 @@ The MVP ends at Phase 2. Each later stage starts only when the previous one pass
 
 ## Phase 3: Hybrid retrieval and reranking
 
-- **Goal:** find the right evidence more often.
-- **Scope:** embeddings + Qdrant; BM25 + vector search fused with reciprocal rank fusion; cross-encoder reranker; metadata filters; ablation table (BM25, vector, hybrid, hybrid + rerank) on recall and latency.
-- **Done when:** evidence recall beats the Phase 1 baseline, with numbers and latency cost written down.
+- **Goal:** find the right evidence more often and improve verdicts once the evidence is found.
+- **Scope:** train-only verifier examples, local BGE Small embeddings in Qdrant, BM25 and vector search fused with reciprocal rank fusion, local cross-encoder reranking, and a retrieval ablation on recall and latency.
+- **Design and outcome:** [phases/phase-3-hybrid-retrieval.md](../phases/phase-3-hybrid-retrieval.md). Metadata filters are deferred because SciFact has no real metadata.
+- **Done when:** recall@3 exceeds 85.2%, verdict accuracy exceeds 82% without a higher flip rate, the ablation is complete, and the 50-claim retrieval gate passes on a pull request to `main`. A full retrieval check is available through manual CI dispatch.
+- **Status:** implementation complete on `phase-3` (2026-11-29). Provisional BM25 + MiniLM reached 89.07% recall@3. The BGE Base row, Claude verdict comparison and hosted CI verification remain pending. See [ADR 0021](../decisions/0021-provisional-bm25-minilm-default.md).
 
 ## Phase 4: Self-correcting verification
 
@@ -103,7 +105,7 @@ Answered in the design discussion of the phase where they matter; each answer be
 | ~~Claim granularity: per sentence or atomic facts?~~ Atomic ([ADR 0007](../decisions/0007-claims-and-labels.md)) | decided |
 | ~~Verdict labels: three, or add "partly supported"?~~ Three ([ADR 0007](../decisions/0007-claims-and-labels.md)) | decided |
 | LLM choice for extraction vs. verification, monthly API budget | Phase 0–1 |
-| Embeddings and reranker: hosted or local open model? | Phase 3 |
+| ~~Embeddings and reranker: hosted or local open model?~~ Local BGE Small and MiniLM ([ADR 0019](../decisions/0019-local-embedding-and-reranker-models.md)) | decided |
 | ~~Orchestration: LangGraph or hand-written state machine?~~ LangGraph from Phase 0 ([ADR 0003](../decisions/0003-langgraph-from-phase-0.md)) | decided |
 | Public style guide for the demo | Phase 5 |
 | Weekly time budget and MVP target date | Phase 0 |
