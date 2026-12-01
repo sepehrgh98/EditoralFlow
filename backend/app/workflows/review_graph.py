@@ -3,6 +3,7 @@ parallel -> Merge results."""
 
 import logging
 
+from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 
@@ -53,6 +54,7 @@ def build_review_graph(
     fact_check: FactCheckGraph | None = None,
     *,
     fact_check_max_concurrency: int = DEFAULT_MAX_CONCURRENCY,
+    checkpointer: BaseCheckpointSaver | None = None,
 ) -> ReviewGraph:
     """Build and compile the graph once; it can then run any number of reviews.
 
@@ -96,7 +98,7 @@ def build_review_graph(
     graph.add_edge(branches, "merge_results")
     graph.add_edge("merge_results", END)
 
-    return graph.compile()
+    return graph.compile(checkpointer=checkpointer)
 
 
 async def run_review(graph: ReviewGraph, article: str) -> tuple[ReviewResponse, list[Usage]]:

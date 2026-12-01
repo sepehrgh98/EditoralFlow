@@ -19,9 +19,11 @@ from app.llm.base import LLMClient
 from app.llm.factory import build_llm_client
 from app.retrieval.corpus import CorpusError
 from app.retrieval.factory import build_context_assembler, build_retriever
+from app.storage.checkpoints import open_review_checkpointer
 from app.storage.reviews import ReviewRepository
 from app.workflows.fact_check_graph import FactCheckGraph, build_fact_check_graph
 from app.workflows.review_graph import build_review_graph
+from app.workflows.review_worker import ReviewWorker
 
 logger = logging.getLogger(__name__)
 
@@ -81,6 +83,23 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None) -
                 fact_check=fact_check_graph if settings.review_include_fact_check else None,
                 fact_check_max_concurrency=settings.fact_check_max_concurrency,
             )
+            if review_repository is not None and settings.database_url is not None:
+                checkpointer = await resources.enter_async_context(
+                    open_review_checkpointer(settings.database_url.get_secret_value())
+                )
+                editorial_graph = build_review_graph(
+                    client,
+                    fact_check=fact_check_graph,
+                    fact_check_max_concurrency=settings.fact_check_max_concurrency,
+                    checkpointer=checkpointer,
+                )
+                worker = ReviewWorker(
+                    review_repository,
+                    editorial_graph,
+                    concurrency=settings.review_worker_concurrency,
+                )
+                await resources.enter_async_context(worker.run())
+                app.state.editorial_graph = editorial_graph
             logger.info("EditoralFlow ready, LLM provider=%s", settings.llm_provider)
             yield
 

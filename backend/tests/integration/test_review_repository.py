@@ -1,11 +1,8 @@
 import asyncio
-import os
-from collections.abc import AsyncIterator
 from uuid import uuid4
 
 import pytest
 from psycopg import AsyncConnection, DataError, sql
-from psycopg.conninfo import make_conninfo
 from psycopg.errors import ForeignKeyViolation
 
 from app.storage.reviews import ReviewRepository
@@ -13,21 +10,6 @@ from tests.fakes import FakeLLM
 from tests.test_api import by_agent, client_with
 
 pytestmark = pytest.mark.integration
-
-
-@pytest.fixture
-async def database_url() -> AsyncIterator[str]:
-    url = os.environ.get("TEST_DATABASE_URL")
-    if not url:
-        pytest.fail("Set TEST_DATABASE_URL to a Postgres test database.")
-    schema = sql.Identifier(f"review_test_{uuid4().hex}")
-    async with await AsyncConnection.connect(url) as conn:
-        await conn.execute(sql.SQL("CREATE SCHEMA {}").format(schema))
-    try:
-        yield make_conninfo(url, options=f"-csearch_path={schema.as_string(None)}")
-    finally:
-        async with await AsyncConnection.connect(url) as conn:
-            await conn.execute(sql.SQL("DROP SCHEMA {} CASCADE").format(schema))
 
 
 async def test_startup_creates_tables_and_quick_mode_does_not_save_a_job(

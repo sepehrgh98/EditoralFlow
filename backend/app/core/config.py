@@ -79,6 +79,7 @@ class Settings(BaseSettings):
 
     # Durable editorial reviews
     database_url: SecretStr | None = None
+    review_worker_concurrency: int = Field(default=2, gt=0)
 
     # App
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"

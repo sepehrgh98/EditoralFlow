@@ -1,5 +1,7 @@
 """Postgres storage for durable review jobs and draft versions."""
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -102,3 +104,40 @@ class ReviewRepository:
                 (review_id,),
             )
             return await cursor.fetchall()
+
+    async def pending_reviews(self) -> list[UUID]:
+        async with await AsyncConnection.connect(self._database_url, connect_timeout=5) as conn:
+            cursor = await conn.execute(
+                """
+                SELECT id FROM reviews WHERE status IN ('queued', 'running')
+                ORDER BY created_at, id
+                """
+            )
+            return [review_id for (review_id,) in await cursor.fetchall()]
+
+    @asynccontextmanager
+    async def lock_review(self, review_id: UUID) -> AsyncIterator[bool]:
+        """Keep two workers from driving the same checkpoint thread concurrently."""
+        async with await AsyncConnection.connect(
+            self._database_url, connect_timeout=5, autocommit=True
+        ) as conn:
+            cursor = await conn.execute(
+                "SELECT pg_try_advisory_lock(hashtextextended(%s, 0))", (str(review_id),)
+            )
+            row = await cursor.fetchone()
+            assert row is not None
+            # Closing the session releases its lock, including after cancellation.
+            yield bool(row[0])
+
+    async def transition(
+        self, review_id: UUID, *, expected: ReviewStatus, status: ReviewStatus
+    ) -> bool:
+        async with await AsyncConnection.connect(self._database_url, connect_timeout=5) as conn:
+            cursor = await conn.execute(
+                """
+                UPDATE reviews SET status = %s, updated_at = CURRENT_TIMESTAMP
+                WHERE id = %s AND status = %s
+                """,
+                (status, review_id, expected),
+            )
+            return cursor.rowcount == 1
