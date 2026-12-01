@@ -7,7 +7,7 @@ updated: 2026-11-30
 
 # Current state
 
-Snapshot through Phase 4 commit 5, including sentence context assembly, the bounded verification loop and confidence evaluation. The frontend offers one Review workflow for grammar and style. When fact-checking is enabled in review, it also displays highlighted draft sentences and citations. The API exposes standalone fact-checking through `POST /fact-check`.
+Snapshot through Phase 4 commit 6, including the bounded verification loop, confidence evaluation and the verification ablation runner. The frontend offers one Review workflow for grammar and style. When fact-checking is enabled in review, it also displays highlighted draft sentences and citations. The API exposes standalone fact-checking through `POST /fact-check`.
 
 With LangSmith tracing enabled in the backend process, the graph run is named `EditoralFlow Review`. Traces include full inputs, outputs and error messages (ADR 0012), plus span metadata such as claim ID, retrieved documents, model, latency, verdict and citation IDs. Search, verification and structured model calls add child spans under the graph nodes.
 
@@ -22,6 +22,8 @@ From `backend/`, run `uv run python -m evals datasets` after `make data` to see 
 The standalone verifier evaluation CLI runs the verifier on whole abstracts with the configured retriever (BM25 + MiniLM by default) and with gold abstracts on SciFact dev-100. Its JSON scorecard contains paired verdict and citation metrics. Agent prompt versions are explicit class attributes. Verifier prompt version 3 uses six worked examples from SciFact train, asks for confidence in the chosen label from 0 to 1, and tells the model to cite only the sentences that carry evidence. Verifier evals use temperature zero and seed 42 with Ollama. Anthropic uses provider sampling defaults.
 
 The `claim_loop` stage runs each SciFact dev-100 claim directly through the same claim workflow used by the API. Its scorecard saves per-claim verdicts and confidence, accuracy versus coverage for decisive verdicts that passed the evidence checks, and calibration by confidence decile. Calibration compares the last model-stated label and confidence with the answer key and skips claims with no model answer on the last attempt. Retry and needs-review rates use all claims as the denominator. Critic rejection rate uses all critic calls, including both attempts when applicable. Time per claim is wall-clock elapsed time, including retrieval and reranking. Cost per claim is unavailable if any call lacks pricing.
+
+The verification ablation is available via `python -m evals run claim_loop --ablation`. It compares the historical verifier prompt and three full abstracts against budgeted context and prompt v3, then adds the critic and retry separately. All four variants use BM25 + MiniLM and the same dev-100 claims with the confidence cutoff unset. It saves a scorecard for each completed variant and a comparison table. A run can resume from its output directory when the data, settings and Git revision match. Measured results are pending.
 
 The extraction and end-to-end evaluation commands use 16 committed SciFact paragraphs. The first grades claim coverage and precision. The second grades verdicts from the full fact-check graph, counting missed gold claims as wrong. Both use the same one-to-one claim judge.
 

@@ -111,7 +111,7 @@ One commit at a time: explain before, explain module by module after, then stop 
 | 3 | **Self-check.** `ProofCritic` node after verify | Critic verdicts in traces; tests for pass and fail | done |
 | 4 | **Retry loop.** `QueryRewriter`, RRF merge, conditional edge, retry bound | Tests for every route of the loop | done |
 | 5 | **Eval additions.** Curve, calibration, retry, critic and needs-review rates on the scorecard | `make eval` shows the new metrics | done |
-| 6 | **Ablation.** `--ablation` steps, dev-100 runs (cost confirmed first) | Filled ablation table | planned |
+| 6 | **Ablation.** `--ablation` steps, dev-100 runs (cost confirmed first) | Filled ablation table | runner done, dev-100 runs deferred |
 | 7 | **Threshold, badge, baseline.** Pick the operating point from the curve, frontend badge, new baseline | Flagged claims marked in the UI | planned |
 | 8 | **Docs.** current-state, roadmap, MAP, README results, phase Outcome | Phase 4 written up | planned |
 
@@ -124,6 +124,8 @@ The proof critic runs after decisive verdicts and skips abstentions. The trace r
 The retry route uses the best raw sentence score from the original claim as its relevance signal. Empty assembled context or a score below `RERANKER_RELEVANCE_THRESHOLD` (zero by default for MiniLM) triggers a retry on an abstention. The graph reuses the original ranking and fuses it with both rewritten query rankings. The final gate flags rejected proof or an empty or off-topic abstention once no retry is available. It also flags confidence strictly below `CONFIDENCE_THRESHOLD` when configured. The cutoff is unset by default pending calibration. Results retain the last verifier confidence and the retry count.
 
 The `claim_loop` evaluation uses the production per-claim graph directly on SciFact dev-100. The accuracy versus coverage curve sweeps observed confidence scores on decisive verdicts that passed the evidence checks, before applying the configured confidence cutoff. Calibration uses the last model answer per claim, including model abstentions and excluding attempts without a model answer. Critic rejection rate counts rejections across all critic calls. Both scorecard formats contain the curve and calibration bins.
+
+The ablation runner is implemented and tested with scripted answers. Base uses the archived prompt and answer format from verifier v2. The context row adds prompt v3 along with budgeted sentences from five papers, so its delta covers all three changes. The following rows add self-check and retry separately. Each finished variant is saved so later invocations can resume from the same directory. Real dev-100 measurements are deferred at the owner’s request.
 
 ## Done when
 

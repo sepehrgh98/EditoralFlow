@@ -169,6 +169,8 @@ make eval-compare            # Compare the latest scorecard with the saved basel
 
 The verification loop stage checks the fixed SciFact dev-100 claims and reports accuracy at each confidence cutoff, calibration, retries, critic rejections, review flags, and time and estimated cost per claim. Run it alone from `backend/` with `uv run --extra embeddings python -m evals run claim_loop`.
 
+To compare the four Phase 4 variants, add `--ablation` to that command. It uses the configured LLM provider and writes a comparison table plus per-variant JSON and Markdown scorecards. Use `--ablation-row base|context|self-check|retry` to run a single variant, and `--ablation-dir PATH` to resume with the same settings, data and commit. The measured comparison is pending.
+
 With the local backend running via `make dev`, open the **Evaluation** tab in the frontend to start a smoke test or full run, follow progress, and inspect saved runs. A stopped run keeps scores for completed stages. The tab provides JSON and Markdown downloads.
 
 CLI runs write JSON and Markdown scorecards under `backend/evals/results/`. The committed baseline is [backend/evals/baseline.json](backend/evals/baseline.json). Pull requests targeting `main` check the BM25 + MiniLM default on a [fixed 50-claim sample](backend/evals/retrieval_ci_baseline.json). A manual CI run compares all 300 claims against [the full retrieval baseline](backend/evals/retrieval_baseline.json). [Phase 2 evaluation design](documentation/phases/phase-2-evaluation-harness.md)

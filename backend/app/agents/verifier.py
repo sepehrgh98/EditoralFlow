@@ -18,9 +18,9 @@ from app.retrieval.base import Passage
 NO_SOURCE_EXPLANATION = "No relevant source was found in the library."
 
 
-class VerifierAnswer(BaseModel):
+class VerdictAnswer(BaseModel):
     """The model's answer. Field order is the order the model writes them: reason first,
-    then the evidence, label and confidence."""
+    then the evidence and label."""
 
     explanation: str = Field(description="One sentence on what the sources say about the claim.")
     sentence_numbers: list[int] = Field(
@@ -29,6 +29,9 @@ class VerifierAnswer(BaseModel):
     label: Label = Field(
         description="supported, contradicted, or not_enough_info if the sources do not settle it."
     )
+
+
+class VerifierAnswer(VerdictAnswer):
     confidence: float = Field(
         ge=0, le=1, description="Estimated probability that the verdict label is correct."
     )
@@ -42,12 +45,9 @@ class VerifyResult:
     stated_prediction: tuple[Label, float] | None = None
 
 
-class Verifier(BaseAgent[VerifierAnswer]):
+class BaseVerifier[Answer: VerdictAnswer](BaseAgent[Answer]):
     """Strong tier: judging evidence is the hard part."""
 
-    name = "verifier"
-    prompt_version = "3"
-    output_schema = VerifierAnswer
     slots = ("claim", "passages")
     tier = "strong"
 
@@ -63,16 +63,17 @@ class Verifier(BaseAgent[VerifierAnswer]):
         response = await self.run(claim=claim.text, passages=sources.text)
         answer = response.content
         verdict = self._guard(answer, sources)
-        confidence = answer.confidence if verdict.label == answer.label else 0.0
+        stated = (answer.label, answer.confidence) if isinstance(answer, VerifierAnswer) else None
+        confidence = stated[1] if stated is not None and verdict.label == answer.label else 0.0
         return VerifyResult(
             verdict=verdict,
             confidence=confidence,
             usage=response.usage,
-            stated_prediction=(answer.label, answer.confidence),
+            stated_prediction=stated,
         )
 
     @staticmethod
-    def _guard(answer: VerifierAnswer, sources: NumberedSources) -> Verdict:
+    def _guard(answer: VerdictAnswer, sources: NumberedSources) -> Verdict:
         """Proof or abstain: a verdict must rest on real sentences, or it becomes can't tell."""
         valid = list(dict.fromkeys(n for n in answer.sentence_numbers if n in sources.sentences))
 
@@ -98,3 +99,9 @@ class Verifier(BaseAgent[VerifierAnswer]):
             for document, index in (sources.sentences[n] for n in valid)
         ]
         return Verdict(label=answer.label, explanation=answer.explanation, citations=citations)
+
+
+class Verifier(BaseVerifier[VerifierAnswer]):
+    name = "verifier"
+    prompt_version = "3"
+    output_schema = VerifierAnswer

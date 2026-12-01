@@ -14,7 +14,7 @@ from langsmith import Client, tracing_context
 from app.agents.claim_extractor import ClaimExtractor
 from app.agents.grammar import GrammarAgent
 from app.agents.verifier import Verifier
-from app.core.config import RetrieverMode, Settings
+from app.core.config import DEFAULT_RERANKER_MODEL, RetrieverMode, Settings
 from app.llm.base import LLMError
 from app.llm.factory import build_llm_client
 from app.retrieval.base import Retriever
@@ -48,6 +48,7 @@ from evals.runners.grammar import evaluate_grammar
 from evals.runners.retrieval import evaluate_retrieval
 from evals.runners.verifier import evaluate_verifier
 from evals.spend import total_cost, track_spend
+from evals.verification_ablation import VARIANTS, run_verification_ablation
 
 CI_RETRIEVAL_SAMPLE_SIZE = 50
 
@@ -92,6 +93,12 @@ def main(argv: list[str] | None = None) -> None:
         evaluation.add_argument(
             "--langsmith", action="store_true", help="upload a LangSmith experiment"
         )
+        if name == "claim_loop":
+            evaluation.add_argument("--ablation", action="store_true")
+            evaluation.add_argument("--ablation-dir", type=Path, help="save or resume rows here")
+            evaluation.add_argument(
+                "--ablation-row", choices=[variant.name for variant in VARIANTS]
+            )
 
     comparison = commands.add_parser("compare", help="compare a scorecard with the baseline")
     comparison.add_argument("--scorecard", type=Path, help="defaults to the latest local scorecard")
@@ -114,7 +121,28 @@ def main(argv: list[str] | None = None) -> None:
             print(format_comparison(rows))
             if any(row.status in ("missing", "regression") for row in rows):
                 raise SystemExit(1)
+        elif args.command == "run" and getattr(args, "ablation", False):
+            if args.retriever or args.langsmith:
+                parser.error("--ablation uses BM25 + MiniLM and writes local scorecards.")
+            settings = Settings(
+                ollama_temperature=0,
+                ollama_seed=42,
+                retriever="bm25_rerank",
+                reranker_model=DEFAULT_RERANKER_MODEL,
+                confidence_threshold=None,
+            )
+            asyncio.run(
+                run_verification_ablation(
+                    settings,
+                    run_config={"git_commit": git_revision(), **model_config(settings)},
+                    limit=args.limit,
+                    directory=args.ablation_dir,
+                    row=args.ablation_row,
+                )
+            )
         elif args.command == "run":
+            if getattr(args, "ablation_dir", None) or getattr(args, "ablation_row", None):
+                parser.error("--ablation-dir and --ablation-row require --ablation.")
             asyncio.run(
                 run_evaluation(
                     args.evaluation,

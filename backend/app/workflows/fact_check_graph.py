@@ -18,7 +18,7 @@ from app.agents.claim_extractor import DEFAULT_MAX_CLAIMS, ClaimExtractor
 from app.agents.context import ContextAssembler, number_sources
 from app.agents.critic import ProofCritic
 from app.agents.query_rewriter import QueryRewriter
-from app.agents.verifier import Verifier
+from app.agents.verifier import BaseVerifier, VerdictAnswer, Verifier
 from app.core.config import (
     DEFAULT_FACT_CHECK_TOP_K,
     DEFAULT_MAX_RETRIES,
@@ -59,11 +59,13 @@ def build_claim_graph(
     max_retries: int = DEFAULT_MAX_RETRIES,
     reranker_relevance_threshold: float = DEFAULT_RERANKER_RELEVANCE_THRESHOLD,
     confidence_threshold: float | None = None,
+    verifier: BaseVerifier[VerdictAnswer] | None = None,
+    self_check_enabled: bool = True,
 ) -> ClaimGraph:
     """Compile the evidence and verdict workflow for one already-extracted claim."""
     if max_retries not in (0, 1):
         raise ValueError("max_retries must be zero or one")
-    verifier = Verifier(llm)
+    claim_verifier = verifier if verifier is not None else Verifier(llm)
     critic = ProofCritic(llm)
     rewriter = QueryRewriter(llm)
 
@@ -131,7 +133,7 @@ def build_claim_graph(
             metadata={"claim_id": claim.id},
             inputs={"claim": claim.model_dump(mode="json")},
         ) as run:
-            checked = await verifier.verify_sources(claim, state["context"])
+            checked = await claim_verifier.verify_sources(claim, state["context"])
             run.add_outputs(
                 {**checked.verdict.model_dump(mode="json"), "confidence": checked.confidence}
             )
@@ -182,6 +184,8 @@ def build_claim_graph(
             }
 
     def evidence_failure(state: ClaimState) -> str | None:
+        if not self_check_enabled:
+            return None
         critique = state["critique"]
         if critique is not None and not critique.holds:
             return critique.reason
@@ -255,8 +259,11 @@ def build_claim_graph(
     check_claim.add_edge(START, "retrieve")
     check_claim.add_edge("retrieve", "assemble")
     check_claim.add_edge("assemble", "verify")
-    check_claim.add_edge("verify", "self_check")
-    check_claim.add_conditional_edges("self_check", after_self_check, ["rewrite", "finalize"])
+    if self_check_enabled:
+        check_claim.add_edge("verify", "self_check")
+        check_claim.add_conditional_edges("self_check", after_self_check, ["rewrite", "finalize"])
+    else:
+        check_claim.add_edge("verify", "finalize")
     check_claim.add_edge("rewrite", "retrieve")
     check_claim.add_edge("finalize", END)
 
