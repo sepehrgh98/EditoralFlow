@@ -1,9 +1,11 @@
 """The fact-check graph (ADR 0010):
 
 extract_claims --Send, one per claim--> check_claim --> collect
-check_claim: retrieve -> assemble -> verify -> self_check
+check_claim: retrieve -> assemble -> verify -> self_check -> finalize
+A rejected proof or off-topic abstention can loop back through query rewriting once.
 """
 
+import asyncio
 import logging
 from collections import Counter
 
@@ -15,12 +17,18 @@ from langsmith import trace
 from app.agents.claim_extractor import DEFAULT_MAX_CLAIMS, ClaimExtractor
 from app.agents.context import ContextAssembler, number_sources
 from app.agents.critic import ProofCritic
+from app.agents.query_rewriter import QueryRewriter
 from app.agents.verifier import Verifier
-from app.core.config import DEFAULT_FACT_CHECK_TOP_K
+from app.core.config import (
+    DEFAULT_FACT_CHECK_TOP_K,
+    DEFAULT_MAX_RETRIES,
+    DEFAULT_RERANKER_RELEVANCE_THRESHOLD,
+)
 from app.core.tracing import graph_tracing
 from app.llm.base import LLMClient, Usage
-from app.models.fact_check import ClaimResult, FactCheckResponse
+from app.models.fact_check import ClaimResult, FactCheckResponse, Verdict
 from app.retrieval.base import Retriever
+from app.retrieval.fusion import reciprocal_rank_fusion
 from app.workflows.fact_check_state import (
     ClaimInput,
     ClaimOutput,
@@ -46,22 +54,38 @@ def build_fact_check_graph(
     top_k: int = DEFAULT_FACT_CHECK_TOP_K,
     context_assembler: ContextAssembler | None = None,
     max_claims: int = DEFAULT_MAX_CLAIMS,
+    max_retries: int = DEFAULT_MAX_RETRIES,
+    reranker_relevance_threshold: float = DEFAULT_RERANKER_RELEVANCE_THRESHOLD,
+    confidence_threshold: float | None = None,
 ) -> FactCheckGraph:
     """Build and compile the graph once; it can then run any number of fact-checks."""
+    if max_retries not in (0, 1):
+        raise ValueError("max_retries must be zero or one")
     extractor = ClaimExtractor(llm, max_claims=max_claims)
     verifier = Verifier(llm)
     critic = ProofCritic(llm)
+    rewriter = QueryRewriter(llm)
 
     # --- one claim ---
     async def retrieve(state: ClaimState) -> ClaimUpdate:
         claim = state["claim"]
+        retries = state.get("retries", 0)
+        queries = state.get("rewritten_queries", [])
         with trace(
             "Search evidence",
             run_type="retriever",
-            metadata={"claim_id": claim.id},
-            inputs={"query": claim.text, "top_k": top_k},
+            metadata={"claim_id": claim.id, "retries": retries},
+            inputs={"query": claim.text, "rewritten_queries": queries, "top_k": top_k},
         ) as run:
-            passages = await retriever.search(claim.text, k=top_k)
+            if queries:
+                alternative_rankings = await asyncio.gather(
+                    *(retriever.search(query, k=top_k) for query in queries)
+                )
+                passages = reciprocal_rank_fusion([state["passages"], *alternative_rankings])[
+                    :top_k
+                ]
+            else:
+                passages = await retriever.search(claim.text, k=top_k)
             run.add_outputs({"passages": [passage.model_dump(mode="json") for passage in passages]})
             run.add_metadata(
                 {
@@ -71,7 +95,7 @@ def build_fact_check_graph(
                     ],
                 }
             )
-        return {"passages": passages}
+        return {"passages": passages, "retries": retries}
 
     async def assemble(state: ClaimState) -> ClaimUpdate:
         claim = state["claim"]
@@ -89,6 +113,7 @@ def build_fact_check_graph(
             run.add_outputs(
                 {
                     "text": context.text,
+                    "best_sentence_score": context.best_sentence_score,
                     "sentence_map": [
                         {"number": number, "doc_id": document.doc_id, "sentence_index": index}
                         for number, (document, index) in context.sentences.items()
@@ -140,26 +165,92 @@ def build_fact_check_graph(
         ) as run:
             if verdict.label == "not_enough_info":
                 run.add_outputs({"skipped": True, "reason": "No proof to check."})
-                return {"results": [verified], "critique": None}
+                return {"critique": None}
 
             checked = await critic.check(verified.claim, verdict)
             run.add_outputs(checked.content.model_dump(mode="json"))
             return {
-                "results": [verified],
                 "critique": checked.content,
                 "usage": [checked.usage],
             }
+
+    def evidence_failure(state: ClaimState) -> str | None:
+        critique = state["critique"]
+        if critique is not None and not critique.holds:
+            return critique.reason
+        if state["verified"].verdict.label == "not_enough_info":
+            context = state["context"]
+            if not context.sentences:
+                return state["verified"].verdict.explanation
+            score = context.best_sentence_score
+            if score is not None and score < reranker_relevance_threshold:
+                return "The retrieved evidence was off-topic."
+        return None
+
+    def after_self_check(state: ClaimState) -> str:
+        if state["retries"] < max_retries and evidence_failure(state) is not None:
+            return "rewrite"
+        return "finalize"
+
+    async def rewrite(state: ClaimState) -> ClaimUpdate:
+        claim = state["claim"]
+        with trace(
+            "Rewrite search queries",
+            metadata={"claim_id": claim.id},
+            inputs={"claim": claim.text, "reason": evidence_failure(state)},
+        ) as run:
+            rewritten = await rewriter.rewrite(claim)
+            run.add_outputs(rewritten.content.model_dump(mode="json"))
+        return {
+            "rewritten_queries": rewritten.content.queries,
+            "retries": state["retries"] + 1,
+            "usage": [rewritten.usage],
+        }
+
+    def finalize(state: ClaimState) -> ClaimUpdate:
+        verified = state["verified"]
+        reason = evidence_failure(state)
+        if (
+            reason is None
+            and confidence_threshold is not None
+            and verified.confidence < confidence_threshold
+        ):
+            reason = "The verifier's confidence was below the review threshold."
+
+        result = verified.model_copy(update={"retries": state["retries"]})
+        if reason is not None:
+            result = result.model_copy(
+                update={
+                    "verdict": Verdict(label="not_enough_info", explanation=reason),
+                    "needs_review": True,
+                }
+            )
+
+        with trace(
+            "Finalize claim",
+            metadata={"claim_id": verified.claim.id},
+            inputs={
+                "confidence": verified.confidence,
+                "confidence_threshold": confidence_threshold,
+            },
+        ) as run:
+            run.add_outputs(result.model_dump(mode="json"))
+        return {"results": [result]}
 
     check_claim = StateGraph(ClaimState, input_schema=ClaimInput, output_schema=ClaimOutput)
     check_claim.add_node("retrieve", retrieve)
     check_claim.add_node("assemble", assemble)
     check_claim.add_node("verify", verify)
     check_claim.add_node("self_check", self_check)
+    check_claim.add_node("rewrite", rewrite)
+    check_claim.add_node("finalize", finalize)
     check_claim.add_edge(START, "retrieve")
     check_claim.add_edge("retrieve", "assemble")
     check_claim.add_edge("assemble", "verify")
     check_claim.add_edge("verify", "self_check")
-    check_claim.add_edge("self_check", END)
+    check_claim.add_conditional_edges("self_check", after_self_check, ["rewrite", "finalize"])
+    check_claim.add_edge("rewrite", "retrieve")
+    check_claim.add_edge("finalize", END)
 
     # --- the whole draft ---
     async def extract_claims(state: FactCheckState) -> FactCheckUpdate:

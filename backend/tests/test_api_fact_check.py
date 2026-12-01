@@ -53,6 +53,19 @@ def test_fact_check_returns_claims_verdicts_and_citations() -> None:
     assert result["retrieved_doc_ids"][0] == "101"
 
 
+def test_configured_confidence_threshold_flags_a_claim() -> None:
+    with client_with(FakeLLM(responder=fact_check_steps), confidence_threshold=0.9) as client:
+        response = client.post("/fact-check", json={"article": "Statins cut heart deaths."})
+
+    assert response.status_code == 200
+    [result] = response.json()["results"]
+    assert result["confidence"] == 0.85
+    assert result["needs_review"] is True
+    assert result["retries"] == 0
+    assert result["verdict"]["label"] == "not_enough_info"
+    assert result["verdict"]["citations"] == []
+
+
 def test_settings_reach_the_graph() -> None:
     llm = FakeLLM(responder=fact_check_steps)
 

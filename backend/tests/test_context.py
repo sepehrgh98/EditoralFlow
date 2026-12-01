@@ -103,7 +103,7 @@ async def test_fact_check_traces_citation_and_critic_judgment(holds: bool) -> No
         ]
     )
     assembler = ContextAssembler(scores, token_budget=len(expected.encode()))
-    graph = build_fact_check_graph(llm, retriever, context_assembler=assembler)
+    graph = build_fact_check_graph(llm, retriever, context_assembler=assembler, max_retries=0)
 
     # Keep the real span and its outputs in memory without sending a trace to LangSmith.
     spans: dict[str, RunTree] = {}
@@ -117,12 +117,17 @@ async def test_fact_check_traces_citation_and_critic_judgment(holds: bool) -> No
         state = await graph.ainvoke({"article": claim})
 
     [result] = state["response"].results
-    [citation] = result.verdict.citations
     assert result.confidence == 0.85
-    assert result.verdict.label == "supported"
+    assert result.verdict.label == ("supported" if holds else "not_enough_info")
+    assert result.needs_review is not holds
+    assert result.retries == 0
     assert retriever.calls == [5]
     assert result.retrieved_doc_ids == ["0", "1", "2", "3", "4"]
-    assert (citation.doc_id, citation.sentence_index, citation.text) == ("4", 2, answer)
+    if holds:
+        [citation] = result.verdict.citations
+        assert (citation.doc_id, citation.sentence_index, citation.text) == ("4", 2, answer)
+    else:
+        assert result.verdict.citations == []
     _, verify_call, critic_call = llm.calls
     assert verify_call.prompt.endswith(expected)
     assert critic_call.schema is CriticAnswer
@@ -132,8 +137,10 @@ async def test_fact_check_traces_citation_and_critic_judgment(holds: bool) -> No
         f"Cited sentences (JSON array):\n{json.dumps([answer])}"
     )
     assert spans["Check cited proof"].outputs == critique
+    assert spans["Finalize claim"].outputs == result.model_dump(mode="json")
     assert (spans["Verify claim"].outputs or {})["confidence"] == 0.85
     assert spans["Assemble context"].outputs == {
         "text": expected,
+        "best_sentence_score": 1.0,
         "sentence_map": [{"number": 1, "doc_id": "4", "sentence_index": 2}],
     }

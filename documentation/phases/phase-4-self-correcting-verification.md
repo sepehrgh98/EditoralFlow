@@ -109,7 +109,7 @@ One commit at a time: explain before, explain module by module after, then stop 
 | 1 | **Context assembler.** `ContextAssembler` with a token budget and numbering map; top_k 5 | Unit tests; a traced run shows the chosen sentences | done |
 | 2 | **Confidence.** Verifier returns confidence; `confidence` and `needs_review` on results; prompt v3 | Confidence visible in API responses and traces | done |
 | 3 | **Self-check.** `ProofCritic` node after verify | Critic verdicts in traces; tests for pass and fail | done |
-| 4 | **Retry loop.** `QueryRewriter`, RRF merge, conditional edge, retry bound | Tests for every route of the loop | planned |
+| 4 | **Retry loop.** `QueryRewriter`, RRF merge, conditional edge, retry bound | Tests for every route of the loop | done |
 | 5 | **Eval additions.** Curve, calibration, retry, critic and needs-review rates on the scorecard | `make eval` shows the new metrics | planned |
 | 6 | **Ablation.** `--ablation` steps, dev-100 runs (cost confirmed first) | Filled ablation table | planned |
 | 7 | **Threshold, badge, baseline.** Pick the operating point from the curve, frontend badge, new baseline | Flagged claims marked in the UI | planned |
@@ -117,9 +117,11 @@ One commit at a time: explain before, explain module by module after, then stop 
 
 The context assembler uses one token per UTF-8 byte as a conservative, provider-independent estimate for the rendered source block. The default budget is 4,096, including source titles, numbering and line breaks. The assembly span records the rendered block and maps its numbers to corpus document IDs and zero-based sentence indices.
 
-Prompt version 3 asks how likely the selected label is to be correct on a scale of 0 to 1. A model-issued abstention keeps its stated confidence. The verifier reports zero when it has no source sentences or the citation guard discards its verdict. Claim results include `confidence` and `needs_review`, which defaults to false pending the final gate.
+Prompt version 3 asks how likely the selected label is to be correct on a scale of 0 to 1. A model-issued abstention keeps its stated confidence. The verifier reports zero when it has no source sentences or the citation guard discards its verdict. Claim results include `confidence` and `needs_review`, which defaults to false until the final gate flags a claim.
 
-The proof critic runs after decisive verdicts and skips abstentions. The trace records whether the cited proof holds and the reason. The graph records that judgment while returning the verifier’s verdict until retry routing is added.
+The proof critic runs after decisive verdicts and skips abstentions. The trace records whether the cited proof holds and the reason. The retry route uses that judgment to decide whether to search again.
+
+The retry route uses the best raw sentence score from the original claim as its relevance signal. Empty assembled context or a score below `RERANKER_RELEVANCE_THRESHOLD` (zero by default for MiniLM) triggers a retry on an abstention. The graph reuses the original ranking and fuses it with both rewritten query rankings. The final gate flags rejected proof or an empty or off-topic abstention once no retry is available. It also flags confidence strictly below `CONFIDENCE_THRESHOLD` when configured. The cutoff is unset by default pending calibration. Results retain the last verifier confidence and the retry count.
 
 ## Done when
 

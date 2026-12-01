@@ -18,6 +18,8 @@ Provider = Literal["ollama", "anthropic"]
 DEFAULT_EMBEDDING_MODEL = "BAAI/bge-small-en-v1.5"
 DEFAULT_RERANKER_MODEL = "cross-encoder/ms-marco-MiniLM-L6-v2"
 DEFAULT_FACT_CHECK_TOP_K = 5
+DEFAULT_MAX_RETRIES = 1
+DEFAULT_RERANKER_RELEVANCE_THRESHOLD = 0.0
 DEFAULT_QDRANT_URL = "http://localhost:6333"
 RetrieverMode = Literal["bm25", "vector", "hybrid", "bm25_rerank", "hybrid_rerank"]
 
@@ -65,6 +67,11 @@ class Settings(BaseSettings):
     corpus_path: Path = DEFAULT_CORPUS_PATH
     fact_check_top_k: int = Field(default=DEFAULT_FACT_CHECK_TOP_K, gt=0)
     context_token_budget: int = Field(default=4096, gt=0)  # source block only
+    max_retries: int = Field(default=DEFAULT_MAX_RETRIES, ge=0, le=1)  # claim search retries
+    reranker_relevance_threshold: float = Field(
+        default=DEFAULT_RERANKER_RELEVANCE_THRESHOLD, allow_inf_nan=False
+    )
+    confidence_threshold: float | None = Field(default=None, ge=0, le=1)
     fact_check_max_claims: int = Field(default=20, gt=0)  # claims checked per draft
     fact_check_max_concurrency: int = Field(default=4, gt=0)  # claims checked at once
     # Also fact-check inside POST /review (ADR 0010); off because it makes many model calls

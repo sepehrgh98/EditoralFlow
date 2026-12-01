@@ -322,6 +322,9 @@ async def _evaluate_stages(
                 top_k=settings.fact_check_top_k,
                 max_claims=settings.fact_check_max_claims,
                 context_assembler=await build_context_assembler(settings, retriever),
+                max_retries=settings.max_retries,
+                reranker_relevance_threshold=settings.reranker_relevance_threshold,
+                confidence_threshold=settings.confidence_threshold,
             )
             await report_progress("e2e", 0, len(paragraphs))
             results["e2e"] = {

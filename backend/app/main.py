@@ -34,6 +34,9 @@ async def build_fact_check(settings: Settings, llm: LLMClient) -> AsyncIterator[
             retriever,
             top_k=settings.fact_check_top_k,
             context_assembler=await build_context_assembler(settings, retriever),
+            max_retries=settings.max_retries,
+            reranker_relevance_threshold=settings.reranker_relevance_threshold,
+            confidence_threshold=settings.confidence_threshold,
             max_claims=settings.fact_check_max_claims,
         )
 

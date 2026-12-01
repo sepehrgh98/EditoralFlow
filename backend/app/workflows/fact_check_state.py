@@ -48,6 +48,8 @@ class ClaimOutput(TypedDict):
 
 class ClaimState(ClaimInput, ClaimOutput):
     passages: list[Passage]
+    retries: int
+    rewritten_queries: list[str]
     context: NumberedSources
     verified: ClaimResult
     critique: CriticAnswer | None
@@ -57,6 +59,8 @@ class ClaimUpdate(TypedDict, total=False):
     """What a node of a claim branch returns."""
 
     passages: list[Passage]
+    retries: int
+    rewritten_queries: list[str]
     context: NumberedSources
     verified: ClaimResult
     critique: CriticAnswer | None

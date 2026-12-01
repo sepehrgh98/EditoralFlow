@@ -53,6 +53,9 @@ def test_defaults_need_no_api_key() -> None:
     assert settings.llm_max_tokens == 16000
     assert settings.fact_check_top_k == 5
     assert settings.context_token_budget == 4096
+    assert settings.max_retries == 1
+    assert settings.reranker_relevance_threshold == 0.0
+    assert settings.confidence_threshold is None
     assert settings.log_level == "INFO"
     assert settings.cors_origins == ["http://localhost:3000"]
 

@@ -2,7 +2,7 @@
 
 import asyncio
 import string
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from app.retrieval.base import Passage
 from app.retrieval.corpus import Document
@@ -15,6 +15,7 @@ class NumberedSources:
 
     text: str
     sentences: dict[int, tuple[Document, int]]  # number -> (document, sentence index)
+    best_sentence_score: float | None = None
 
 
 def _render_sources(groups: list[tuple[Document, list[int]]]) -> NumberedSources:
@@ -89,4 +90,4 @@ class ContextAssembler:
                         break
                 else:
                     sources = trial
-        return sources
+        return replace(sources, best_sentence_score=ranked[0][1])
