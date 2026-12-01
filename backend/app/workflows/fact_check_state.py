@@ -4,6 +4,7 @@ import operator
 from typing import Annotated, TypedDict
 
 from app.agents.context import NumberedSources
+from app.agents.critic import CriticAnswer
 from app.llm.base import Usage
 from app.models.fact_check import Claim, ClaimResult, FactCheckResponse
 from app.retrieval.base import Passage
@@ -48,6 +49,8 @@ class ClaimOutput(TypedDict):
 class ClaimState(ClaimInput, ClaimOutput):
     passages: list[Passage]
     context: NumberedSources
+    verified: ClaimResult
+    critique: CriticAnswer | None
 
 
 class ClaimUpdate(TypedDict, total=False):
@@ -55,5 +58,7 @@ class ClaimUpdate(TypedDict, total=False):
 
     passages: list[Passage]
     context: NumberedSources
+    verified: ClaimResult
+    critique: CriticAnswer | None
     results: list[ClaimResult]
     usage: list[Usage]

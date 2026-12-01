@@ -1,0 +1,8 @@
+Claim:
+{claim}
+
+Verdict label:
+{label}
+
+Cited sentences (JSON array):
+{citations}

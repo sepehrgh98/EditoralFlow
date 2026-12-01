@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 
+from app.agents.critic import CriticAnswer
 from app.llm.base import LLMError, LLMOutputError
 from tests.fakes import FakeAnswer, FakeCall, FakeLLM
 from tests.test_api import STYLE, by_agent, client_with
@@ -25,6 +26,8 @@ SUPPORTED = {
 
 
 async def fact_check_steps(call: FakeCall) -> FakeAnswer:
+    if call.schema is CriticAnswer:
+        return {"holds": True, "reason": "The cited evidence supports the label."}
     if "<draft>" in call.prompt:
         return CLAIMS
     if call.prompt.startswith("Claim:"):

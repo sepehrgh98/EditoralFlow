@@ -1,9 +1,7 @@
 """The fact-check graph (ADR 0010):
 
-    extract_claims --Send, one per claim--> check_claim (retrieve -> assemble -> verify) --> collect
-
-`check_claim` is its own small graph, so Phase 4 can add its "is the evidence enough?"
-loop around retrieval and verification.
+extract_claims --Send, one per claim--> check_claim --> collect
+check_claim: retrieve -> assemble -> verify -> self_check
 """
 
 import logging
@@ -16,6 +14,7 @@ from langsmith import trace
 
 from app.agents.claim_extractor import DEFAULT_MAX_CLAIMS, ClaimExtractor
 from app.agents.context import ContextAssembler, number_sources
+from app.agents.critic import ProofCritic
 from app.agents.verifier import Verifier
 from app.core.config import DEFAULT_FACT_CHECK_TOP_K
 from app.core.tracing import graph_tracing
@@ -51,8 +50,9 @@ def build_fact_check_graph(
     """Build and compile the graph once; it can then run any number of fact-checks."""
     extractor = ClaimExtractor(llm, max_claims=max_claims)
     verifier = Verifier(llm)
+    critic = ProofCritic(llm)
 
-    # --- one claim: retrieve -> assemble -> verify ---
+    # --- one claim ---
     async def retrieve(state: ClaimState) -> ClaimUpdate:
         claim = state["claim"]
         with trace(
@@ -124,16 +124,42 @@ def build_fact_check_graph(
             confidence=checked.confidence,
             retrieved_doc_ids=[p.document.doc_id for p in passages],
         )
-        return {"results": [result], "usage": [checked.usage] if checked.usage else []}
+        return {"verified": result, "usage": [checked.usage] if checked.usage else []}
+
+    async def self_check(state: ClaimState) -> ClaimUpdate:
+        verified = state["verified"]
+        verdict = verified.verdict
+        with trace(
+            "Check cited proof",
+            metadata={"claim_id": verified.claim.id},
+            inputs={
+                "claim": verified.claim.text,
+                "label": verdict.label,
+                "citations": [citation.text for citation in verdict.citations],
+            },
+        ) as run:
+            if verdict.label == "not_enough_info":
+                run.add_outputs({"skipped": True, "reason": "No proof to check."})
+                return {"results": [verified], "critique": None}
+
+            checked = await critic.check(verified.claim, verdict)
+            run.add_outputs(checked.content.model_dump(mode="json"))
+            return {
+                "results": [verified],
+                "critique": checked.content,
+                "usage": [checked.usage],
+            }
 
     check_claim = StateGraph(ClaimState, input_schema=ClaimInput, output_schema=ClaimOutput)
     check_claim.add_node("retrieve", retrieve)
     check_claim.add_node("assemble", assemble)
     check_claim.add_node("verify", verify)
+    check_claim.add_node("self_check", self_check)
     check_claim.add_edge(START, "retrieve")
     check_claim.add_edge("retrieve", "assemble")
     check_claim.add_edge("assemble", "verify")
-    check_claim.add_edge("verify", END)
+    check_claim.add_edge("verify", "self_check")
+    check_claim.add_edge("self_check", END)
 
     # --- the whole draft ---
     async def extract_claims(state: FactCheckState) -> FactCheckUpdate:

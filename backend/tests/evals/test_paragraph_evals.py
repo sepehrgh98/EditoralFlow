@@ -78,6 +78,7 @@ async def test_end_to_end_counts_wrong_and_missing_verdicts() -> None:
                 "explanation": "Contradiction.",
                 "confidence": 0.85,
             },
+            {"holds": True, "reason": "The cited quote contradicts the claim."},
         ]
     )
     corpus = Corpus([Document(doc_id="a", title="Penguins", sentences=[FIRST.text])])

@@ -1,9 +1,12 @@
+import json
 from unittest.mock import patch
 
+import pytest
 from langsmith import trace, tracing_context
 from langsmith.run_trees import RunTree
 
 from app.agents.context import ContextAssembler
+from app.agents.critic import CriticAnswer
 from app.retrieval.base import Passage, Retriever
 from app.retrieval.corpus import Document
 from app.workflows.fact_check_graph import build_fact_check_graph
@@ -71,7 +74,8 @@ class FixedRetriever(Retriever):
         return self.passages[:k]
 
 
-async def test_fact_check_traces_selected_evidence_and_resolves_original_citation() -> None:
+@pytest.mark.parametrize("holds", [True, False])
+async def test_fact_check_traces_citation_and_critic_judgment(holds: bool) -> None:
     claim = "The treatment works."
     answer = "The treatment showed a benefit."
     passages = [hit(str(paper), f"Background {paper}.") for paper in range(4)]
@@ -85,6 +89,7 @@ async def test_fact_check_traces_selected_evidence_and_resolves_original_citatio
         }
     )
     expected = f'Source A: "Paper 4"\n[1] {answer}'
+    critique = {"holds": holds, "reason": "The proof holds." if holds else "Proof falls short."}
     llm = FakeLLM(
         [
             {"claims": [{"text": claim, "source_sentence": claim}]},
@@ -94,6 +99,7 @@ async def test_fact_check_traces_selected_evidence_and_resolves_original_citatio
                 "sentence_numbers": [1],
                 "confidence": 0.85,
             },
+            critique,
         ]
     )
     assembler = ContextAssembler(scores, token_budget=len(expected.encode()))
@@ -113,10 +119,19 @@ async def test_fact_check_traces_selected_evidence_and_resolves_original_citatio
     [result] = state["response"].results
     [citation] = result.verdict.citations
     assert result.confidence == 0.85
+    assert result.verdict.label == "supported"
     assert retriever.calls == [5]
     assert result.retrieved_doc_ids == ["0", "1", "2", "3", "4"]
     assert (citation.doc_id, citation.sentence_index, citation.text) == ("4", 2, answer)
-    assert llm.calls[-1].prompt.endswith(expected)
+    _, verify_call, critic_call = llm.calls
+    assert verify_call.prompt.endswith(expected)
+    assert critic_call.schema is CriticAnswer
+    assert critic_call.tier == "fast"
+    assert critic_call.prompt == (
+        f"Claim:\n{claim}\n\nVerdict label:\nsupported\n\n"
+        f"Cited sentences (JSON array):\n{json.dumps([answer])}"
+    )
+    assert spans["Check cited proof"].outputs == critique
     assert (spans["Verify claim"].outputs or {})["confidence"] == 0.85
     assert spans["Assemble context"].outputs == {
         "text": expected,
