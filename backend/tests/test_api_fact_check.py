@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 
+from app.agents.critic import CriticAnswer
 from app.llm.base import LLMError, LLMOutputError
 from tests.fakes import FakeAnswer, FakeCall, FakeLLM
 from tests.test_api import STYLE, by_agent, client_with
@@ -16,10 +17,17 @@ CLAIMS = {
         }
     ]
 }
-SUPPORTED = {"explanation": "Trial shows it.", "sentence_numbers": [2], "label": "supported"}
+SUPPORTED = {
+    "explanation": "Trial shows it.",
+    "sentence_numbers": [2],
+    "label": "supported",
+    "confidence": 0.85,
+}
 
 
 async def fact_check_steps(call: FakeCall) -> FakeAnswer:
+    if call.schema is CriticAnswer:
+        return {"holds": True, "reason": "The cited evidence supports the label."}
     if "<draft>" in call.prompt:
         return CLAIMS
     if call.prompt.startswith("Claim:"):
@@ -38,9 +46,24 @@ def test_fact_check_returns_claims_verdicts_and_citations() -> None:
     assert result["claim"]["id"] == "c1"
     assert result["claim"]["source_sentence"] == "Statins cut heart deaths."
     assert result["verdict"]["label"] == "supported"
+    assert result["confidence"] == 0.85
+    assert result["needs_review"] is False
     assert result["verdict"]["citations"][0]["doc_id"] == "101"
     assert result["verdict"]["citations"][0]["text"].startswith("In this randomised trial")
     assert result["retrieved_doc_ids"][0] == "101"
+
+
+def test_configured_confidence_threshold_flags_a_claim() -> None:
+    with client_with(FakeLLM(responder=fact_check_steps), confidence_threshold=0.9) as client:
+        response = client.post("/fact-check", json={"article": "Statins cut heart deaths."})
+
+    assert response.status_code == 200
+    [result] = response.json()["results"]
+    assert result["confidence"] == 0.85
+    assert result["needs_review"] is True
+    assert result["retries"] == 0
+    assert result["verdict"]["label"] == "not_enough_info"
+    assert result["verdict"]["citations"] == []
 
 
 def test_settings_reach_the_graph() -> None:

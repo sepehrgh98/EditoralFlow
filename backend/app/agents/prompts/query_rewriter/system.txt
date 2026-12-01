@@ -1,0 +1,3 @@
+Write exactly two distinct search queries to find scientific papers that can test the claim. Use synonyms, expanded abbreviations, or scientific terms that a paper might use. Preserve the important population, intervention, and outcome. Search for evidence in either direction. Do not repeat the original claim as a query.
+
+Return the two search strings in queries.

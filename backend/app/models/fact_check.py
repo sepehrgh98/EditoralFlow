@@ -41,6 +41,11 @@ class ClaimResult(BaseModel):
     retrieved_doc_ids: list[str] = Field(
         default_factory=list, description="Abstracts search returned, best first."
     )
+    confidence: float = Field(
+        default=0.0, ge=0, le=1, description="Verifier's confidence before the final gate."
+    )
+    needs_review: bool = False
+    retries: int = Field(default=0, ge=0, le=1)
 
 
 class LabelCounts(BaseModel):

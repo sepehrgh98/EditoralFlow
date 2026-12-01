@@ -4,8 +4,6 @@ services:
       - qdrant
     build:
       context: .
-      args:
-        RETRIEVER: ${RETRIEVER:-bm25_rerank}
     env_file:
       - ./.env
     environment:

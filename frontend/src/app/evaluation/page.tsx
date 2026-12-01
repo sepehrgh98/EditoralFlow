@@ -7,6 +7,7 @@ const API = "http://localhost:8000/evaluations";
 const stages = [
   { id: "retrieval", title: "Retrieval", unit: "claims" },
   { id: "verifier", title: "Verification", unit: "claims" },
+  { id: "claim_loop", title: "Verification loop", unit: "claims" },
   { id: "extraction", title: "Claim extraction", unit: "paragraphs" },
   { id: "e2e", title: "End-to-end fact-check", unit: "paragraphs" },
   { id: "grammar", title: "Grammar", unit: "cases" },
@@ -236,6 +237,9 @@ const labels: Record<string, string> = {
   accuracy: "Verdict accuracy", macro_f1: "Macro-F1", flip_rate: "Flip rate", abstention_rate: "Abstention rate",
   "citations.precision": "Citation precision", "citations.recall": "Citation recall",
   recall: "Recall", precision: "Precision", paragraph_verdict_accuracy: "Verdict accuracy",
+  expected_calibration_error: "Expected calibration error", retry_rate: "Retry rate",
+  critic_rejection_rate: "Critic rejection rate", needs_review_rate: "Needs review rate",
+  latency_ms_per_claim: "Time per claim", cost_usd_per_claim: "Cost per claim",
 };
 
 function StageResult({ item, run }: { item: (typeof stages)[number]; run: Details }) {
@@ -246,6 +250,12 @@ function StageResult({ item, run }: { item: (typeof stages)[number]; run: Detail
     : errors && typeof errors === "object" ? Object.entries(errors).filter(([, rows]) => Array.isArray(rows)) : [];
   const count = groups.reduce((total, [, rows]) => total + rows.length, 0);
   const percent = (value: number | undefined) => value === undefined ? "—" : `${(100 * value).toFixed(1)}%`;
+  const formatMetric = (name: string, value: number) => {
+    if (name === "mrr") return value.toFixed(4);
+    if (name === "latency_ms_per_claim") return `${value.toFixed(0)} ms`;
+    if (name === "cost_usd_per_claim") return `$${value.toFixed(4)}`;
+    return percent(value);
+  };
   return (
     <article className={`${frame} p-5`}>
       <h3 className="font-semibold text-white">{item.title}</h3>
@@ -265,7 +275,7 @@ function StageResult({ item, run }: { item: (typeof stages)[number]; run: Detail
       ) : <dl className="mt-3 flex flex-wrap gap-x-8 gap-y-3">
         {values.map(([key, value]) => {
           const name = key.slice(item.id.length + 1);
-          return <div key={key}><dt className="text-sm text-zinc-300">{labels[name] ?? name}</dt><dd className="mt-1 text-lg font-semibold tabular-nums text-sky-200">{name === "mrr" ? value.toFixed(4) : percent(value)}</dd></div>;
+          return <div key={key}><dt className="text-sm text-zinc-300">{labels[name] ?? name}</dt><dd className="mt-1 text-lg font-semibold tabular-nums text-sky-200">{formatMetric(name, value)}</dd></div>;
         })}
       </dl>}
       <details className="mt-4 rounded-md border border-white/10 p-3">

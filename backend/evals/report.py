@@ -14,6 +14,13 @@ RESULTS_DIR = Path(__file__).with_name("results")
 BASELINE_PATH = RESULTS_DIR.with_name("baseline.json")
 RETRIEVAL_BASELINE_PATH = RESULTS_DIR.with_name("retrieval_baseline.json")
 DROP_MARGIN = 0.01
+LOOP_DIAGNOSTICS = {
+    "claim_loop.retry_rate",
+    "claim_loop.critic_rejection_rate",
+    "claim_loop.needs_review_rate",
+    "claim_loop.latency_ms_per_claim",
+    "claim_loop.cost_usd_per_claim",
+}
 VERDICT_METRICS = ("accuracy", "macro_f1", "flip_rate", "abstention_rate")
 
 
@@ -99,6 +106,44 @@ def render_markdown(scorecard: Mapping[str, object]) -> str:
     lines.extend(
         f"| {_cell(key)} | {number:.4f} |" for key, number in metric_values(scorecard).items()
     )
+    claim_loop = stages.get("claim_loop")
+    if isinstance(claim_loop, dict):
+        curve = claim_loop.get("accuracy_coverage", [])
+        bins = claim_loop.get("calibration_bins", [])
+
+        def score(value: float | None) -> str:
+            return f"{value:.4f}" if value is not None else "—"
+
+        if curve:
+            lines.extend(
+                [
+                    "",
+                    "## Accuracy vs. coverage",
+                    "",
+                    "| Confidence cutoff | Answered | Coverage | Accuracy |",
+                    "| ---: | ---: | ---: | ---: |",
+                ]
+            )
+            lines.extend(
+                f"| {row['threshold']} | {row['answered']} | {score(row['coverage'])} | "
+                f"{score(row['accuracy'])} |"
+                for row in curve
+            )
+        if bins:
+            lines.extend(
+                [
+                    "",
+                    "## Confidence calibration",
+                    "",
+                    "| Confidence range | Claims | Mean confidence | Accuracy |",
+                    "| --- | ---: | ---: | ---: |",
+                ]
+            )
+            lines.extend(
+                f"| {row['lower']:.1f}–{row['upper']:.1f} | {row['claims']} | "
+                f"{score(row['mean_confidence'])} | {score(row['accuracy'])} |"
+                for row in bins
+            )
     spends = [
         (stage, data["spend"])
         for stage, data in stages.items()
@@ -188,10 +233,13 @@ def compare(
         old, new = expected.get(name), actual.get(name)
         if old is None:
             status = "no baseline"
+        elif name in LOOP_DIAGNOSTICS:
+            status = "reported"
         elif new is None:
             status = "missing"
         else:
-            drop = new - old if name.endswith(".flip_rate") else old - new
+            lower_is_better = name.endswith((".flip_rate", ".expected_calibration_error"))
+            drop = new - old if lower_is_better else old - new
             status = (
                 "regression" if drop > DROP_MARGIN and not math.isclose(drop, DROP_MARGIN) else "ok"
             )

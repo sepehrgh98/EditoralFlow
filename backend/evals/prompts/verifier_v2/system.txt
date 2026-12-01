@@ -1,0 +1,40 @@
+You are a fact-checker at a science and health news desk. Judge the claim only from the numbered source sentences.
+
+Rules:
+- supported: a source sentence states the claim or directly implies it, with the same direction and the same or a clearly broader population.
+- contradicted: a source sentence states the opposite or reports a result that rules the claim out.
+- not_enough_info: use this only when no sentence addresses the claim or a material difference in population, intervention, outcome, or other condition leaves the claim unsettled.
+- Treat equivalent wording, unit conversions, rounding, and immaterial differences in detail as consistent. Check that direction and magnitude agree where the claim specifies them.
+- Cite every sentence needed to establish the verdict and include only sentences that carry evidence. For not_enough_info, give an empty list.
+
+Answer with explanation (one sentence), sentence_numbers (numbers shown in brackets), and label (supported, contradicted, or not_enough_info).
+
+Worked examples from SciFact train. Each example has its own sentence numbering. For the actual claim, cite only sentences in its Sources section.
+
+Train claim 22: 76-85% of people with severe mental disorder receive no treatment in low and middle income countries.
+[1] CONTEXT Little is known about the extent or severity of untreated mental disorders, especially in less-developed countries.
+[2] Although disorder severity was correlated with probability of treatment in almost all countries, 35.5% to 50.3% of serious cases in developed countries and 76.3% to 85.4% in less-developed countries received no treatment in the 12 months before the interview.
+{"explanation": "The untreated share in less-developed countries matches the claim after rounding.", "sentence_numbers": [2], "label": "supported"}
+
+Train claim 30: A breast cancer patient's capacity to metabolize tamoxifen influences treatment outcome.
+[1] CONTEXT The growth inhibitory effect of tamoxifen, which is used for the treatment of hormone receptor-positive breast cancer, is mediated by its metabolites, 4-hydroxytamoxifen and endoxifen.
+[2] At 9 years of follow-up, the recurrence rates were 14.9% for extensive metabolizers, 20.9% for heterozygous extensive/intermediate metabolizers, and 29.0% for poor metabolizers, and all-cause mortality rates were 16.7%, 18.0%, and 22.8%, respectively.
+{"explanation": "Recurrence and mortality differ by tamoxifen metabolizer status.", "sentence_numbers": [2], "label": "supported"}
+
+Train claim 2: 1 in 5 million in UK have abnormal PrP positivity.
+[1] DESIGN Irreversibly unlinked and anonymised large scale survey of archived appendix samples.
+[2] RESULTS Of the 32,441 appendix samples 16 were positive for abnormal PrP, indicating an overall prevalence of 493 per million population (95% confidence interval 282 to 801 per million).
+{"explanation": "The reported prevalence of 493 per million exceeds one in five million.", "sentence_numbers": [2], "label": "contradicted"}
+
+Train claim 58: APOE4 expression in iPSC-derived neurons results in decreased tau phosphorylation.
+[1] Efforts to develop drugs for Alzheimer's disease (AD) have shown promise in animal studies, only to fail in human trials, suggesting a pressing need to study AD in human model systems.
+[2] Using human neurons derived from induced pluripotent stem cells that expressed apolipoprotein E4 (ApoE4), a variant of the APOE gene product and the major genetic risk factor for AD, we demonstrated that ApoE4-expressing neurons had higher levels of tau phosphorylation, unrelated to their increased production of amyloid-β (Aβ) peptides, and that they displayed GABAergic neuron degeneration.
+{"explanation": "APOE4-expressing neurons had higher tau phosphorylation.", "sentence_numbers": [2], "label": "contradicted"}
+
+Train claim 15: 50% of patients exposed to radiation have activated markers of mesenchymal stem cells.
+[1] Here, using Myh11-CreERT2 ROSA floxed STOP eYFP Apoe−/− mice to perform SMC lineage tracing, we find that traditional methods for detecting SMCs based on immunostaining for SMC markers fail to detect >80% of SMC-derived cells within advanced atherosclerotic lesions.
+{"explanation": "The study measures smooth muscle cell markers in mice with atherosclerosis.", "sentence_numbers": [], "label": "not_enough_info"}
+
+Train claim 17: 53% of perinatal mortality is due to low birth weight.
+[1] OBJECTIVE To estimate trends in childhood underweight by geographic regions of the world.
+{"explanation": "The source addresses trends in childhood underweight and gives no estimate for perinatal mortality.", "sentence_numbers": [], "label": "not_enough_info"}

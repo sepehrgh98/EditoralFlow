@@ -4,7 +4,7 @@ import pytest
 
 from app.agents.base import load_prompt
 from app.agents.verifier import NO_SOURCE_EXPLANATION, Verifier, VerifierAnswer, number_sources
-from app.llm.base import LLMError
+from app.llm.base import LLMError, LLMOutputError
 from app.models.fact_check import Citation, Claim
 from app.retrieval.base import Passage
 from app.retrieval.corpus import Corpus
@@ -24,7 +24,12 @@ def passages(corpus: Corpus) -> list[Passage]:
 
 
 def answer(label: str, numbers: list[int], explanation: str = "Because.") -> dict[str, object]:
-    return {"explanation": explanation, "sentence_numbers": numbers, "label": label}
+    return {
+        "explanation": explanation,
+        "sentence_numbers": numbers,
+        "label": label,
+        "confidence": 0.85,
+    }
 
 
 def test_prompt_files_exist_with_both_slots() -> None:
@@ -46,7 +51,12 @@ def test_sources_are_numbered_across_abstracts(passages: list[Passage]) -> None:
 
 
 def test_answer_fields_are_in_reasoning_order() -> None:
-    assert list(VerifierAnswer.model_fields) == ["explanation", "sentence_numbers", "label"]
+    assert list(VerifierAnswer.model_fields) == [
+        "explanation",
+        "sentence_numbers",
+        "label",
+        "confidence",
+    ]
 
 
 async def test_sends_claim_and_numbered_sources_on_the_strong_tier(
@@ -67,6 +77,7 @@ async def test_numbers_become_exact_citations_from_the_corpus(passages: list[Pas
     result = await Verifier(FakeLLM([answer("supported", [2])])).verify(CLAIM, passages)
 
     assert result.verdict.label == "supported"
+    assert result.confidence == 0.85
     assert result.verdict.citations == [
         Citation(
             doc_id="101",
@@ -105,7 +116,10 @@ async def test_a_verdict_without_valid_proof_becomes_cant_tell(
 ) -> None:
     llm = FakeLLM([answer(label, numbers, "The trial shows it.")])
 
-    verdict = (await Verifier(llm).verify(CLAIM, passages)).verdict
+    result = await Verifier(llm).verify(CLAIM, passages)
+    verdict = result.verdict
+
+    assert result.confidence == 0.0
 
     assert verdict.label == "not_enough_info"
     assert verdict.citations == []
@@ -114,12 +128,11 @@ async def test_a_verdict_without_valid_proof_becomes_cant_tell(
 
 
 async def test_cant_tell_never_carries_citations(passages: list[Passage]) -> None:
-    verdict = (
-        await Verifier(FakeLLM([answer("not_enough_info", [2])])).verify(CLAIM, passages)
-    ).verdict
+    result = await Verifier(FakeLLM([answer("not_enough_info", [2])])).verify(CLAIM, passages)
 
-    assert verdict.label == "not_enough_info"
-    assert verdict.citations == []
+    assert result.verdict.label == "not_enough_info"
+    assert result.verdict.citations == []
+    assert result.confidence == 0.85
 
 
 async def test_no_passages_means_cant_tell_without_a_model_call() -> None:
@@ -129,8 +142,19 @@ async def test_no_passages_means_cant_tell_without_a_model_call() -> None:
 
     assert result.verdict.label == "not_enough_info"
     assert result.verdict.explanation == NO_SOURCE_EXPLANATION
+    assert result.confidence == 0.0
     assert result.usage is None
     assert llm.calls == []
+
+
+@pytest.mark.parametrize("confidence", [-0.01, 1.01])
+async def test_out_of_range_confidence_is_rejected(
+    passages: list[Passage], confidence: float
+) -> None:
+    llm = FakeLLM([{**answer("supported", [2]), "confidence": confidence}])
+
+    with pytest.raises(LLMOutputError, match="confidence"):
+        await Verifier(llm).verify(CLAIM, passages)
 
 
 async def test_llm_errors_pass_through(passages: list[Passage]) -> None:

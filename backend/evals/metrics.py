@@ -78,3 +78,52 @@ def citation_precision_recall(
     predicted_keys = set(predicted)
     matches = len(gold_keys & predicted_keys)
     return _ratio(matches, len(predicted_keys)), _ratio(matches, len(gold_keys))
+
+
+def accuracy_coverage_curve(
+    outcomes: Sequence[tuple[float, bool] | None],
+) -> list[dict[str, float | int | None]]:
+    """Sweep confidence cutoffs for decisive verdicts that passed the evidence gate."""
+    eligible = [outcome for outcome in outcomes if outcome is not None]
+    thresholds = sorted({0.0, 1.0, *(score for score, _ in eligible)})
+    curve: list[dict[str, float | int | None]] = []
+    for threshold in thresholds:
+        answered = [correct for score, correct in eligible if score >= threshold]
+        curve.append(
+            {
+                "threshold": threshold,
+                "answered": len(answered),
+                "coverage": _ratio(len(answered), len(outcomes)),
+                "accuracy": sum(answered) / len(answered) if answered else None,
+            }
+        )
+    return curve
+
+
+def confidence_calibration(
+    outcomes: Iterable[tuple[float, bool]],
+) -> tuple[float | None, list[dict[str, float | int | None]]]:
+    """Decile reliability bins and sample-weighted expected calibration error."""
+    groups: list[list[tuple[float, bool]]] = [[] for _ in range(10)]
+    for confidence, correct in outcomes:
+        groups[min(int(confidence * 10), 9)].append((confidence, correct))
+
+    bins: list[dict[str, float | int | None]] = []
+    total = sum(map(len, groups))
+    error = 0.0
+    for index, group in enumerate(groups):
+        count = len(group)
+        mean = sum(confidence for confidence, _ in group) / count if count else None
+        observed = sum(correct for _, correct in group) / count if count else None
+        if mean is not None and observed is not None:
+            error += _ratio(count, total) * abs(mean - observed)
+        bins.append(
+            {
+                "lower": index / 10,
+                "upper": (index + 1) / 10,
+                "claims": count,
+                "mean_confidence": mean,
+                "accuracy": observed,
+            }
+        )
+    return (error if total else None), bins

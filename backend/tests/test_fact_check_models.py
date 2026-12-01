@@ -63,6 +63,16 @@ def test_json_shape() -> None:
     assert set(data) == {"results", "counts"}
     assert data["counts"] == {"supported": 1, "contradicted": 0, "not_enough_info": 0}
     first = data["results"][0]
-    assert set(first) == {"claim", "verdict", "retrieved_doc_ids"}
+    assert set(first) == {
+        "claim",
+        "verdict",
+        "retrieved_doc_ids",
+        "confidence",
+        "needs_review",
+        "retries",
+    }
+    assert first["confidence"] == 0.0
+    assert first["needs_review"] is False
+    assert first["retries"] == 0
     assert set(first["claim"]) == {"id", "text", "source_sentence"}
     assert set(first["verdict"]["citations"][0]) == {"doc_id", "title", "sentence_index", "text"}

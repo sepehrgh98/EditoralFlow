@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 
 from qdrant_client import AsyncQdrantClient
 
+from app.agents.context import ContextAssembler
 from app.core.config import Settings
 from app.retrieval.base import Retriever
 from app.retrieval.bm25 import BM25Retriever
@@ -14,6 +15,16 @@ from app.retrieval.embeddings import Embedder
 from app.retrieval.fusion import HybridRetriever
 from app.retrieval.rerank import CrossEncoderReranker, RerankingRetriever
 from app.retrieval.vector import VectorRetriever, collection_name
+
+
+async def build_context_assembler(settings: Settings, retriever: Retriever) -> ContextAssembler:
+    """Reuse the document reranker when the retrieval mode already has one."""
+    reranker = (
+        retriever.reranker
+        if isinstance(retriever, RerankingRetriever)
+        else await asyncio.to_thread(CrossEncoderReranker, settings.reranker_model)
+    )
+    return ContextAssembler(reranker, settings.context_token_budget)
 
 
 @asynccontextmanager

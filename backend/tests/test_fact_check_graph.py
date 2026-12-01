@@ -5,6 +5,9 @@ import logging
 
 import pytest
 
+from app.agents.critic import CriticAnswer
+from app.agents.query_rewriter import RewriteAnswer
+from app.agents.verifier import VerifierAnswer
 from app.llm.base import LLMError
 from app.models.fact_check import LabelCounts
 from app.retrieval.bm25 import BM25Retriever
@@ -32,8 +35,18 @@ CLAIMS = {
 }
 # Verifier answers per claim. Sentence [2] of the top abstract is the key result in both.
 VERDICTS = {
-    "Statin": {"explanation": "Trial shows it.", "sentence_numbers": [2], "label": "supported"},
-    "Vitamin": {"explanation": "No effect.", "sentence_numbers": [3], "label": "contradicted"},
+    "Statin": {
+        "explanation": "Trial shows it.",
+        "sentence_numbers": [2],
+        "label": "supported",
+        "confidence": 0.85,
+    },
+    "Vitamin": {
+        "explanation": "No effect.",
+        "sentence_numbers": [3],
+        "label": "contradicted",
+        "confidence": 0.85,
+    },
 }
 GRAMMAR = {"score": 90, "issues": [], "summary": "ok"}
 
@@ -43,10 +56,14 @@ def is_extraction(call: FakeCall) -> bool:
 
 
 def is_verification(call: FakeCall) -> bool:
-    return call.prompt.startswith("Claim:")
+    return call.schema is VerifierAnswer
 
 
 async def by_step(call: FakeCall) -> FakeAnswer:
+    if call.schema is RewriteAnswer:
+        return {"queries": ["quantum chromodynamics", "gluon quark coupling"]}
+    if call.schema is CriticAnswer:
+        return {"holds": True, "reason": "The cited evidence supports the label."}
     if is_extraction(call):
         return CLAIMS
     if is_verification(call):
@@ -100,7 +117,29 @@ async def test_a_claim_with_no_search_results_is_not_sent_to_the_verifier(
         "Statin therapy reduces cardiovascular mortality.",
         "Vitamin D supplementation prevents hip fractures.",
     ]
-    assert len(usage) == 3  # 1 extraction + 2 verifications
+    assert len(usage) == 6  # extraction, 2 verifications, 2 self-checks, 1 rewrite
+
+
+async def test_verifier_abstention_skips_critic_even_with_retrieved_evidence(
+    retriever: BM25Retriever,
+) -> None:
+    llm = FakeLLM(
+        [
+            {"claims": CLAIMS["claims"][:1]},
+            {
+                "label": "not_enough_info",
+                "explanation": "The evidence is insufficient.",
+                "sentence_numbers": [],
+                "confidence": 0.8,
+            },
+        ]
+    )
+    response, usage = await run_fact_check(build_fact_check_graph(llm, retriever), DRAFT)
+
+    [result] = response.results
+    assert result.retrieved_doc_ids
+    assert result.verdict.label == "not_enough_info"
+    assert len(llm.calls) == len(usage) == 2
 
 
 async def test_tiers_fast_for_extraction_strong_for_verification(
@@ -196,7 +235,7 @@ async def test_review_with_fact_check_includes_it_and_its_usage(retriever: BM25R
 
     assert response.fact_check_result is not None
     assert response.fact_check_result.counts.supported == 1
-    assert len(usage) == 2 + 3  # grammar, style + extraction, 2 verifications
+    assert len(usage) == 2 + 6  # grammar, style + all fact-check calls
     assert "fact_check_result" in response.model_dump()
 
 

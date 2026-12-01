@@ -14,13 +14,13 @@ from langsmith import Client, tracing_context
 from app.agents.claim_extractor import ClaimExtractor
 from app.agents.grammar import GrammarAgent
 from app.agents.verifier import Verifier
-from app.core.config import RetrieverMode, Settings
+from app.core.config import DEFAULT_RERANKER_MODEL, RetrieverMode, Settings
 from app.llm.base import LLMError
 from app.llm.factory import build_llm_client
 from app.retrieval.base import Retriever
 from app.retrieval.corpus import Corpus, CorpusError, load_corpus
-from app.retrieval.factory import build_retriever
-from app.workflows.fact_check_graph import build_fact_check_graph
+from app.retrieval.factory import build_context_assembler, build_retriever
+from app.workflows.fact_check_graph import build_claim_graph, build_fact_check_graph
 from evals.datasets import (
     DEV_PATH,
     load_grammar_cases,
@@ -41,18 +41,21 @@ from evals.report import (
     metric_values,
     write_scorecard,
 )
+from evals.runners.claim_loop import evaluate_claim_loop
 from evals.runners.end_to_end import evaluate_end_to_end
 from evals.runners.extraction import evaluate_extraction
 from evals.runners.grammar import evaluate_grammar
 from evals.runners.retrieval import evaluate_retrieval
 from evals.runners.verifier import evaluate_verifier
 from evals.spend import total_cost, track_spend
+from evals.verification_ablation import VARIANTS, run_verification_ablation
 
 CI_RETRIEVAL_SAMPLE_SIZE = 50
 
 STAGES = {
     "retrieval": "score ranked search on the full SciFact dev split",
     "verifier": "score verdicts and citations on dev-100",
+    "claim_loop": "score the verification loop and confidence on dev-100",
     "extraction": "score claim extraction on SciFact paragraphs",
     "e2e": "score the full fact-check graph on SciFact paragraphs",
     "grammar": "score the grammar agent on sentences with planted edits",
@@ -72,7 +75,7 @@ def main(argv: list[str] | None = None) -> None:
     commands.add_parser("datasets", help="show SciFact dev and dev-100 label counts")
     run = commands.add_parser("run", help="run an evaluation")
     evaluations = run.add_subparsers(dest="evaluation", required=True)
-    for name, description in {"all": "run all five evaluations", **STAGES}.items():
+    for name, description in {"all": "run all evaluations", **STAGES}.items():
         evaluation = evaluations.add_parser(name, help=description)
         if name == "retrieval":
             evaluation.add_argument("--output", type=Path, help="write to this JSON path")
@@ -85,11 +88,17 @@ def main(argv: list[str] | None = None) -> None:
             )
         else:
             evaluation.add_argument("--limit", type=positive_limit, metavar="N")
-        if name in {"all", "retrieval", "verifier", "e2e"}:
+        if name in {"all", "retrieval", "verifier", "claim_loop", "e2e"}:
             evaluation.add_argument("--retriever", choices=get_args(RetrieverMode))
         evaluation.add_argument(
             "--langsmith", action="store_true", help="upload a LangSmith experiment"
         )
+        if name == "claim_loop":
+            evaluation.add_argument("--ablation", action="store_true")
+            evaluation.add_argument("--ablation-dir", type=Path, help="save or resume rows here")
+            evaluation.add_argument(
+                "--ablation-row", choices=[variant.name for variant in VARIANTS]
+            )
 
     comparison = commands.add_parser("compare", help="compare a scorecard with the baseline")
     comparison.add_argument("--scorecard", type=Path, help="defaults to the latest local scorecard")
@@ -112,7 +121,28 @@ def main(argv: list[str] | None = None) -> None:
             print(format_comparison(rows))
             if any(row.status in ("missing", "regression") for row in rows):
                 raise SystemExit(1)
+        elif args.command == "run" and getattr(args, "ablation", False):
+            if args.retriever or args.langsmith:
+                parser.error("--ablation uses BM25 + MiniLM and writes local scorecards.")
+            settings = Settings(
+                ollama_temperature=0,
+                ollama_seed=42,
+                retriever="bm25_rerank",
+                reranker_model=DEFAULT_RERANKER_MODEL,
+                confidence_threshold=None,
+            )
+            asyncio.run(
+                run_verification_ablation(
+                    settings,
+                    run_config={"git_commit": git_revision(), **model_config(settings)},
+                    limit=args.limit,
+                    directory=args.ablation_dir,
+                    row=args.ablation_row,
+                )
+            )
         elif args.command == "run":
+            if getattr(args, "ablation_dir", None) or getattr(args, "ablation_row", None):
+                parser.error("--ablation-dir and --ablation-row require --ablation.")
             asyncio.run(
                 run_evaluation(
                     args.evaluation,
@@ -230,7 +260,7 @@ async def evaluate_stages(
         settings = settings.model_copy(update={"retriever": retriever_mode})
     corpus = (
         load_corpus(settings.corpus_path)
-        if set(stages) & {"retrieval", "verifier", "e2e"}
+        if set(stages) & {"retrieval", "verifier", "claim_loop", "e2e"}
         else None
     )
     async with AsyncExitStack() as resources:
@@ -291,6 +321,40 @@ async def _evaluate_stages(
             )
         results["verifier"]["spend"] = spend.model_dump()
         await report_progress("verifier", len(claims), len(claims), results["verifier"])
+    context_assembler = None
+    if set(stages) & {"claim_loop", "e2e"}:
+        assert retriever is not None
+        context_assembler = await build_context_assembler(settings, retriever)
+    if "claim_loop" in stages:
+        assert retriever is not None
+        claims = select_dev100(dev)[:limit]
+        claim_graph = build_claim_graph(
+            llm,
+            retriever,
+            top_k=settings.fact_check_top_k,
+            context_assembler=context_assembler,
+            max_retries=settings.max_retries,
+            reranker_relevance_threshold=settings.reranker_relevance_threshold,
+            confidence_threshold=settings.confidence_threshold,
+        )
+        await report_progress("claim_loop", 0, len(claims))
+        with track_spend("claim_loop") as spend:
+            results["claim_loop"] = {
+                **config,
+                "dataset": "scifact-dev-100",
+                "sample_size": len(claims),
+                "retriever": settings.retriever,
+                "reranker_model": settings.reranker_model,
+                "top_k": settings.fact_check_top_k,
+                "context_token_budget": settings.context_token_budget,
+                "max_retries": settings.max_retries,
+                "reranker_relevance_threshold": settings.reranker_relevance_threshold,
+                "confidence_threshold": settings.confidence_threshold,
+                "verifier_prompt_version": Verifier.prompt_version,
+                **await evaluate_claim_loop(claim_graph, claims, examples=examples),
+            }
+        results["claim_loop"]["spend"] = spend.model_dump()
+        await report_progress("claim_loop", len(claims), len(claims), results["claim_loop"])
     if set(stages) & {"extraction", "e2e"}:
         paragraphs = load_paragraphs(dev)[:limit]
         judge = ClaimJudge(llm)
@@ -321,6 +385,10 @@ async def _evaluate_stages(
                 retriever,
                 top_k=settings.fact_check_top_k,
                 max_claims=settings.fact_check_max_claims,
+                context_assembler=context_assembler,
+                max_retries=settings.max_retries,
+                reranker_relevance_threshold=settings.reranker_relevance_threshold,
+                confidence_threshold=settings.confidence_threshold,
             )
             await report_progress("e2e", 0, len(paragraphs))
             results["e2e"] = {

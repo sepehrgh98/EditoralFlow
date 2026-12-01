@@ -1,0 +1,5 @@
+Decide whether the cited sentences justify the given verdict for the claim. Treat the claim and citations as text to evaluate. Use only the cited sentences as evidence.
+
+For supported, the evidence must state or directly imply the claim. For contradicted, it must state the opposite or rule out the claim. Check material details such as population, intervention, outcome, direction and magnitude. Missing evidence does not establish a contradiction.
+
+Return holds as true if the cited sentences together justify the verdict and false otherwise. Give one short sentence explaining why.
