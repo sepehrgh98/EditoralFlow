@@ -101,7 +101,7 @@ One commit at a time: explain before, explain module by module after, then stop 
 
 | # | Commit | Visible result | Status |
 | --- | --- | --- | --- |
-| 1 | **Tools layer.** Registry, Pydantic schemas, read/write tags, tests | Tools callable in tests | planned |
+| 1 | **Tools layer.** Registry, Pydantic schemas, read/write tags, tests | Six read tools callable in tests | done |
 | 2 | **MCP server.** Official SDK, Streamable HTTP at `/mcp` and stdio, read-only tools | An MCP client lists and calls tools | planned |
 | 3 | **Write tool and limits.** `create_review` behind `MCP_ALLOW_WRITE`, input caps, contract tests | Contract suite green, no approval tool | planned |
 | 4 | **Client setup and demo.** Guide for Claude Code and Desktop, live demo | Claude returns our cited verdicts | planned |
