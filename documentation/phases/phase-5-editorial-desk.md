@@ -1,7 +1,7 @@
 ---
 title: Phase 5 design - Editorial desk
 summary: A review becomes a saved job that runs in the background, pauses for a human editor (approve with overrides, send back, reject), survives crashes via a Postgres checkpointer, and adds a house-style-guide RAG agent and an editor-in-chief step.
-status: agreed
+status: done
 updated: 2026-12-01
 ---
 
@@ -128,7 +128,7 @@ One commit at a time: explain before, explain module by module after, then stop 
 | 7 | **Pause and decision API.** `interrupt()`, `POST /reviews/{id}/decision` for approve (with overrides) and reject | A review waits, then resumes on a decision | done |
 | 8 | **Send back and revise.** Revise node for flagged sentences, versions, max 3 rounds | Version N+1 reviewed again | done |
 | 9 | **Frontend.** Reviews list, editor panel, version history | Full flow in the browser | done |
-| 10 | **Crash and pause tests, overrides export, docs.** | Kill-and-resume test green; Phase 5 written up | planned |
+| 10 | **Crash and pause tests, overrides export, docs.** | Kill-and-resume test green; Phase 5 written up | done |
 
 ## First style-guide scores
 
@@ -150,4 +150,8 @@ A local browser run with FakeLLM and a disposable Postgres database submitted a 
 
 ## Outcome
 
-To be filled in when the phase ends.
+Saved Reviews can survive a process restart, pause for an editor, and resume the same review on approve, reject, or send back. Send back makes a new version with targeted edits. The editor panel shows versions, decisions and per-claim overrides. Quick review remains available through `POST /review`.
+
+The Postgres integration suite kills a worker after its grammar result has been saved. The restarted worker finishes the other steps without another grammar call. A second restart preserves the editor pause, and approval resumes the original thread. A decision submitted after approval returns HTTP 409. CI runs this suite in a separate job with Postgres and FakeLLM.
+
+From `backend/`, run `uv run python -m evals export-overrides overrides.jsonl` with `DATABASE_URL` pointing to the saved reviews database. Each case records the extracted claim, the original AI verdict, the editor's label, and the reason. Run `uv run --extra embeddings python -m evals run claim_loop --editor-overrides overrides.jsonl` to score verdicts against those labels using the configured model and retriever. The export has no editor-annotated citation evidence.

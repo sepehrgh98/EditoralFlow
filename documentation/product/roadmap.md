@@ -2,7 +2,7 @@
 title: Roadmap
 summary: The phased plan from MVP to production, with goals, scope, gates and deferred items.
 status: agreed
-updated: 2026-11-30
+updated: 2026-12-01
 ---
 
 # Roadmap
@@ -71,7 +71,7 @@ The MVP ends at Phase 2. Each later stage starts only when the previous one pass
 - **Scope:** extend the LangGraph graph (in place since Phase 0) with style-guide (RAG) and duplicate agents; editor-in-chief step; Postgres checkpointing; retries per step; human approval pause and resume; revise loop.
 - **Design:** [phases/phase-5-editorial-desk.md](../phases/phase-5-editorial-desk.md). Agreed changes: reviews become durable jobs (basic job model moved here from Phase 7, which hardens it); the duplicate agent is dropped (no article archive); an own short house style guide with rule-ID citations; no logins until Phase 7 (ADRs 0027-0029).
 - **Done when:** a run killed mid-review resumes after restart; nothing is approved without the editor.
-- **Status:** design agreed (2026-11-30); implementation in progress.
+- **Status:** complete on `phase-5` (2026-12-01). Postgres crash recovery and editor decisions verified with FakeLLM. Editor overrides can be exported for evaluation.
 
 ## Phase 6: MCP server
 

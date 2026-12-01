@@ -13,6 +13,7 @@ from app.models.editor_decision import SendBackDecision
 from app.storage.checkpoints import open_review_checkpointer
 from app.storage.reviews import ReviewRepository
 from app.workflows.review_graph import build_review_graph
+from evals.editor_overrides import export_editor_overrides, load_editor_overrides
 from tests.fakes import FakeAnswer, FakeCall, FakeLLM
 from tests.test_api import by_agent, client_with
 from tests.test_api_fact_check import fact_check_steps
@@ -94,7 +95,7 @@ async def test_repository_job_lock_excludes_other_sessions(database_url: str) ->
 
 
 async def test_jobs_api_creates_and_reads_a_prepared_postgres_job(
-    database_url: str,
+    database_url: str, tmp_path: Path
 ) -> None:
     async def respond(call: FakeCall) -> FakeAnswer:
         if call.schema is StyleGuideAnswer:
@@ -145,6 +146,16 @@ async def test_jobs_api_creates_and_reads_a_prepared_postgres_job(
         [original] = approved["results"]["fact_check_result"]["results"]
         assert original["verdict"]["label"] == "supported"
     assert len(llm.calls) == 6
+
+    output = tmp_path / "overrides.jsonl"
+    assert await export_editor_overrides(database_url, output) == 1
+    [case] = load_editor_overrides(output)
+    assert case.id == f"{created.json()['id']}:1:{claim['claim']['id']}"
+    assert case.text == claim["claim"]["text"]
+    assert case.text != claim["claim"]["source_sentence"]
+    assert case.ai_label == "supported"
+    assert case.label == "contradicted"
+    assert case.reason == "Audit."
 
 
 async def test_restart_reuses_revision_saved_before_checkpoint(
