@@ -71,15 +71,15 @@ The MVP ends at Phase 2. Each later stage starts only when the previous one pass
 - **Scope:** extend the LangGraph graph (in place since Phase 0) with style-guide (RAG) and duplicate agents; editor-in-chief step; Postgres checkpointing; retries per step; human approval pause and resume; revise loop.
 - **Design:** [phases/phase-5-editorial-desk.md](../phases/phase-5-editorial-desk.md). Agreed changes: reviews become durable jobs (basic job model moved here from Phase 7, which hardens it); the duplicate agent is dropped (no article archive); an own short house style guide with rule-ID citations; no logins until Phase 7 (ADRs 0027-0029).
 - **Done when:** a run killed mid-review resumes after restart; nothing is approved without the editor.
-- **Status:** complete on `phase-5` (2026-12-01). Postgres crash recovery and editor decisions verified with FakeLLM. Editor overrides can be exported for evaluation.
+- **Status:** merged into `main` (2026-12-01). Postgres crash recovery and editor decisions verified with FakeLLM. Editor overrides can be exported for evaluation.
 
 ## Phase 6: MCP server and editor's assistant
 
-- **Goal:** use EditoralFlow from any MCP client.
-- **Scope:** tools `check_claims`, `search_sources`, `review_article`; hand-written JSON-RPC with Pydantic validation; read-only vs. write permissions; demo with Claude.
-- **Design:** [phases/phase-6-mcp-and-assistant.md](../phases/phase-6-mcp-and-assistant.md). Agreed changes: the official MCP SDK replaces hand-written JSON-RPC; an in-app tool-using editor's assistant shares the same tools layer; approval actions are never tools (ADRs 0030-0032).
-- **Done when:** an MCP client gets cited verdicts back.
-- **Status:** design agreed (2026-12-01); implementation in progress.
+- **Goal:** let MCP clients and the in-app editor assistant use the same evidence and review tools.
+- **Scope:** official MCP SDK over Streamable HTTP and stdio, six read tools, optional saved draft creation, and a saved-review chat that verifies paper and sentence references. Editors keep control of review decisions.
+- **Design and outcome:** [Phase 6 design](../phases/phase-6-mcp-and-assistant.md) and ADRs 0030–0032.
+- **Done when:** Claude can get a cited verdict through MCP, editors can ask the assistant for checked quotes, and the evaluation records quality and cost.
+- **Status:** planned implementation and documentation complete on `phase-6` (2026-12-01). The live Claude Code MCP demo verified its quote. Scripted assistant tests verified citations end to end. Local Ollama returned 0 of 8 expected assistant citations, so reliable live assistant citation formatting remains open.
 
 ## Phase 7: Production hardening
 

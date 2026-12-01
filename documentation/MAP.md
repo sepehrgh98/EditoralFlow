@@ -71,8 +71,8 @@ Start here. Every documentation file is listed below with what it answers. Files
 | 2 Evaluation harness | [phase-2-evaluation-harness.md](phases/phase-2-evaluation-harness.md) | complete |
 | 3 Smarter search and a confident checker | [phase-3-hybrid-retrieval.md](phases/phase-3-hybrid-retrieval.md) | merged, verdict comparison pending |
 | 4 Self-correcting verification | [phase-4-self-correcting-verification.md](phases/phase-4-self-correcting-verification.md) | implementation documented, measurement gate pending |
-| 5 Editorial desk | [phase-5-editorial-desk.md](phases/phase-5-editorial-desk.md) | done on `phase-5` |
-| 6 MCP server and editor's assistant | [phase-6-mcp-and-assistant.md](phases/phase-6-mcp-and-assistant.md) | agreed, MCP demo verified and assistant evaluation recorded |
+| 5 Editorial desk | [phase-5-editorial-desk.md](phases/phase-5-editorial-desk.md) | merged |
+| 6 MCP server and editor's assistant | [phase-6-mcp-and-assistant.md](phases/phase-6-mcp-and-assistant.md) | done on `phase-6`, live assistant citation formatting open |
 
 ## Status values
 

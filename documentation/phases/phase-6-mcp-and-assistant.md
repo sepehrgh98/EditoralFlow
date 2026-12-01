@@ -1,7 +1,7 @@
 ---
 title: Phase 6 design - MCP server and editor's assistant
-summary: One tools layer shared by an MCP server (official SDK, read-only by default) and an in-app tool-using editor's assistant; no tool can approve, override or reject.
-status: agreed
+summary: One tools layer shared by an MCP server (official SDK, read-only by default) and an in-app tool-using editor's assistant; editor decisions stay with the human editor.
+status: done
 updated: 2026-12-01
 ---
 
@@ -109,7 +109,7 @@ One commit at a time: explain before, explain module by module after, then stop 
 | 6 | **Assistant.** Tool loop graph, step limit, citation check, chat storage, API | Saved-review assistant API returns verified quotes and restores chat history | done |
 | 7 | **Chat panel.** Frontend panel, tool chips, clickable quotes, add to send-back notes | Saved chat, source links, and editable send-back notes in the review page | done |
 | 8 | **Assistant eval.** About 20 questions, tool choice, citations, refusal, injection | 20-question Ollama scorecard and FakeLLM scoring tests | done |
-| 9 | **Docs.** current-state, system picture, roadmap, MAP, phase Outcome | Phase 6 written up | planned |
+| 9 | **Docs.** current-state, system picture, roadmap, MAP, phase Outcome | System picture, roadmap, map, and outcome updated | done |
 
 ## Assistant evaluation
 
@@ -139,4 +139,8 @@ Run from `backend/` with `LLM_PROVIDER=ollama uv run python -m evals run assista
 
 ## Outcome
 
-To be filled in when the phase ends.
+All nine planned commits are complete on `phase-6`. The MCP adapter and saved-review assistant share the same tool registry. MCP defaults to read-only access, with optional draft creation. Approve, override, reject, and send back remain human editor actions. The chat stores its history per review and can copy suggestions into editable send-back notes.
+
+- **Live MCP demo.** Claude Code received a **Supported** verdict for the open-access claim and matched the quote to SciFact paper `27768226`, sentence index `2`. Claude Code reported US$0.0171 and the local Ollama fact-check cost $0 in API charges. [Recorded demo](../../README.md#connect-claude-using-mcp)
+- **Assistant workflow.** FakeLLM tests verified tool limits, review scope, exact source quotes, and saved chat history. The browser check with FakeLLM exercised citation links and copying a suggestion into revision notes. The [assistant evaluation](#assistant-evaluation) recorded a $0 local run and exposed the remaining live Ollama citation-formatting issue.
+- **Architecture and setup.** The [system overview](../architecture/current-state.md#the-system-at-a-glance) shows how the review flows, assistant, and MCP connect. The [client guide](../mcp-client-setup.md) covers Claude Code and Claude Desktop.
