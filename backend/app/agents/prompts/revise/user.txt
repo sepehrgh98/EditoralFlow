@@ -1,0 +1,5 @@
+Editor notes:
+{notes}
+
+Flagged sentences and review findings:
+{targets}

@@ -30,7 +30,9 @@ class MemoryRepository:
         self.decisions: dict[UUID, list[RecordedDecision]] = {}
 
     async def pending_reviews(self) -> list[UUID]:
-        return [job.id for job in self.jobs.values() if job.status in ("queued", "running")]
+        return [
+            job.id for job in self.jobs.values() if job.status in ("queued", "running", "revising")
+        ]
 
     @asynccontextmanager
     async def lock_review(self, review_id: UUID) -> AsyncIterator[bool]:

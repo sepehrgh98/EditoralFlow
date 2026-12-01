@@ -9,7 +9,8 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_vali
 from app.models.fact_check import Label
 
 type Nonblank = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
-type DecisionStatus = Literal["approved", "rejected"]
+type DecisionStatus = Literal["approved", "rejected", "revising"]
+MAX_REVISION_ROUNDS = 3
 
 
 class ClaimOverride(BaseModel):
@@ -41,23 +42,37 @@ class RejectDecision(BaseModel):
     reason: Nonblank
 
 
-type EditorDecision = Annotated[ApproveDecision | RejectDecision, Field(discriminator="action")]
+class SendBackDecision(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    action: Literal["send_back"]
+    editor_name: Nonblank
+    notes: Nonblank
+
+
+type EditorDecision = Annotated[
+    ApproveDecision | RejectDecision | SendBackDecision, Field(discriminator="action")
+]
 
 
 class RecordedDecision(BaseModel):
     id: int
     review_id: UUID
     version: int
-    action: Literal["approve", "reject"]
+    action: Literal["approve", "reject", "send_back"]
     editor_name: str
     notes: str | None
     overrides: list[ClaimOverride]
     created_at: datetime
 
-    def to_decision(self) -> ApproveDecision | RejectDecision:
+    def to_decision(self) -> EditorDecision:
         if self.action == "approve":
             return ApproveDecision(
                 action="approve", editor_name=self.editor_name, overrides=self.overrides
             )
         assert self.notes is not None
+        if self.action == "send_back":
+            return SendBackDecision(
+                action="send_back", editor_name=self.editor_name, notes=self.notes
+            )
         return RejectDecision(action="reject", editor_name=self.editor_name, reason=self.notes)

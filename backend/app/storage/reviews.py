@@ -17,6 +17,7 @@ from app.models.editor_decision import (
     EditorDecision,
     RecordedDecision,
     RejectDecision,
+    SendBackDecision,
 )
 
 _SCHEMA_PATH = Path(__file__).with_name("review_schema.sql")
@@ -117,7 +118,7 @@ class ReviewRepository:
         async with await AsyncConnection.connect(self._database_url, connect_timeout=5) as conn:
             cursor = await conn.execute(
                 """
-                SELECT id FROM reviews WHERE status IN ('queued', 'running')
+                SELECT id FROM reviews WHERE status IN ('queued', 'running', 'revising')
                 ORDER BY created_at, id
                 """
             )
@@ -173,15 +174,23 @@ class ReviewRepository:
         ):
             updated = await conn.execute(
                 """
-                UPDATE reviews SET status = 'running', updated_at = CURRENT_TIMESTAMP
+                UPDATE reviews SET status = %s, updated_at = CURRENT_TIMESTAMP
                 WHERE id = %s AND current_version = %s AND status = 'waiting_for_editor'
                 """,
-                (review_id, version),
+                (
+                    "revising" if isinstance(decision, SendBackDecision) else "running",
+                    review_id,
+                    version,
+                ),
             )
             if updated.rowcount != 1:
                 return None
 
-            notes = decision.reason if isinstance(decision, RejectDecision) else None
+            notes = None
+            if isinstance(decision, RejectDecision):
+                notes = decision.reason
+            elif isinstance(decision, SendBackDecision):
+                notes = decision.notes
             overrides = (
                 [item.model_dump(mode="json") for item in decision.overrides]
                 if isinstance(decision, ApproveDecision)
@@ -220,3 +229,40 @@ class ReviewRepository:
                 (review_id,),
             )
             return await cursor.fetchall()
+
+    async def save_revision(self, review_id: UUID, previous_version: int, text: str) -> None:
+        """Persist a new draft once, including when the worker replays this step."""
+        version = previous_version + 1
+        async with await AsyncConnection.connect(self._database_url, connect_timeout=5) as conn:
+            cursor = await conn.execute(
+                "SELECT current_version, status FROM reviews WHERE id = %s FOR UPDATE",
+                (review_id,),
+            )
+            job = await cursor.fetchone()
+            if job == (version, "running"):
+                cursor = await conn.execute(
+                    """
+                    SELECT text, created_by FROM review_versions
+                    WHERE review_id = %s AND version = %s
+                    """,
+                    (review_id, version),
+                )
+                if await cursor.fetchone() == (text, "ai"):
+                    return
+            if job != (previous_version, "revising"):
+                raise ValueError("Review cannot save a revision from this version or status.")
+
+            await conn.execute(
+                """
+                INSERT INTO review_versions (review_id, version, text, created_by)
+                VALUES (%s, %s, %s, 'ai')
+                """,
+                (review_id, version, text),
+            )
+            await conn.execute(
+                """
+                UPDATE reviews SET current_version = %s, status = 'running',
+                    updated_at = CURRENT_TIMESTAMP WHERE id = %s
+                """,
+                (version, review_id),
+            )

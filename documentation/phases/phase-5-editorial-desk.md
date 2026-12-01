@@ -126,7 +126,7 @@ One commit at a time: explain before, explain module by module after, then stop 
 | 5 | **House style guide and agent.** Committed guide, rule retrieval, rule-ID citations, style-guide eval | Issues cite rule IDs; first style-guide scores | done |
 | 6 | **Editor-in-chief.** Code-built to-do list plus LLM summary | Summary and counts in the review result | done |
 | 7 | **Pause and decision API.** `interrupt()`, `POST /reviews/{id}/decision` for approve (with overrides) and reject | A review waits, then resumes on a decision | done |
-| 8 | **Send back and revise.** Revise node for flagged sentences, versions, max 3 rounds | Version N+1 reviewed again | planned |
+| 8 | **Send back and revise.** Revise node for flagged sentences, versions, max 3 rounds | Version N+1 reviewed again | done |
 | 9 | **Frontend.** Reviews list, editor panel, version history | Full flow in the browser | planned |
 | 10 | **Crash and pause tests, overrides export, docs.** | Kill-and-resume test green; Phase 5 written up | planned |
 

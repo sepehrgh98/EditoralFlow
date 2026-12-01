@@ -8,10 +8,17 @@ from fastapi import APIRouter, Body, Depends, HTTPException, Response, status
 
 from app.api.deps import get_editorial_graph, get_review_repository
 from app.api.schemas import ArticleRequest
-from app.models.editor_decision import ApproveDecision, EditorDecision, RecordedDecision
+from app.models.editor_decision import (
+    MAX_REVISION_ROUNDS,
+    ApproveDecision,
+    EditorDecision,
+    RecordedDecision,
+    SendBackDecision,
+)
 from app.models.review import EditorialReviewResponse, ReviewResponse
 from app.storage.reviews import ReviewJob, ReviewRepository, ReviewVersion
 from app.workflows.review_graph import ReviewGraph
+from app.workflows.review_revisions import revision_targets
 
 router = APIRouter(prefix="/reviews", tags=["editorial reviews"])
 
@@ -24,6 +31,7 @@ class ReviewCreated:
 @dataclass(frozen=True)
 class ReviewDetails(ReviewJob):
     version: ReviewVersion
+    versions: list[ReviewVersion]
     results: EditorialReviewResponse | ReviewResponse | None
     decisions: list[RecordedDecision]
 
@@ -75,6 +83,7 @@ async def get_review_job(
         created_at=job.created_at,
         updated_at=job.updated_at,
         version=version,
+        versions=versions,
         results=results,
         decisions=await repository.list_decisions(review_id),
     )
@@ -105,6 +114,19 @@ async def submit_editor_decision(
             raise HTTPException(
                 status.HTTP_422_UNPROCESSABLE_CONTENT,
                 detail={"unknown_claim_ids": unknown},
+            )
+
+    if isinstance(body, SendBackDecision):
+        if job.current_version > MAX_REVISION_ROUNDS:
+            raise HTTPException(status.HTTP_409_CONFLICT, detail="Revision limit reached.")
+        snapshot = await graph.aget_state({"configurable": {"thread_id": str(job.id)}})
+        response = snapshot.values.get("response")
+        versions = await repository.list_versions(review_id)
+        draft = next((item for item in versions if item.version == job.current_version), None)
+        if draft is None or response is None or not revision_targets(draft.text, response):
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail="The review has no flagged sentences that can be revised.",
             )
 
     decision = await repository.record_decision(review_id, job.current_version, body)

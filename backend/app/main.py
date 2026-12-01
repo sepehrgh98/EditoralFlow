@@ -94,6 +94,7 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None) -
                     fact_check_max_concurrency=settings.fact_check_max_concurrency,
                     checkpointer=checkpointer,
                     editorial=True,
+                    revision_store=review_repository,
                     style_guide=await build_style_guide_agent(settings, client),
                 )
                 worker = ReviewWorker(

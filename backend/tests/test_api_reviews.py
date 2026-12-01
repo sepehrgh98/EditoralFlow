@@ -9,12 +9,20 @@ from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.types import Command
 
+from app.agents.revise import RevisionAnswer
 from app.api.reviews import router
-from app.models.editor_decision import ApproveDecision, EditorDecision, RecordedDecision
+from app.llm.base import LLMOutputError
+from app.models.editor_decision import (
+    ApproveDecision,
+    EditorDecision,
+    RecordedDecision,
+    RejectDecision,
+    SendBackDecision,
+)
 from app.storage.reviews import ReviewJob, ReviewVersion
 from app.workflows.review_graph import build_review_graph
 from app.workflows.review_worker import ReviewWorker
-from tests.fakes import FakeLLM
+from tests.fakes import FakeAnswer, FakeCall, FakeLLM
 from tests.test_api import by_agent, client_with
 from tests.test_review_worker import MemoryRepository, wait_until
 
@@ -22,42 +30,60 @@ from tests.test_review_worker import MemoryRepository, wait_until
 class JobRepository(MemoryRepository):
     def __init__(self) -> None:
         super().__init__(count=0)
-        self.versions: dict[UUID, ReviewVersion] = {}
+        self.versions: dict[UUID, list[ReviewVersion]] = {}
 
     async def create_review(self, text: str) -> ReviewJob:
         now = datetime.now(UTC)
         job = ReviewJob(uuid4(), "queued", 1, now, now)
         self.jobs[job.id] = job
-        self.versions[job.id] = ReviewVersion(job.id, 1, text, "writer", now)
+        self.versions[job.id] = [ReviewVersion(job.id, 1, text, "writer", now)]
         return job
 
     async def list_reviews(self) -> list[ReviewJob]:
         return list(reversed(self.jobs.values()))
 
     async def list_versions(self, review_id: UUID) -> list[ReviewVersion]:
-        return [self.versions[review_id]]
+        return self.versions[review_id]
 
     async def record_decision(
         self, review_id: UUID, version: int, decision: EditorDecision
     ) -> RecordedDecision | None:
         job = self.jobs[review_id]
         if job.current_version != version or not await self.transition(
-            review_id, expected="waiting_for_editor", status="running"
+            review_id,
+            expected="waiting_for_editor",
+            status="revising" if isinstance(decision, SendBackDecision) else "running",
         ):
             return None
-        is_approval = isinstance(decision, ApproveDecision)
+        notes = None
+        if isinstance(decision, RejectDecision):
+            notes = decision.reason
+        elif isinstance(decision, SendBackDecision):
+            notes = decision.notes
         saved = RecordedDecision(
-            id=1,
+            id=sum(map(len, self.decisions.values())) + 1,
             review_id=review_id,
             version=version,
             action=decision.action,
             editor_name=decision.editor_name,
-            notes=None if is_approval else decision.reason,
-            overrides=decision.overrides if is_approval else [],
+            notes=notes,
+            overrides=decision.overrides if isinstance(decision, ApproveDecision) else [],
             created_at=datetime.now(UTC),
         )
         self.decisions.setdefault(review_id, []).append(saved)
         return saved
+
+    async def save_revision(self, review_id: UUID, previous_version: int, text: str) -> None:
+        job = self.jobs[review_id]
+        assert job.status == "revising"
+        assert job.current_version == previous_version
+        version = previous_version + 1
+        self.versions[review_id].append(
+            ReviewVersion(review_id, version, text, "ai", datetime.now(UTC))
+        )
+        self.jobs[review_id] = ReviewJob(
+            job.id, "running", version, job.created_at, datetime.now(UTC)
+        )
 
 
 async def test_create_list_and_poll_jobs_with_in_memory_checkpoint() -> None:
@@ -179,3 +205,71 @@ async def test_waiting_job_resumes_one_saved_decision_after_restart(action: str)
         assert final["results"]["grammar_result"]["score"] == 85
         assert final["decisions"] == [decision.json()]
         assert (await client.post(endpoint, json=request)).status_code == 409
+
+
+async def test_send_back_preserves_unflagged_text_and_caps_revision_at_version_four() -> None:
+    repository = JobRepository()
+    drafts = ["  Untouched opening.\r\n\r\nTheir draft.  Untouched ending.\n"]
+    revision = 0
+
+    async def respond(call: FakeCall) -> FakeAnswer:
+        nonlocal revision
+        if call.schema is RevisionAnswer:
+            assert "Untouched opening" not in call.prompt
+            assert "Untouched ending" not in call.prompt
+            assert call.tier == "strong"
+            revision += 1
+            return {"replacements": [{"sentence_id": 1, "text": f"Their draft {revision}."}]}
+        if revision == 1 and "style and editorial quality" in call.prompt:
+            raise LLMOutputError("No valid style result for version 2.")
+        return await by_agent(call)
+
+    llm = FakeLLM(responder=respond)
+    graph = build_review_graph(
+        llm, checkpointer=InMemorySaver(), editorial=True, revision_store=repository
+    )
+    app = FastAPI()
+    app.state.review_repository = repository
+    app.state.editorial_graph = graph
+    app.include_router(router)
+    job = await repository.create_review(drafts[0])
+    worker = ReviewWorker(repository, graph, concurrency=1, poll_interval=0.01)
+
+    async with (
+        AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client,
+        worker.run(),
+    ):
+        location = f"/reviews/{job.id}"
+        endpoint = f"{location}/decision"
+        opts = {
+            "action": "send_back",
+            "editor_name": "Dana",
+            "notes": "Clarify the flagged sentence.",
+        }
+        await wait_until(lambda: repository.jobs[job.id].status == "waiting_for_editor")
+
+        for round_number in range(1, 4):
+            response = await client.post(endpoint, json=opts)
+            assert response.status_code == 202
+            assert response.json()["version"] == round_number
+            assert response.json()["notes"] == opts["notes"]
+            await wait_until(lambda: repository.jobs[job.id].status == "waiting_for_editor")
+            drafts.append(drafts[0].replace("Their draft.", f"Their draft {round_number}."))
+            detail = (await client.get(location)).json()
+            assert detail["current_version"] == round_number + 1
+            assert detail["version"]["created_by"] == "ai"
+            assert [version["text"] for version in detail["versions"]] == drafts
+            assert detail["results"]["grammar_result"]["score"] == 85
+            if round_number == 1:
+                assert detail["results"]["style_result"] is None
+                assert set(detail["results"]["failed_sections"]) == {"style"}
+            else:
+                assert detail["results"]["style_result"]["score"] == 70
+                assert not detail["results"]["failed_sections"]
+
+        capped = await client.post(endpoint, json=opts)
+        assert capped.status_code == 409
+        assert "Revision limit" in capped.json()["detail"]
+
+    assert revision == 3
+    assert len(llm.calls) == 15  # Four reviews with three steps each, plus three revisions.

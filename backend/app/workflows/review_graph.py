@@ -2,13 +2,17 @@
 parallel -> Merge results."""
 
 import logging
+from uuid import UUID
 
+from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
+from langgraph.types import Overwrite
 
 from app.agents.editor_in_chief import EditorInChief
 from app.agents.grammar import GrammarAgent
+from app.agents.revise import ReviseAgent
 from app.agents.style import StyleAgent
 from app.agents.style_guide import StyleGuideAgent
 from app.core.tracing import graph_tracing
@@ -22,6 +26,7 @@ from app.workflows.fact_check_graph import (
     run_fact_check,
 )
 from app.workflows.review_retries import EDITORIAL_RETRY_POLICY, editorial_step
+from app.workflows.review_revisions import RevisionStore, revision_targets
 from app.workflows.state import ReviewInput, ReviewState, ReviewUpdate
 
 logger = logging.getLogger(__name__)
@@ -83,6 +88,7 @@ def build_review_graph(
     checkpointer: BaseCheckpointSaver | None = None,
     editorial: bool = False,
     style_guide: StyleGuideAgent | None = None,
+    revision_store: RevisionStore | None = None,
 ) -> ReviewGraph:
     """Build and compile the graph once; it can then run any number of reviews.
 
@@ -161,9 +167,53 @@ def build_review_graph(
     else:
         graph.add_edge(branches, "merge_results")
     if editorial:
+        reviser = ReviseAgent(llm)
+
+        async def revise(state: ReviewState) -> ReviewUpdate:
+            draft = state.get("original_draft", state["article"])
+            notes = state.get("revision_notes")
+            targets = revision_targets(draft, state["response"])
+            if notes is None or not targets:
+                raise ValueError("Revision requires editor notes and flagged draft sentences.")
+            result = await reviser.revise(draft, notes, targets)
+            return {"revised_draft": result.content, "usage": [result.usage]}
+
+        async def save_revision(state: ReviewState, config: RunnableConfig) -> ReviewUpdate:
+            text = state.get("revised_draft")
+            version = state.get("review_version", 1)
+            if revision_store is None or text is None:
+                raise RuntimeError("Revision is missing its draft or storage.")
+            thread_id = config.get("configurable", {}).get("thread_id")
+            if not isinstance(thread_id, str):
+                raise RuntimeError("Revision requires a saved review thread.")
+            review_id = UUID(thread_id)
+            await revision_store.save_revision(review_id, version, text)
+            return {
+                "article": text,
+                "original_draft": text,
+                "review_version": version + 1,
+                "grammar_result": None,
+                "style_result": None,
+                "style_guide_result": None,
+                "fact_check_result": None,
+                "editorial_brief": None,
+                "editorial_summary": None,
+                "decision_status": None,
+                "revision_notes": None,
+                "revised_draft": None,
+                "failed_sections": Overwrite({}),
+            }
+
+        def after_decision(state: ReviewState) -> str:
+            return "revise" if state.get("decision_status") == "revising" else END
+
         graph.add_node("await_editor", await_editor)
+        graph.add_node("revise", revise, retry_policy=EDITORIAL_RETRY_POLICY)
+        graph.add_node("save_revision", save_revision)
         graph.add_edge("merge_results", "await_editor")
-        graph.add_edge("await_editor", END)
+        graph.add_conditional_edges("await_editor", after_decision, ["revise", END])
+        graph.add_edge("revise", "save_revision")
+        graph.add_edge("save_revision", "prepare_draft")
     else:
         graph.add_edge("merge_results", END)
 

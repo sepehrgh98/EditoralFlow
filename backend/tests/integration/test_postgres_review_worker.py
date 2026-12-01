@@ -1,10 +1,15 @@
 import asyncio
 from pathlib import Path
+from uuid import UUID
 
 import pytest
+from langchain_core.runnables import RunnableConfig
+from langgraph.types import Command
 
+from app.agents.revise import RevisionAnswer
 from app.agents.style_guide import StyleGuideAnswer
 from app.llm.base import LLMOutputError
+from app.models.editor_decision import SendBackDecision
 from app.storage.checkpoints import open_review_checkpointer
 from app.storage.reviews import ReviewRepository
 from app.workflows.review_graph import build_review_graph
@@ -140,3 +145,64 @@ async def test_jobs_api_creates_and_reads_a_prepared_postgres_job(
         [original] = approved["results"]["fact_check_result"]["results"]
         assert original["verdict"]["label"] == "supported"
     assert len(llm.calls) == 6
+
+
+async def test_restart_reuses_revision_saved_before_checkpoint(
+    database_url: str, tmp_path: Path
+) -> None:
+    repository = ReviewRepository(database_url)
+    await repository.initialize()
+    draft = "  Their draft.  Keep this sentence.\r\n"
+    revised = "  The draft is ready.  Keep this sentence.\r\n"
+    job = await repository.create_review(draft)
+    assert await repository.transition(job.id, expected="queued", status="running")
+    config: RunnableConfig = {"configurable": {"thread_id": str(job.id)}}
+
+    class InterruptAfterSave:
+        async def save_revision(self, review_id: UUID, previous_version: int, text: str) -> None:
+            await repository.save_revision(review_id, previous_version, text)
+            raise RuntimeError("Simulated stop after version write")
+
+    async def respond(call: FakeCall) -> FakeAnswer:
+        if call.schema is RevisionAnswer:
+            return {"replacements": [{"sentence_id": 1, "text": "The draft is ready."}]}
+        return await by_agent(call)
+
+    llm = FakeLLM(responder=respond)
+    user_decision = SendBackDecision(action="send_back", editor_name="Dana", notes="Clarify.")
+    async with open_review_checkpointer(database_url) as saver:
+        graph = build_review_graph(
+            llm, checkpointer=saver, editorial=True, revision_store=InterruptAfterSave()
+        )
+        await graph.ainvoke(
+            {"article": draft, "original_draft": draft, "review_version": 1},
+            config,
+            durability="sync",
+        )
+        assert await repository.transition(job.id, expected="running", status="waiting_for_editor")
+        assert await repository.record_decision(job.id, 1, user_decision) is not None
+        revising = await repository.get_review(job.id)
+        assert revising is not None and revising.status == "revising"
+        with pytest.raises(RuntimeError, match="Simulated stop"):
+            await graph.ainvoke(
+                Command(resume=user_decision.model_dump(mode="json")), config, durability="sync"
+            )
+
+    assert len([call for call in llm.calls if call.schema is RevisionAnswer]) == 1
+    assert [version.text for version in await repository.list_versions(job.id)] == [draft, revised]
+    resumed_llm = FakeLLM(responder=by_agent)
+    with client_with(
+        resumed_llm, database_url=database_url, corpus_path=tmp_path / "missing"
+    ) as client:
+        async with asyncio.timeout(5):
+            while (detail := client.get(f"/reviews/{job.id}").json())[
+                "status"
+            ] != "waiting_for_editor":
+                assert detail["status"] != "failed"
+                await asyncio.sleep(0.02)
+        assert detail["current_version"] == 2
+        assert [item["text"] for item in detail["versions"]] == [draft, revised]
+        assert detail["decisions"][0]["action"] == "send_back"
+
+    assert len(resumed_llm.calls) == 3
+    assert all(call.schema is not RevisionAnswer for call in resumed_llm.calls)
