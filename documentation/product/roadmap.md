@@ -2,7 +2,7 @@
 title: Roadmap
 summary: The phased plan from MVP to production, with goals, scope, gates and deferred items.
 status: agreed
-updated: 2026-11-29
+updated: 2026-11-30
 ---
 
 # Roadmap
@@ -61,7 +61,9 @@ The MVP ends at Phase 2. Each later stage starts only when the previous one pass
 
 - **Goal:** fewer wrong verdicts, and honest abstention.
 - **Scope:** query rewriting and a second retrieval round; a token-budgeted context assembler; a confidence threshold for "can't tell"; a citation guard rejecting quotes not found word for word; a check for verdicts the evidence doesn't support.
+- **Design:** [phases/phase-4-self-correcting-verification.md](../phases/phase-4-self-correcting-verification.md). Agreed refinements: the citation guard is already covered by ADR 0008, so a self-check of whether cited sentences prove the verdict replaces it; one retry max; stated confidence with measured calibration; human review stays in Phase 5 (ADRs 0024-0026).
 - **Done when:** the eval shows the accuracy vs. abstention trade-off curve and the chosen operating point.
+- **Status:** design agreed (2026-11-30); implementation in progress.
 
 ## Phase 5: Editorial desk orchestration
 

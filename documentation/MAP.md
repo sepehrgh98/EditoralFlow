@@ -2,7 +2,7 @@
 title: Documentation map
 summary: Start here. Index of all EditoralFlow documentation for humans and AI agents, plus the rules for keeping it current.
 status: current
-updated: 2026-11-29
+updated: 2026-11-30
 ---
 
 # Documentation map
@@ -49,6 +49,9 @@ Start here. Every documentation file is listed below with what it answers. Files
 | [0021](decisions/0021-provisional-bm25-minilm-default.md) | Provisional BM25 and MiniLM default | superseded by 0023 |
 | [0022](decisions/0022-sampled-retrieval-gate.md) | Sampled retrieval gate for pull requests | accepted |
 | [0023](decisions/0023-bm25-minilm-retrieval-default.md) | Confirm BM25 and MiniLM as the retrieval default | accepted |
+| [0024](decisions/0024-self-correcting-claim-loop.md) | Self-correcting claim loop | accepted |
+| [0025](decisions/0025-stated-confidence-and-review-threshold.md) | Stated confidence and review threshold | accepted |
+| [0026](decisions/0026-budgeted-sentence-context.md) | Budgeted sentence context | accepted |
 
 ### Phases
 
@@ -59,6 +62,7 @@ Start here. Every documentation file is listed below with what it answers. Files
 | 1.5 LangSmith tracing | [phase-1.5-langsmith-tracing.md](phases/phase-1.5-langsmith-tracing.md) | done |
 | 2 Evaluation harness | [phase-2-evaluation-harness.md](phases/phase-2-evaluation-harness.md) | complete |
 | 3 Smarter search and a confident checker | [phase-3-hybrid-retrieval.md](phases/phase-3-hybrid-retrieval.md) | merged, verdict comparison pending |
+| 4 Self-correcting verification | [phase-4-self-correcting-verification.md](phases/phase-4-self-correcting-verification.md) | agreed, in progress |
 
 ## Status values
 
