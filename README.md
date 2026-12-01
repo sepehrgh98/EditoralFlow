@@ -178,6 +178,8 @@ The latest local smoke test retrieved document `27768226` at rank 1 and returned
 
 Install SciFact with `make data` before running the evaluations. Model-based stages use the provider set by `LLM_PROVIDER` (local Ollama by default; the committed baseline used `anthropic`). Each run records its estimated cost.
 
+Run the standalone assistant evaluation from `backend/` with `LLM_PROVIDER=ollama uv run python -m evals run assistant`. It uses 20 questions on fixture reviews and papers. Each scorecard includes tool choice, citations, refusal and instruction-injection checks, plus cost per answer. The [first Ollama scorecard summary](documentation/phases/phase-6-mcp-and-assistant.md#assistant-evaluation) records the citation formatting failures.
+
 ```sh
 make eval-retrieval          # Full SciFact dev retrieval, no model needed
 make eval-ablation           # All six retrieval configurations (local, no LLM)

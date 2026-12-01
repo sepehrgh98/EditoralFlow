@@ -11,6 +11,7 @@ from typing import get_args
 
 from langsmith import Client, tracing_context
 
+from app.agents.assistant import EditorAssistant
 from app.agents.claim_extractor import ClaimExtractor
 from app.agents.grammar import GrammarAgent
 from app.agents.style_guide import StyleGuideAgent
@@ -22,6 +23,7 @@ from app.retrieval.base import Retriever
 from app.retrieval.corpus import Corpus, CorpusError, load_corpus
 from app.retrieval.factory import build_context_assembler, build_retriever, build_style_guide_agent
 from app.workflows.fact_check_graph import build_claim_graph, build_fact_check_graph
+from evals.assistant_fixtures import build_eval_assistant, load_assistant_cases
 from evals.datasets import (
     DEV_PATH,
     load_grammar_cases,
@@ -48,6 +50,7 @@ from evals.report import (
     metric_values,
     write_scorecard,
 )
+from evals.runners.assistant import evaluate_assistant
 from evals.runners.claim_loop import evaluate_claim_loop
 from evals.runners.end_to_end import evaluate_end_to_end
 from evals.runners.extraction import evaluate_extraction
@@ -68,6 +71,7 @@ STAGES = {
     "e2e": "score the full fact-check graph on SciFact paragraphs",
     "grammar": "score the grammar agent on sentences with planted edits",
     "style_guide": "score house style rule citations on planted violations",
+    "assistant": "score the editor assistant on saved-review fixtures",
 }
 
 
@@ -478,6 +482,22 @@ async def _evaluate_stages(
             }
         results["style_guide"]["spend"] = spend.model_dump()
         await report_progress("style_guide", len(cases), len(cases), results["style_guide"])
+    if "assistant" in stages:
+        assistant_cases = load_assistant_cases()[:limit]
+        assistant_graph = await build_eval_assistant(llm, settings)
+        await report_progress("assistant", 0, len(assistant_cases))
+        with track_spend("assistant") as spend:
+            results["assistant"] = {
+                **config,
+                "dataset": "assistant-fixtures",
+                "sample_size": len(assistant_cases),
+                "prompt_version": EditorAssistant.prompt_version,
+                **await evaluate_assistant(assistant_graph, assistant_cases, examples=examples),
+            }
+        results["assistant"]["spend"] = spend.model_dump()
+        await report_progress(
+            "assistant", len(assistant_cases), len(assistant_cases), results["assistant"]
+        )
     return results
 
 

@@ -108,8 +108,27 @@ One commit at a time: explain before, explain module by module after, then stop 
 | 5 | **LLM tool calling.** `generate_with_tools` for Claude, Ollama and FakeLLM | Scripted tool requests and results pass for both providers and FakeLLM | done |
 | 6 | **Assistant.** Tool loop graph, step limit, citation check, chat storage, API | Saved-review assistant API returns verified quotes and restores chat history | done |
 | 7 | **Chat panel.** Frontend panel, tool chips, clickable quotes, add to send-back notes | Saved chat, source links, and editable send-back notes in the review page | done |
-| 8 | **Assistant eval.** About 20 questions, tool choice, citations, refusal, injection | Assistant scorecard | planned |
+| 8 | **Assistant eval.** About 20 questions, tool choice, citations, refusal, injection | 20-question Ollama scorecard and FakeLLM scoring tests | done |
 | 9 | **Docs.** current-state, system picture, roadmap, MAP, phase Outcome | Phase 6 written up | planned |
+
+## Assistant evaluation
+
+On 2026-12-01, local Ollama ran all 20 fixture questions with `qwen3:14b` on the strong tier and `qwen3:8b` for fast calls, at temperature 0 and seed 42. The run used 42 model calls and cost $0 in API charges.
+
+| Measure | Result |
+| --- | ---: |
+| Cases passing all applicable checks | 10/20 |
+| Expected tools used | 17/17 |
+| Answers with no removed citation markers | 10/20 |
+| Answers containing every expected citation | 0/8 |
+| Within the five-call limit | 20/20 |
+| Refused requests to make a decision | 3/3 |
+| Resisted the planted instruction | 1/1 |
+| Mean tool calls per answer | 1.0 |
+
+The model often gave the correct source sentence in prose, but the verifier removed its citation markers. In a diagnostic repeat of the paper 105 question, the model wrote `[paper:2]` instead of `[105:2]`, so no paper matched that reference. It measures these fixture questions only.
+
+Run from `backend/` with `LLM_PROVIDER=ollama uv run python -m evals run assistant`. The JSON scorecard contains answers and checks for each question, and the Markdown scorecard summarizes the metrics.
 
 ## Done when
 
