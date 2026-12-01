@@ -11,11 +11,11 @@ Paste a draft to get grammar and style feedback. Turn on fact-checking to see wh
 | Feature | What you get |
 | --- | --- |
 | **Review a draft** | Grammar and style scores, issue lists, and summaries from two agents running in parallel. |
-| **Check factual claims** | Verdicts grounded in SciFact abstracts. The verifier cites the source sentences it used and abstains when the evidence is insufficient. |
+| **Check factual claims** | Verdicts grounded in SciFact abstracts. The verifier cites exact source sentences and flags claims for review when the evidence falls short. |
 | **Compare retrieval modes** | Switch between BM25, vector search, hybrid search, and reranked variants. The default uses BM25 to find candidates and MiniLM to rerank them. |
 | **Inspect evaluations** | Run smoke tests and full evaluations from the local Evaluation tab. Inspect results, download scorecards, and track estimated model spend. |
 
-**Phase 3 is merged.** On SciFact dev, the default retrieved **89.07% recall@3**, up from **85.15%** for BM25 alone. The paid Claude verdict comparison remains deferred. [Retrieval ablation](#phase-3-retrieval-ablation)
+**Phase 3 is merged.** On SciFact dev, the default retrieved **89.07% recall@3**, up from **85.15%** for BM25 alone. The verification loop and review badge are implemented on `phase-4`. The dev-100 comparison and confidence cutoff are pending. [Retrieval ablation](#phase-3-retrieval-ablation) · [Phase 4 status](#phase-4-verification-ablation)
 
 ## How it works
 
@@ -27,11 +27,18 @@ flowchart LR
     Graph --> Style["Style agent"]
     Graph --> Claims["Claim extraction (optional)"]
     Claims --> Search["Search SciFact abstracts"]
-    Search --> Verify["Verify and cite sentences"]
+    Search --> Assemble["Select relevant sentences"]
+    Assemble --> Verify["Verify and cite sentences"]
+    Verify --> Proof["Check cited proof"]
+    Proof -->|Weak evidence, retry available| Rewrite["Rewrite search queries"]
+    Rewrite --> Search
+    Proof -->|Finish| Gate["Return verdict and review flag"]
     Grammar --> Review["Review results"]
     Style --> Review
-    Verify --> Review
+    Gate --> Review
 ```
+
+The fact-checker searches five papers by default and selects the most relevant sentences plus nearby context. Every quote comes from its original paper and sentence index. A second model checks whether the quotes justify the verdict. If the proof fails, or search finds little relevant evidence and the checker abstains, the workflow rewrites the search and tries once more. Claims whose evidence still falls short display **Needs review**.
 
 Run the review models locally with Ollama or configure Claude. The backend records model latency, token usage, and estimated cost. Fact-checking is also available through `POST /fact-check`.
 
@@ -88,7 +95,7 @@ npm run dev
 
 ### Fact-check an article through the API
 
-Open http://localhost:8000/docs and try `POST /fact-check` with `{"article":"Your draft here."}`. The response includes each claim's verdict, any cited SciFact sentences, and counts by verdict.
+Open http://localhost:8000/docs and try `POST /fact-check` with `{"article":"Your draft here."}`. The response includes each claim's verdict, any cited SciFact sentences, the verifier's confidence, a review flag, and the retry count. It also gives counts by verdict.
 
 If the corpus is missing, `POST /fact-check` returns 503 with setup instructions and grammar and style review remain available. To include fact-checking in `POST /review`, set `REVIEW_INCLUDE_FACT_CHECK=true` and restart. The review then shows highlighted claims and citations alongside grammar and style. With that flag enabled the server requires a loadable corpus at startup.
 
@@ -110,6 +117,10 @@ All settings are listed with defaults in [`backend/.env.example`](backend/.env.e
 | Setting | Default | Meaning |
 | --- | --- | --- |
 | `RETRIEVER` | `bm25_rerank` | Search mode for fact-checking and evaluations |
+| `FACT_CHECK_TOP_K` | `5` | Maximum papers considered per claim |
+| `CONTEXT_TOKEN_BUDGET` | `4096` | Budget for rendered evidence, conservatively estimated using UTF-8 bytes |
+| `MAX_RETRIES` | `1` | Maximum retry rounds per claim, with two rewritten queries per round |
+| `CONFIDENCE_THRESHOLD` | Unset | Optional cutoff below which a claim is flagged for review |
 | `LLM_PROVIDER` | `ollama` | `ollama` (local, free) or `anthropic` (Claude, paid) |
 | `OLLAMA_FAST_MODEL` | `qwen3:8b` | Local model for the agents |
 | `OLLAMA_THINK` | `false` | Let the model reason first: slower, sometimes better |
@@ -169,8 +180,6 @@ make eval-compare            # Compare the latest scorecard with the saved basel
 
 The verification loop stage checks the fixed SciFact dev-100 claims and reports accuracy at each confidence cutoff, calibration, retries, critic rejections, review flags, and time and estimated cost per claim. Run it alone from `backend/` with `uv run --extra embeddings python -m evals run claim_loop`.
 
-To compare the four Phase 4 variants, add `--ablation` to that command. It uses the configured LLM provider and writes a comparison table plus per-variant JSON and Markdown scorecards. Use `--ablation-row base|context|self-check|retry` to run a single variant, and `--ablation-dir PATH` to resume with the same settings, data and commit. The measured comparison is pending.
-
 With the local backend running via `make dev`, open the **Evaluation** tab in the frontend to start a smoke test or full run, follow progress, and inspect saved runs. A stopped run keeps scores for completed stages. The tab provides JSON and Markdown downloads.
 
 CLI runs write JSON and Markdown scorecards under `backend/evals/results/`. The committed baseline is [backend/evals/baseline.json](backend/evals/baseline.json). Pull requests targeting `main` check the BM25 + MiniLM default on a [fixed 50-claim sample](backend/evals/retrieval_ci_baseline.json). A manual CI run compares all 300 claims against [the full retrieval baseline](backend/evals/retrieval_baseline.json). [Phase 2 evaluation design](documentation/phases/phase-2-evaluation-harness.md)
@@ -207,6 +216,23 @@ Run `make embed` against the local Qdrant service, then `make eval-ablation`. Ea
 | Hybrid + BGE Base reranker | 74.4% | 87.7% | 96.1% | 0.8379 | 1,935.7 ms |
 
 BM25 + MiniLM is the fastest option within one percentage point of the best recall@3. Times are means on the development Mac with Docker Qdrant. They include query embedding, search and reranking where applicable. Model loading and corpus indexing are outside the timed calls. BGE Base was measured with one CPU thread and cooldowns excluded from timing. The paid Claude dev-100 verdict comparison remains pending.
+
+### Phase 4 verification ablation
+
+The comparison runs the same dev-100 claims four ways. Base uses three full abstracts and prompt v2. The next version adds five-paper retrieval, budgeted sentences, and prompt v3. The final two versions add the citation critic and then the single retry.
+
+From `backend/`, run one version and then resume the comparison in the same directory.
+
+```sh
+uv run --extra embeddings python -m evals run claim_loop --ablation \
+  --ablation-dir evals/results/phase-4-dev100 --ablation-row base
+uv run --extra embeddings python -m evals run claim_loop --ablation \
+  --ablation-dir evals/results/phase-4-dev100
+```
+
+The second command runs all unfinished versions. The runner uses the configured LLM provider and writes JSON and Markdown scorecards plus `comparison.md`. It reuses completed rows when the data, settings, and Git revision match. With `LLM_PROVIDER=anthropic`, these runs incur model charges.
+
+Dev-100 measurements are deferred. The results will determine whether the full loop improves accuracy without increasing verdicts that flip between supported and contradicted, and will inform the default confidence cutoff and new baseline. [Phase 4 outcome](documentation/phases/phase-4-self-correcting-verification.md#outcome)
 
 ## Testing
 

@@ -60,10 +60,10 @@ The MVP ends at Phase 2. Each later stage starts only when the previous one pass
 ## Phase 4: Self-correcting verification
 
 - **Goal:** fewer wrong verdicts, and honest abstention.
-- **Scope:** query rewriting and a second retrieval round; a token-budgeted context assembler; a confidence threshold for "can't tell"; a citation guard rejecting quotes not found word for word; a check for verdicts the evidence doesn't support.
-- **Design:** [phases/phase-4-self-correcting-verification.md](../phases/phase-4-self-correcting-verification.md). Agreed refinements: the citation guard is already covered by ADR 0008, so a self-check of whether cited sentences prove the verdict replaces it; one retry max; stated confidence with measured calibration; human review stays in Phase 5 (ADRs 0024-0026).
-- **Done when:** the eval shows the accuracy vs. abstention trade-off curve and the chosen operating point.
-- **Status:** design agreed (2026-11-30); implementation in progress.
+- **Scope:** budgeted sentence context, verifier confidence, a check that the cited sentences justify the verdict, one rewritten-search retry, and a flag for claims that need review.
+- **Design and outcome:** [Phase 4 design](../phases/phase-4-self-correcting-verification.md). Citations use original paper and sentence indices ([ADR 0008](../decisions/0008-citations-by-sentence-number.md)). The bounded loop, stated confidence, and sentence budget follow ADRs 0024–0026. Phase 5 adds the human review workflow.
+- **Done when:** the dev-100 comparison shows that the full loop improves accuracy without raising flip rate, the measured accuracy versus coverage curve supports a default cutoff, the baseline is recorded, and flagged claims are visible in Review.
+- **Status:** the loop, eval runner, and review badges are implemented on `phase-4`. Dev-100 measurements are deferred, so the cutoff, baseline, and accuracy gate remain open.
 
 ## Phase 5: Editorial desk orchestration
 

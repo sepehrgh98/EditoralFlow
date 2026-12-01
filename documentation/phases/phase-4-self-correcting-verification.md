@@ -1,6 +1,6 @@
 ---
 title: Phase 4 design - Self-correcting verification
-summary: Each claim branch becomes a loop - budgeted sentence context, verifier with confidence, a self-check of the cited proof, one query-rewrite retry - ending in a confidence gate that flags claims for review; proven with an ablation and an accuracy vs. coverage curve.
+summary: Each claim branch becomes a loop - budgeted sentence context, verifier with confidence, a self-check of the cited proof, one query-rewrite retry - ending in a confidence gate that flags claims for review; to be measured with an ablation and an accuracy vs. coverage curve.
 status: agreed
 updated: 2026-11-30
 ---
@@ -62,8 +62,8 @@ Ablation on dev-100, one piece added at a time:
 
 | Version | On | Accuracy | Flip rate | Abstention | Needs review | Cost / claim | Time / claim |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Base | Today's checker (prompt v2, BM25 + MiniLM). Also the "before" number that the Phase 3 verdict comparison would have given | | | | | | |
-| + context | Budgeted sentences from 5 papers | | | | | | |
+| Base | Historical checker using three full abstracts, prompt v2, and BM25 + MiniLM | | | | | | |
+| + context | Budgeted sentences from 5 papers and prompt v3 | | | | | | |
 | + self-check | Critic, no retry | | | | | | |
 | + retry | The full loop | | | | | | |
 
@@ -102,7 +102,7 @@ Unit tests use FakeLLM scripted answers to drive every route of the loop (pass, 
 
 ## Commit plan
 
-One commit at a time: explain before, explain module by module after, then stop for the owner's go.
+Present the design and wait for the owner’s approval before starting each commit. After committing, explain what changed module by module and pause.
 
 | # | Commit | Visible result | Status |
 | --- | --- | --- | --- |
@@ -113,7 +113,7 @@ One commit at a time: explain before, explain module by module after, then stop 
 | 5 | **Eval additions.** Curve, calibration, retry, critic and needs-review rates on the scorecard | `make eval` shows the new metrics | done |
 | 6 | **Ablation.** `--ablation` steps, dev-100 runs (cost confirmed first) | Filled ablation table | runner done, dev-100 runs deferred |
 | 7 | **Threshold, badge, baseline.** Pick the operating point from the curve, frontend badge, new baseline | Flagged claims marked in the UI | badge done, threshold and baseline deferred |
-| 8 | **Docs.** current-state, roadmap, MAP, README results, phase Outcome | Phase 4 written up | planned |
+| 8 | **Docs.** current-state, roadmap, MAP, README results, phase Outcome | Implementation and remaining measurement gate documented | done |
 
 The context assembler uses one token per UTF-8 byte as a conservative, provider-independent estimate for the rendered source block. The default budget is 4,096, including source titles, numbering and line breaks. The assembly span records the rendered block and maps its numbers to corpus document IDs and zero-based sentence indices.
 
@@ -138,4 +138,8 @@ The Review UI displays a **Needs review** badge on flagged draft highlights, cla
 
 ## Outcome
 
-To be filled in when the phase ends.
+The verification workflow, eval runner, review badges, and documentation are in place on `phase-4`. Each claim gets sentence-level evidence from up to five papers, exact corpus citations, and a verifier confidence score. The critic checks the cited proof, and the graph can retry once with two rewritten searches. Review shows **Needs review** when the final gate flags a claim.
+
+The eval runner produces accuracy versus coverage, confidence calibration, retry and rejection rates, review flags, latency, and estimated cost. Scripted FakeLLM tests exercise the loop and all four ablation versions. Completed ablation rows can be reused when a run resumes. See the [README commands](../../README.md#phase-4-verification-ablation).
+
+**Phase 4 remains open.** Real dev-100 runs were deferred at the owner’s request. The results table is blank, the default confidence cutoff is unset, and the committed baseline is still the Phase 2 baseline. Once measurements are available, compare the full loop with Base on accuracy and flip rate, record the evidence for the chosen cutoff, and update the baseline.
