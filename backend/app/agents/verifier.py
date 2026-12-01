@@ -39,6 +39,7 @@ class VerifyResult:
     verdict: Verdict
     confidence: float
     usage: Usage | None  # None when no model call was needed
+    stated_prediction: tuple[Label, float] | None = None
 
 
 class Verifier(BaseAgent[VerifierAnswer]):
@@ -63,7 +64,12 @@ class Verifier(BaseAgent[VerifierAnswer]):
         answer = response.content
         verdict = self._guard(answer, sources)
         confidence = answer.confidence if verdict.label == answer.label else 0.0
-        return VerifyResult(verdict=verdict, confidence=confidence, usage=response.usage)
+        return VerifyResult(
+            verdict=verdict,
+            confidence=confidence,
+            usage=response.usage,
+            stated_prediction=(answer.label, answer.confidence),
+        )
 
     @staticmethod
     def _guard(answer: VerifierAnswer, sources: NumberedSources) -> Verdict:

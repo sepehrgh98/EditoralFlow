@@ -6,7 +6,7 @@ from typing import Annotated, TypedDict
 from app.agents.context import NumberedSources
 from app.agents.critic import CriticAnswer
 from app.llm.base import Usage
-from app.models.fact_check import Claim, ClaimResult, FactCheckResponse
+from app.models.fact_check import Claim, ClaimResult, FactCheckResponse, Label
 from app.retrieval.base import Passage
 
 
@@ -44,6 +44,11 @@ class ClaimOutput(TypedDict):
 
     results: Annotated[list[ClaimResult], operator.add]
     usage: Annotated[list[Usage], operator.add]
+    verified: ClaimResult
+    stated_prediction: tuple[Label, float] | None
+    evidence_passed: bool
+    critic_checks: Annotated[int, operator.add]
+    critic_rejections: Annotated[int, operator.add]
 
 
 class ClaimState(ClaimInput, ClaimOutput):
@@ -51,7 +56,6 @@ class ClaimState(ClaimInput, ClaimOutput):
     retries: int
     rewritten_queries: list[str]
     context: NumberedSources
-    verified: ClaimResult
     critique: CriticAnswer | None
 
 
@@ -64,5 +68,9 @@ class ClaimUpdate(TypedDict, total=False):
     context: NumberedSources
     verified: ClaimResult
     critique: CriticAnswer | None
+    stated_prediction: tuple[Label, float] | None
+    evidence_passed: bool
+    critic_checks: int
+    critic_rejections: int
     results: list[ClaimResult]
     usage: list[Usage]

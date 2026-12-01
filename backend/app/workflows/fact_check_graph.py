@@ -47,21 +47,22 @@ DEFAULT_MAX_CONCURRENCY = 4
 type FactCheckGraph = CompiledStateGraph[FactCheckState, None, FactCheckInput, FactCheckState]
 
 
-def build_fact_check_graph(
+type ClaimGraph = CompiledStateGraph[ClaimState, None, ClaimInput, ClaimOutput]
+
+
+def build_claim_graph(
     llm: LLMClient,
     retriever: Retriever,
     *,
     top_k: int = DEFAULT_FACT_CHECK_TOP_K,
     context_assembler: ContextAssembler | None = None,
-    max_claims: int = DEFAULT_MAX_CLAIMS,
     max_retries: int = DEFAULT_MAX_RETRIES,
     reranker_relevance_threshold: float = DEFAULT_RERANKER_RELEVANCE_THRESHOLD,
     confidence_threshold: float | None = None,
-) -> FactCheckGraph:
-    """Build and compile the graph once; it can then run any number of fact-checks."""
+) -> ClaimGraph:
+    """Compile the evidence and verdict workflow for one already-extracted claim."""
     if max_retries not in (0, 1):
         raise ValueError("max_retries must be zero or one")
-    extractor = ClaimExtractor(llm, max_claims=max_claims)
     verifier = Verifier(llm)
     critic = ProofCritic(llm)
     rewriter = QueryRewriter(llm)
@@ -149,7 +150,11 @@ def build_fact_check_graph(
             confidence=checked.confidence,
             retrieved_doc_ids=[p.document.doc_id for p in passages],
         )
-        return {"verified": result, "usage": [checked.usage] if checked.usage else []}
+        return {
+            "verified": result,
+            "stated_prediction": checked.stated_prediction,
+            "usage": [checked.usage] if checked.usage else [],
+        }
 
     async def self_check(state: ClaimState) -> ClaimUpdate:
         verified = state["verified"]
@@ -171,6 +176,8 @@ def build_fact_check_graph(
             run.add_outputs(checked.content.model_dump(mode="json"))
             return {
                 "critique": checked.content,
+                "critic_checks": 1,
+                "critic_rejections": int(not checked.content.holds),
                 "usage": [checked.usage],
             }
 
@@ -210,6 +217,7 @@ def build_fact_check_graph(
     def finalize(state: ClaimState) -> ClaimUpdate:
         verified = state["verified"]
         reason = evidence_failure(state)
+        evidence_passed = reason is None
         if (
             reason is None
             and confidence_threshold is not None
@@ -235,7 +243,7 @@ def build_fact_check_graph(
             },
         ) as run:
             run.add_outputs(result.model_dump(mode="json"))
-        return {"results": [result]}
+        return {"results": [result], "evidence_passed": evidence_passed}
 
     check_claim = StateGraph(ClaimState, input_schema=ClaimInput, output_schema=ClaimOutput)
     check_claim.add_node("retrieve", retrieve)
@@ -252,6 +260,32 @@ def build_fact_check_graph(
     check_claim.add_edge("rewrite", "retrieve")
     check_claim.add_edge("finalize", END)
 
+    return check_claim.compile()
+
+
+def build_fact_check_graph(
+    llm: LLMClient,
+    retriever: Retriever,
+    *,
+    top_k: int = DEFAULT_FACT_CHECK_TOP_K,
+    context_assembler: ContextAssembler | None = None,
+    max_claims: int = DEFAULT_MAX_CLAIMS,
+    max_retries: int = DEFAULT_MAX_RETRIES,
+    reranker_relevance_threshold: float = DEFAULT_RERANKER_RELEVANCE_THRESHOLD,
+    confidence_threshold: float | None = None,
+) -> FactCheckGraph:
+    """Compile claim extraction, claim checking and result collection."""
+    extractor = ClaimExtractor(llm, max_claims=max_claims)
+    check_claim = build_claim_graph(
+        llm,
+        retriever,
+        top_k=top_k,
+        context_assembler=context_assembler,
+        max_retries=max_retries,
+        reranker_relevance_threshold=reranker_relevance_threshold,
+        confidence_threshold=confidence_threshold,
+    )
+
     # --- the whole draft ---
     async def extract_claims(state: FactCheckState) -> FactCheckUpdate:
         extracted = await extractor.extract(state["article"])
@@ -266,7 +300,7 @@ def build_fact_check_graph(
 
     graph = StateGraph(FactCheckState, input_schema=FactCheckInput)
     graph.add_node("extract_claims", extract_claims)
-    graph.add_node("check_claim", check_claim.compile())
+    graph.add_node("check_claim", check_claim)
     graph.add_node("collect", collect)
     graph.add_edge(START, "extract_claims")
     graph.add_conditional_edges("extract_claims", send_each_claim, ["check_claim", "collect"])
