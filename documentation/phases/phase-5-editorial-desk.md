@@ -119,7 +119,7 @@ One commit at a time: explain before, explain module by module after, then stop 
 
 | # | Commit | Visible result | Status |
 | --- | --- | --- | --- |
-| 1 | **Postgres and job tables.** Compose service, tables for reviews, versions and decisions, settings | Tables created on startup; repository tests | planned |
+| 1 | **Postgres and job tables.** Compose service, tables for reviews, versions and decisions, settings | Tables created on startup; repository tests | done |
 | 2 | **Checkpointer and worker.** Postgres checkpointer, background worker with statuses and concurrency limit, resume on startup | A job moves Queued → Running → Done in tests | planned |
 | 3 | **Jobs API.** `POST /reviews`, `GET /reviews/{id}`, `GET /reviews`; quick mode kept | Create a review and poll its status | planned |
 | 4 | **Retries and partial failure.** RetryPolicy per node; failed helper marked, review continues | Test: style fails, review still completes | planned |

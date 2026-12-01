@@ -1,11 +1,11 @@
-.PHONY: start stop restart rebuild logs ps dev data embed install hooks lint format typecheck test test-live check eval-retrieval eval-ablation eval eval-compare
+.PHONY: start stop restart rebuild logs ps dev data embed install hooks lint format typecheck test test-live test-integration check eval-retrieval eval-ablation eval eval-compare
 
 # --- Docker ---
 start:
 	docker compose up -d backend
 
 stop:
-	docker compose stop backend qdrant
+	docker compose stop backend qdrant postgres
 
 restart:
 	docker compose restart backend
@@ -47,6 +47,9 @@ test:
 # Calls the real model from your settings (Ollama: free). Not run by check or CI.
 test-live:
 	uv run --extra embeddings pytest -m live -v
+
+test-integration:
+	uv run pytest -m integration
 
 # Turn on the pre-commit checks for this clone (once)
 hooks:

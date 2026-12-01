@@ -1,0 +1,33 @@
+CREATE TABLE IF NOT EXISTS reviews (
+    id uuid PRIMARY KEY,
+    status text NOT NULL CHECK (
+        status IN ('queued', 'running', 'waiting_for_editor', 'revising', 'approved', 'rejected', 'failed')
+    ),
+    current_version integer NOT NULL CHECK (current_version > 0),
+    created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS review_versions (
+    review_id uuid NOT NULL REFERENCES reviews (id),
+    version integer NOT NULL CHECK (version > 0),
+    text text NOT NULL CHECK (text ~ '[^[:space:]]'),
+    created_by text NOT NULL CHECK (created_by IN ('writer', 'ai')),
+    created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (review_id, version)
+);
+
+CREATE TABLE IF NOT EXISTS editor_decisions (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    review_id uuid NOT NULL,
+    version integer NOT NULL,
+    action text NOT NULL CHECK (action IN ('approve', 'send_back', 'reject')),
+    overrides jsonb NOT NULL DEFAULT '[]'::jsonb,
+    notes text,
+    editor_name text NOT NULL CHECK (editor_name ~ '[^[:space:]]'),
+    created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (review_id, version) REFERENCES review_versions (review_id, version)
+);
+
+CREATE INDEX IF NOT EXISTS reviews_status_idx ON reviews (status);
+CREATE INDEX IF NOT EXISTS editor_decisions_review_id_idx ON editor_decisions (review_id, id);

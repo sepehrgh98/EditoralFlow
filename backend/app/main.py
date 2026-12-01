@@ -19,6 +19,7 @@ from app.llm.base import LLMClient
 from app.llm.factory import build_llm_client
 from app.retrieval.corpus import CorpusError
 from app.retrieval.factory import build_context_assembler, build_retriever
+from app.storage.reviews import ReviewRepository
 from app.workflows.fact_check_graph import FactCheckGraph, build_fact_check_graph
 from app.workflows.review_graph import build_review_graph
 
@@ -51,6 +52,12 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None) -
         client = llm or build_llm_client(settings)
 
         async with AsyncExitStack() as resources:
+            review_repository = None
+            if settings.database_url:
+                review_repository = ReviewRepository(settings.database_url.get_secret_value())
+                await review_repository.initialize()
+            app.state.review_repository = review_repository
+
             fact_check_graph: FactCheckGraph | None = None
             fact_check_error = ""
             try:

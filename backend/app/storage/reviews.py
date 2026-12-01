@@ -1,0 +1,104 @@
+"""Postgres storage for durable review jobs and draft versions."""
+
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
+from typing import Literal, LiteralString, cast
+from uuid import UUID, uuid4
+
+from psycopg import AsyncConnection, sql
+from psycopg.rows import class_row
+
+_SCHEMA_PATH = Path(__file__).with_name("review_schema.sql")
+# Serialize schema initialization across app instances on the same database.
+_SCHEMA_LOCK = 46991
+
+type ReviewStatus = Literal[
+    "queued", "running", "waiting_for_editor", "revising", "approved", "rejected", "failed"
+]
+
+
+@dataclass(frozen=True)
+class ReviewJob:
+    id: UUID
+    status: ReviewStatus
+    current_version: int
+    created_at: datetime
+    updated_at: datetime
+
+
+@dataclass(frozen=True)
+class ReviewVersion:
+    review_id: UUID
+    version: int
+    text: str
+    created_by: Literal["writer", "ai"]
+    created_at: datetime
+
+
+class ReviewRepository:
+    def __init__(self, database_url: str) -> None:
+        self._database_url = database_url
+
+    async def initialize(self) -> None:
+        async with await AsyncConnection.connect(self._database_url, connect_timeout=5) as conn:
+            await conn.execute("SELECT pg_advisory_xact_lock(%s)", (_SCHEMA_LOCK,))
+            # The schema is checked-in SQL, with no runtime inputs interpolated.
+            schema = cast(LiteralString, _SCHEMA_PATH.read_text(encoding="utf-8"))
+            await conn.execute(sql.SQL(schema))
+
+    async def create_review(self, text: str) -> ReviewJob:
+        if not text.strip():
+            raise ValueError("Review text must not be blank.")
+
+        review_id = uuid4()
+        async with (
+            await AsyncConnection.connect(self._database_url, connect_timeout=5) as conn,
+            conn.cursor(row_factory=class_row(ReviewJob)) as cursor,
+        ):
+            await cursor.execute(
+                """
+                INSERT INTO reviews (id, status, current_version)
+                VALUES (%s, 'queued', 1)
+                RETURNING id, status, current_version, created_at, updated_at
+                """,
+                (review_id,),
+            )
+            job = await cursor.fetchone()
+            assert job is not None
+            await conn.execute(
+                """
+                INSERT INTO review_versions (review_id, version, text, created_by)
+                VALUES (%s, 1, %s, 'writer')
+                """,
+                (review_id, text),
+            )
+        return job
+
+    async def get_review(self, review_id: UUID) -> ReviewJob | None:
+        async with (
+            await AsyncConnection.connect(self._database_url, connect_timeout=5) as conn,
+            conn.cursor(row_factory=class_row(ReviewJob)) as cursor,
+        ):
+            await cursor.execute(
+                """
+                SELECT id, status, current_version, created_at, updated_at
+                FROM reviews WHERE id = %s
+                """,
+                (review_id,),
+            )
+            return await cursor.fetchone()
+
+    async def list_versions(self, review_id: UUID) -> list[ReviewVersion]:
+        async with (
+            await AsyncConnection.connect(self._database_url, connect_timeout=5) as conn,
+            conn.cursor(row_factory=class_row(ReviewVersion)) as cursor,
+        ):
+            await cursor.execute(
+                """
+                SELECT review_id, version, text, created_by, created_at
+                FROM review_versions WHERE review_id = %s ORDER BY version
+                """,
+                (review_id,),
+            )
+            return await cursor.fetchall()
