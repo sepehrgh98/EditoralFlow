@@ -9,6 +9,7 @@ const verdicts = {
 type VerdictLabel = keyof typeof verdicts;
 
 type ClaimResult = {
+  needs_review?: boolean;
   claim: { id: string; text: string; source_sentence: string };
   verdict: {
     label: VerdictLabel;
@@ -93,6 +94,8 @@ export function FactCheckResults({
             if (labels.length === 0) {
               return <span key={start}>{text}</span>;
             }
+            const needsReview = claims.some((claim) => claim.needs_review === true);
+            const verdictLabels = labels.map((label) => verdicts[label].label).join(", ");
             const color = labels.length === 1
               ? verdicts[labels[0]].color
               : "bg-sky-400/20 text-sky-100";
@@ -100,13 +103,14 @@ export function FactCheckResults({
               <button
                 key={start}
                 type="button"
-                aria-label={`${text} — ${labels.map((label) => verdicts[label].label).join(", ")}`}
+                aria-label={`${text} — ${verdictLabels}${needsReview ? ", Needs review" : ""}`}
                 aria-controls="claim-evidence"
                 aria-pressed={claims.some((claim) => claim === selection?.active)}
                 onClick={() => openEvidence(claims)}
                 className={`inline whitespace-pre-wrap rounded text-left underline decoration-dotted underline-offset-4 hover:decoration-solid ${color}`}
               >
                 {text}
+                {needsReview && <NeedsReviewBadge />}
               </button>
             );
           })}
@@ -125,6 +129,7 @@ export function FactCheckResults({
                     className={`rounded px-2 py-1 text-left text-sm underline decoration-dotted ${verdicts[claim.verdict.label].color}`}
                   >
                     {claim.claim.text} · {verdicts[claim.verdict.label].label}
+                    {claim.needs_review === true && <NeedsReviewBadge />}
                   </button>
                 </li>
               ))}
@@ -160,6 +165,7 @@ export function FactCheckResults({
                     className="w-full rounded px-2 py-1 text-left text-sm hover:bg-white/10 aria-pressed:bg-white/10"
                   >
                     {claim.claim.text} · {verdicts[claim.verdict.label].label}
+                    {claim.needs_review === true && <NeedsReviewBadge />}
                   </button>
                 </li>
               ))}
@@ -183,12 +189,23 @@ export function FactCheckResults({
   );
 }
 
+function NeedsReviewBadge() {
+  return (
+    <span className="ml-2 inline-block rounded bg-amber-400/15 px-2 py-0.5 text-xs font-medium text-amber-200">
+      Needs review
+    </span>
+  );
+}
+
 function ClaimEvidence({ result }: { result: ClaimResult }) {
   const { claim, verdict } = result;
   const badge = verdicts[verdict.label];
   return (
     <div className="mt-4 space-y-3">
-      <span className={`rounded px-2 py-1 text-sm font-medium ${badge.color}`}>{badge.label}</span>
+      <div>
+        <span className={`rounded px-2 py-1 text-sm font-medium ${badge.color}`}>{badge.label}</span>
+        {result.needs_review === true && <NeedsReviewBadge />}
+      </div>
       <h3 className="font-semibold text-white">{claim.text}</h3>
       <p className="text-sm leading-6 text-zinc-300">{verdict.explanation}</p>
       {verdict.citations.map((citation) => (

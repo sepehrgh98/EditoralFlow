@@ -112,7 +112,7 @@ One commit at a time: explain before, explain module by module after, then stop 
 | 4 | **Retry loop.** `QueryRewriter`, RRF merge, conditional edge, retry bound | Tests for every route of the loop | done |
 | 5 | **Eval additions.** Curve, calibration, retry, critic and needs-review rates on the scorecard | `make eval` shows the new metrics | done |
 | 6 | **Ablation.** `--ablation` steps, dev-100 runs (cost confirmed first) | Filled ablation table | runner done, dev-100 runs deferred |
-| 7 | **Threshold, badge, baseline.** Pick the operating point from the curve, frontend badge, new baseline | Flagged claims marked in the UI | planned |
+| 7 | **Threshold, badge, baseline.** Pick the operating point from the curve, frontend badge, new baseline | Flagged claims marked in the UI | badge done, threshold and baseline deferred |
 | 8 | **Docs.** current-state, roadmap, MAP, README results, phase Outcome | Phase 4 written up | planned |
 
 The context assembler uses one token per UTF-8 byte as a conservative, provider-independent estimate for the rendered source block. The default budget is 4,096, including source titles, numbering and line breaks. The assembly span records the rendered block and maps its numbers to corpus document IDs and zero-based sentence indices.
@@ -126,6 +126,8 @@ The retry route uses the best raw sentence score from the original claim as its 
 The `claim_loop` evaluation uses the production per-claim graph directly on SciFact dev-100. The accuracy versus coverage curve sweeps observed confidence scores on decisive verdicts that passed the evidence checks, before applying the configured confidence cutoff. Calibration uses the last model answer per claim, including model abstentions and excluding attempts without a model answer. Critic rejection rate counts rejections across all critic calls. Both scorecard formats contain the curve and calibration bins.
 
 The ablation runner is implemented and tested with scripted answers. Base uses the archived prompt and answer format from verifier v2. The context row adds prompt v3 along with budgeted sentences from five papers, so its delta covers all three changes. The following rows add self-check and retry separately. Each finished variant is saved so later invocations can resume from the same directory. Real dev-100 measurements are deferred at the owner’s request.
+
+The Review UI displays a **Needs review** badge on flagged draft highlights, claim lists and selected claim evidence. The default confidence cutoff and new baseline remain pending until the measured dev-100 results are available.
 
 ## Done when
 

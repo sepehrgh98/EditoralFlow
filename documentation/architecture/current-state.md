@@ -7,7 +7,7 @@ updated: 2026-11-30
 
 # Current state
 
-Snapshot through Phase 4 commit 6, including the bounded verification loop, confidence evaluation and the verification ablation runner. The frontend offers one Review workflow for grammar and style. When fact-checking is enabled in review, it also displays highlighted draft sentences and citations. The API exposes standalone fact-checking through `POST /fact-check`.
+Snapshot through Phase 4 commit 7, including the bounded verification loop, confidence evaluation, verification ablation runner and review badges. The frontend offers one Review workflow for grammar and style. When fact-checking is enabled in review, it also displays highlighted draft sentences and citations. The API exposes standalone fact-checking through `POST /fact-check`.
 
 With LangSmith tracing enabled in the backend process, the graph run is named `EditoralFlow Review`. Traces include full inputs, outputs and error messages (ADR 0012), plus span metadata such as claim ID, retrieved documents, model, latency, verdict and citation IDs. Search, verification and structured model calls add child spans under the graph nodes.
 
@@ -105,7 +105,7 @@ If the critic rejects the proof, or the verifier abstains with empty or off-topi
 | `.pre-commit-config.yaml` | ruff check and format on changed backend files at each commit |
 | `backend/tests/test_live.py` | Live tests against the model in settings; marker `live`, skipped unless `make test-live` |
 | `frontend/src/app/page.tsx` | Sends the draft to the review API and displays scores, issues and optional fact-check evidence |
-| `frontend/src/app/fact-check.tsx` | Matches claim source sentences against the draft, highlights verdicts and shows evidence for matched and unmatched claims |
+| `frontend/src/app/fact-check.tsx` | Matches claim source sentences against the draft, highlights verdicts, shows evidence for matched and unmatched claims, and displays a Needs review badge when the API flags a claim |
 
 ## Known weaknesses
 
