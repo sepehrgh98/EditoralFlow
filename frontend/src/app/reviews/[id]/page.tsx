@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import ReviewsWorkspace from "../workspace";
-import { EditorPanel } from "../editor-panel";
+import { AssistantPanel } from "../assistant-panel";
+import { EditorPanel, type EditorPanelHandle } from "../editor-panel";
 import { reviewRequest, type DraftVersion, type ReviewDetail } from "../reviews-api";
 import { actionLabels, field, formattedDate, link, panel, StatusChip, verdictLabels } from "../review-ui";
 import { SavedReviewResults } from "../saved-results";
@@ -17,6 +18,7 @@ export default function SavedReviewPage() {
   const [review, setReview] = useState<ReviewDetail | null>(null);
   const [error, setError] = useState("");
   const [refresh, setRefresh] = useState(0);
+  const editorPanel = useRef<EditorPanelHandle>(null);
   const [selectedVersion, setSelectedVersion] = useState<number | null>(null);
 
   useEffect(() => {
@@ -109,7 +111,7 @@ export default function SavedReviewPage() {
 
           <div className="space-y-5">
             {job.status === "waiting_for_editor" && (
-              <EditorPanel key={`${job.id}:${job.current_version}`} id={job.id} version={job.current_version}
+              <EditorPanel ref={editorPanel} key={`${job.id}:${job.current_version}`} id={job.id} version={job.current_version}
                 claims={job.results?.fact_check_result?.results ?? []}
                 onDecision={(action) => {
                   setReview({ ...job, status: action === "send_back" ? "revising" : "running" });
@@ -125,6 +127,13 @@ export default function SavedReviewPage() {
               </p>
             )}
             {job.status === "failed" && <p role="alert" className={panel}>The background review failed.</p>}
+            <AssistantPanel
+              key={job.id}
+              reviewId={job.id}
+              onAddToNotes={job.status === "waiting_for_editor" && job.current_version < 4
+                ? (answer) => editorPanel.current?.appendRevisionNotes(answer)
+                : undefined}
+            />
             {job.results && <SavedReviewResults results={job.results} />}
           </div>
         </div>
