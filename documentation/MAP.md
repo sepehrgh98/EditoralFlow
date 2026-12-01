@@ -52,6 +52,9 @@ Start here. Every documentation file is listed below with what it answers. Files
 | [0024](decisions/0024-self-correcting-claim-loop.md) | Self-correcting claim loop | accepted |
 | [0025](decisions/0025-stated-confidence-and-review-threshold.md) | Stated confidence and review threshold | accepted |
 | [0026](decisions/0026-budgeted-sentence-context.md) | Budgeted sentence context | accepted |
+| [0027](decisions/0027-reviews-as-durable-jobs.md) | Reviews as durable jobs | accepted |
+| [0028](decisions/0028-editor-approval-with-interrupt-and-checkpointer.md) | Editor approval with interrupt and a Postgres checkpointer | accepted |
+| [0029](decisions/0029-house-style-guide-rag.md) | House style guide with retrieval and rule citations | accepted |
 
 ### Phases
 
@@ -63,6 +66,7 @@ Start here. Every documentation file is listed below with what it answers. Files
 | 2 Evaluation harness | [phase-2-evaluation-harness.md](phases/phase-2-evaluation-harness.md) | complete |
 | 3 Smarter search and a confident checker | [phase-3-hybrid-retrieval.md](phases/phase-3-hybrid-retrieval.md) | merged, verdict comparison pending |
 | 4 Self-correcting verification | [phase-4-self-correcting-verification.md](phases/phase-4-self-correcting-verification.md) | implementation documented, measurement gate pending |
+| 5 Editorial desk | [phase-5-editorial-desk.md](phases/phase-5-editorial-desk.md) | agreed, in progress |
 
 ## Status values
 

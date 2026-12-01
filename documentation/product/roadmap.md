@@ -69,7 +69,9 @@ The MVP ends at Phase 2. Each later stage starts only when the previous one pass
 
 - **Goal:** turn the fact-checker into the full editorial desk.
 - **Scope:** extend the LangGraph graph (in place since Phase 0) with style-guide (RAG) and duplicate agents; editor-in-chief step; Postgres checkpointing; retries per step; human approval pause and resume; revise loop.
+- **Design:** [phases/phase-5-editorial-desk.md](../phases/phase-5-editorial-desk.md). Agreed changes: reviews become durable jobs (basic job model moved here from Phase 7, which hardens it); the duplicate agent is dropped (no article archive); an own short house style guide with rule-ID citations; no logins until Phase 7 (ADRs 0027-0029).
 - **Done when:** a run killed mid-review resumes after restart; nothing is approved without the editor.
+- **Status:** design agreed (2026-11-30); implementation in progress.
 
 ## Phase 6: MCP server
 
@@ -109,5 +111,5 @@ Answered in the design discussion of the phase where they matter; each answer be
 | LLM choice for extraction vs. verification, monthly API budget | Phase 0–1 |
 | ~~Embeddings and reranker: hosted or local open model?~~ Local BGE Small and MiniLM ([ADR 0019](../decisions/0019-local-embedding-and-reranker-models.md)) | decided |
 | ~~Orchestration: LangGraph or hand-written state machine?~~ LangGraph from Phase 0 ([ADR 0003](../decisions/0003-langgraph-from-phase-0.md)) | decided |
-| Public style guide for the demo | Phase 5 |
+| ~~Public style guide for the demo~~ Own house style guide ([ADR 0029](../decisions/0029-house-style-guide-rag.md)) | decided |
 | Weekly time budget and MVP target date | Phase 0 |
