@@ -7,6 +7,7 @@ from app.core.config import Settings
 from app.retrieval.corpus import Corpus
 from evals import __main__ as cli
 from evals.datasets import SciFactClaim
+from evals.editor_overrides import EditorOverrideCase
 from evals.metrics import accuracy_coverage_curve, confidence_calibration
 from tests.fakes import FakeLLM
 
@@ -109,3 +110,48 @@ def test_calibration_handles_no_predictions_and_closed_upper_endpoint() -> None:
     assert ece == 1.0
     assert bins[9]["claims"] == 1
     assert confidence_calibration([])[0] is None
+
+
+async def test_claim_loop_scores_against_the_editor_label(
+    corpus: Corpus, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    case = EditorOverrideCase(
+        id="review:1:c1",
+        text="Statins reduce cardiovascular mortality.",
+        ai_label="supported",
+        label="contradicted",
+        reason="Editor's correction.",
+    )
+    overrides = tmp_path / "overrides.jsonl"
+    overrides.write_text(case.model_dump_json() + "\n", encoding="utf-8")
+    path = tmp_path / "scorecard.json"
+    settings = Settings(llm_provider="ollama", retriever="bm25")
+    llm = FakeLLM(
+        [
+            {
+                "label": "supported",
+                "sentence_numbers": [2],
+                "explanation": "Trial supports it.",
+                "confidence": 0.8,
+            },
+            {"holds": True, "reason": "The cited trial supports the claim."},
+        ]
+    )
+
+    def unexpected_scifact_load() -> None:
+        pytest.fail("The override evaluation should use the exported labels.")
+
+    monkeypatch.setattr(cli, "Settings", lambda **kwargs: settings)
+    monkeypatch.setattr(cli, "load_corpus", lambda path: corpus)
+    monkeypatch.setattr(cli, "load_scifact_dev", unexpected_scifact_load)
+    monkeypatch.setattr(cli, "build_llm_client", lambda settings: llm)
+
+    await cli.run_evaluation("claim_loop", None, False, output=path, overrides=overrides)
+
+    scorecard = json.loads(path.read_text(encoding="utf-8"))
+    [scored] = scorecard["cases"]
+    assert scorecard["dataset"] == "editor-overrides"
+    assert scored["claim_id"] == case.id
+    assert scored["gold_label"] == "contradicted"
+    assert scored["predicted_label"] == "supported"
+    assert scorecard["metrics"]["accuracy"] == 0.0

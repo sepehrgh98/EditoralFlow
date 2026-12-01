@@ -7,7 +7,9 @@ from contextlib import asynccontextmanager
 from qdrant_client import AsyncQdrantClient
 
 from app.agents.context import ContextAssembler
+from app.agents.style_guide import StyleGuideAgent, load_style_guide
 from app.core.config import Settings
+from app.llm.base import LLMClient
 from app.retrieval.base import Retriever
 from app.retrieval.bm25 import BM25Retriever
 from app.retrieval.corpus import Corpus, load_corpus
@@ -25,6 +27,13 @@ async def build_context_assembler(settings: Settings, retriever: Retriever) -> C
         else await asyncio.to_thread(CrossEncoderReranker, settings.reranker_model)
     )
     return ContextAssembler(reranker, settings.context_token_budget)
+
+
+async def build_style_guide_agent(settings: Settings, llm: LLMClient) -> StyleGuideAgent:
+    guide = load_style_guide()
+    reranker = await asyncio.to_thread(CrossEncoderReranker, settings.reranker_model)
+    retriever = RerankingRetriever(BM25Retriever(guide), reranker)
+    return StyleGuideAgent(llm, retriever, guide)
 
 
 @asynccontextmanager

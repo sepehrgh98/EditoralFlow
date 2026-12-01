@@ -15,6 +15,7 @@ from app.llm.base import (
     LLMError,
     LLMOutputError,
     LLMResponse,
+    LLMTransientError,
     ModelTier,
     Usage,
     log_usage,
@@ -117,18 +118,23 @@ class OllamaClient(LLMClient):
                 think=self._think,
             )
         except ConnectionError as exc:
-            raise LLMError(
+            raise LLMTransientError(
                 f"Ollama is not reachable at {self._host}. Is it running? (start the Ollama app "
                 "or run `ollama serve`)"
             ) from exc
         except httpx.TimeoutException as exc:
-            raise LLMError(f"Ollama call to {model} timed out") from exc
+            raise LLMTransientError(f"Ollama call to {model} timed out") from exc
         except ollama.ResponseError as exc:
             if exc.status_code == 404:
                 raise LLMError(
                     f"Model {model} is not downloaded. Run: ollama pull {model}"
                 ) from exc
-            raise LLMError(f"Ollama error {exc.status_code}: {exc.error}") from exc
+            error = (
+                LLMTransientError
+                if exc.status_code in (408, 429) or exc.status_code >= 500
+                else LLMError
+            )
+            raise error(f"Ollama error {exc.status_code}: {exc.error}") from exc
         latency_ms = (time.perf_counter() - start) * 1000
 
         if response.done_reason == "length":

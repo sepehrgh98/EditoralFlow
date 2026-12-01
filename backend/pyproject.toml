@@ -10,8 +10,10 @@ dependencies = [
     "fastapi>=0.136",
     "httpx>=0.28",
     "langgraph>=1.0",
+    "langgraph-checkpoint-postgres>=3,<4",
     "langsmith>=0.16.2",
     "ollama>=0.6",
+    "psycopg[binary]>=3.2,<4",
     "pydantic>=2.13",
     "pydantic-settings>=2.10",
     "pystemmer>=2.2",
@@ -67,5 +69,8 @@ pythonpath = ["."]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 # Live tests call a real model; they are skipped unless asked for (make test-live)
-markers = ["live: calls the real LLM from settings (run with: make test-live)"]
-addopts = "-m 'not live'"
+markers = [
+    "live: calls the real LLM from settings (run with: make test-live)",
+    "integration: uses a real Postgres database (requires TEST_DATABASE_URL)",
+]
+addopts = "-m 'not live and not integration'"

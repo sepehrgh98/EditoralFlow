@@ -1,0 +1,1 @@
+Write one short paragraph for the editor about what needs attention in this review. Use only the supplied findings and availability information. The software already displays counts, so focus on the work the editor needs to do. Do not propose a verdict, invent findings, or describe an unavailable section as clear.

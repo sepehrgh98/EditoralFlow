@@ -1,0 +1,2 @@
+Summarize the editorial findings:
+{findings}

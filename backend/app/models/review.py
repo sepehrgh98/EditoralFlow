@@ -1,5 +1,7 @@
 """Data shapes of a review. The JSON the frontend receives is built from these."""
 
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 from app.models.fact_check import FactCheckResponse
@@ -32,3 +34,59 @@ class ReviewResponse(BaseModel):
     fact_check_result: FactCheckResponse | None = Field(
         default=None, exclude_if=lambda value: value is None
     )
+
+
+class StyleRuleCitation(BaseModel):
+    rule_id: str
+    title: str
+    text: str
+
+
+class StyleGuideIssue(Issue):
+    rule: StyleRuleCitation
+
+
+class StyleGuideResult(BaseModel):
+    score: int = Field(ge=0, le=100)
+    issues: list[StyleGuideIssue]
+    summary: str
+
+
+type ReviewSection = Literal["grammar", "style", "fact_check", "editor_in_chief"]
+
+
+class EditorialCounts(BaseModel):
+    contradicted_claims: int | None
+    claims_needing_review: int | None
+    style_violations: int | None
+
+
+class ClaimTask(BaseModel):
+    kind: Literal["claim"] = "claim"
+    claim_id: str
+    text: str
+    contradicted: bool
+    needs_review: bool
+
+
+class StyleTask(BaseModel):
+    kind: Literal["style"] = "style"
+    issue_index: int
+    rule_id: str
+    text: str
+
+
+class EditorialBrief(BaseModel):
+    counts: EditorialCounts
+    items: list[ClaimTask | StyleTask]
+
+
+class EditorialReviewResponse(BaseModel):
+    """Prepared results for a saved review, including any sections that failed."""
+
+    grammar_result: AgentResult | None = None
+    style_result: StyleGuideResult | AgentResult | None = None
+    fact_check_result: FactCheckResponse | None = None
+    failed_sections: dict[ReviewSection, str] = Field(default_factory=dict)
+    brief: EditorialBrief | None = None
+    summary: str | None = None

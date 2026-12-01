@@ -5,6 +5,7 @@ from collections.abc import Iterator
 import pytest
 from fastapi.testclient import TestClient
 
+from app.agents.editor_in_chief import EditorSummary
 from app.core.config import Settings
 from app.llm.base import LLMError, LLMOutputError
 from app.main import create_app
@@ -22,12 +23,19 @@ STYLE = {"score": 70, "issues": [], "summary": "Readable."}
 
 
 async def by_agent(call: FakeCall) -> FakeAnswer:
+    if call.schema is EditorSummary:
+        return {"summary": "Inspect the items before approving the draft."}
     return GRAMMAR if "grammar, spelling and punctuation" in call.prompt else STYLE
 
 
 def make_settings(**overrides: object) -> Settings:
     """Settings without backend/.env, using the 5-abstract fixture corpus."""
-    values = {"corpus_path": FIXTURE_CORPUS_PATH, "retriever": "bm25", **overrides}
+    values = {
+        "corpus_path": FIXTURE_CORPUS_PATH,
+        "retriever": "bm25",
+        "database_url": None,
+        **overrides,
+    }
     return Settings(_env_file=None, **values)  # type: ignore[call-arg]
 
 

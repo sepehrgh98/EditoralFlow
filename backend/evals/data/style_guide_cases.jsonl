@@ -1,0 +1,12 @@
+{"id":"percent-violation","original":"Of the 200 respondents, 25 percent said they would return.","text":"Of the 200 respondents, 25% said they would return.","rule_id":"STYLE-002"}
+{"id":"percent-clean","original":"Of the 200 respondents, 25 percent said they would return.","text":"Of the 200 respondents, 25 percent said they would return."}
+{"id":"spelling-violation","original":"The center opened a new clinic.","text":"The centre opened a new clinic.","rule_id":"STYLE-003"}
+{"id":"spelling-clean","original":"The center opened a new clinic.","text":"The center opened a new clinic."}
+{"id":"clickbait-violation","original":"The audit found that four invoices had been paid twice.","text":"In a shocking revelation, the audit found that four invoices had been paid twice.","rule_id":"STYLE-004"}
+{"id":"clickbait-clean","original":"The audit found that four invoices had been paid twice.","text":"The audit found that four invoices had been paid twice."}
+{"id":"date-violation","original":"The public hearing is on March 4, 2026.","text":"The public hearing is on 03/04/26.","rule_id":"STYLE-015"}
+{"id":"date-clean","original":"The public hearing is on March 4, 2026.","text":"The public hearing is on March 4, 2026."}
+{"id":"plain-language-violation","original":"Researchers will use the survey to track responses.","text":"Researchers will utilize the survey to track responses.","rule_id":"STYLE-028"}
+{"id":"plain-language-clean","original":"Researchers will use the survey to track responses.","text":"Researchers will use the survey to track responses."}
+{"id":"redundancy-violation","original":"Each participant received the same set of instructions.","text":"Each and every participant received the same set of instructions.","rule_id":"STYLE-030"}
+{"id":"redundancy-clean","original":"Each participant received the same set of instructions.","text":"Each participant received the same set of instructions."}

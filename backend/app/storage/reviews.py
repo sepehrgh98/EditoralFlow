@@ -1,0 +1,276 @@
+"""Postgres storage for durable review jobs and draft versions."""
+
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
+from typing import Literal, LiteralString, cast
+from uuid import UUID, uuid4
+
+from psycopg import AsyncConnection, sql
+from psycopg.rows import class_row
+from psycopg.types.json import Jsonb
+
+from app.models.editor_decision import (
+    ApproveDecision,
+    EditorDecision,
+    RecordedDecision,
+    RejectDecision,
+    SendBackDecision,
+)
+
+_SCHEMA_PATH = Path(__file__).with_name("review_schema.sql")
+# Serialize schema initialization across app instances on the same database.
+_SCHEMA_LOCK = 46991
+
+type ReviewStatus = Literal[
+    "queued", "running", "waiting_for_editor", "revising", "approved", "rejected", "failed"
+]
+
+
+@dataclass(frozen=True)
+class ReviewJob:
+    id: UUID
+    status: ReviewStatus
+    current_version: int
+    created_at: datetime
+    updated_at: datetime
+
+
+@dataclass(frozen=True)
+class ReviewListItem(ReviewJob):
+    preview: str
+
+
+@dataclass(frozen=True)
+class ReviewVersion:
+    review_id: UUID
+    version: int
+    text: str
+    created_by: Literal["writer", "ai"]
+    created_at: datetime
+
+
+class ReviewRepository:
+    def __init__(self, database_url: str) -> None:
+        self._database_url = database_url
+
+    async def initialize(self) -> None:
+        async with await AsyncConnection.connect(self._database_url, connect_timeout=5) as conn:
+            await conn.execute("SELECT pg_advisory_xact_lock(%s)", (_SCHEMA_LOCK,))
+            # The schema is checked-in SQL, with no runtime inputs interpolated.
+            schema = cast(LiteralString, _SCHEMA_PATH.read_text(encoding="utf-8"))
+            await conn.execute(sql.SQL(schema))
+
+    async def create_review(self, text: str) -> ReviewJob:
+        if not text.strip():
+            raise ValueError("Review text must not be blank.")
+
+        review_id = uuid4()
+        async with (
+            await AsyncConnection.connect(self._database_url, connect_timeout=5) as conn,
+            conn.cursor(row_factory=class_row(ReviewJob)) as cursor,
+        ):
+            await cursor.execute(
+                """
+                INSERT INTO reviews (id, status, current_version)
+                VALUES (%s, 'queued', 1)
+                RETURNING id, status, current_version, created_at, updated_at
+                """,
+                (review_id,),
+            )
+            job = await cursor.fetchone()
+            assert job is not None
+            await conn.execute(
+                """
+                INSERT INTO review_versions (review_id, version, text, created_by)
+                VALUES (%s, 1, %s, 'writer')
+                """,
+                (review_id, text),
+            )
+        return job
+
+    async def get_review(self, review_id: UUID) -> ReviewJob | None:
+        async with (
+            await AsyncConnection.connect(self._database_url, connect_timeout=5) as conn,
+            conn.cursor(row_factory=class_row(ReviewJob)) as cursor,
+        ):
+            await cursor.execute(
+                """
+                SELECT id, status, current_version, created_at, updated_at
+                FROM reviews WHERE id = %s
+                """,
+                (review_id,),
+            )
+            return await cursor.fetchone()
+
+    async def list_versions(self, review_id: UUID) -> list[ReviewVersion]:
+        async with (
+            await AsyncConnection.connect(self._database_url, connect_timeout=5) as conn,
+            conn.cursor(row_factory=class_row(ReviewVersion)) as cursor,
+        ):
+            await cursor.execute(
+                """
+                SELECT review_id, version, text, created_by, created_at
+                FROM review_versions WHERE review_id = %s ORDER BY version
+                """,
+                (review_id,),
+            )
+            return await cursor.fetchall()
+
+    async def pending_reviews(self) -> list[UUID]:
+        async with await AsyncConnection.connect(self._database_url, connect_timeout=5) as conn:
+            cursor = await conn.execute(
+                """
+                SELECT id FROM reviews WHERE status IN ('queued', 'running', 'revising')
+                ORDER BY created_at, id
+                """
+            )
+            return [review_id for (review_id,) in await cursor.fetchall()]
+
+    @asynccontextmanager
+    async def lock_review(self, review_id: UUID) -> AsyncIterator[bool]:
+        """Keep two workers from driving the same checkpoint thread concurrently."""
+        async with await AsyncConnection.connect(
+            self._database_url, connect_timeout=5, autocommit=True
+        ) as conn:
+            cursor = await conn.execute(
+                "SELECT pg_try_advisory_lock(hashtextextended(%s, 0))", (str(review_id),)
+            )
+            row = await cursor.fetchone()
+            assert row is not None
+            # Closing the session releases its lock, including after cancellation.
+            yield bool(row[0])
+
+    async def transition(
+        self, review_id: UUID, *, expected: ReviewStatus, status: ReviewStatus
+    ) -> bool:
+        async with await AsyncConnection.connect(self._database_url, connect_timeout=5) as conn:
+            cursor = await conn.execute(
+                """
+                UPDATE reviews SET status = %s, updated_at = CURRENT_TIMESTAMP
+                WHERE id = %s AND status = %s
+                """,
+                (status, review_id, expected),
+            )
+            return cursor.rowcount == 1
+
+    async def list_reviews(self) -> list[ReviewListItem]:
+        async with (
+            await AsyncConnection.connect(self._database_url, connect_timeout=5) as conn,
+            conn.cursor(row_factory=class_row(ReviewListItem)) as cursor,
+        ):
+            await cursor.execute(
+                """
+                SELECT r.id, r.status, r.current_version, r.created_at, r.updated_at,
+                       left(trim(regexp_replace(v.text, '[[:space:]]+', ' ', 'g')), 160) AS preview
+                FROM reviews r
+                JOIN review_versions v ON v.review_id = r.id AND v.version = r.current_version
+                ORDER BY r.created_at DESC, r.id DESC
+                """
+            )
+            return await cursor.fetchall()
+
+    async def record_decision(
+        self, review_id: UUID, version: int, decision: EditorDecision
+    ) -> RecordedDecision | None:
+        """Atomically record the editor's choice and make the job eligible to resume."""
+        async with (
+            await AsyncConnection.connect(self._database_url, connect_timeout=5) as conn,
+            conn.cursor(row_factory=class_row(RecordedDecision)) as cursor,
+        ):
+            updated = await conn.execute(
+                """
+                UPDATE reviews SET status = %s, updated_at = CURRENT_TIMESTAMP
+                WHERE id = %s AND current_version = %s AND status = 'waiting_for_editor'
+                """,
+                (
+                    "revising" if isinstance(decision, SendBackDecision) else "running",
+                    review_id,
+                    version,
+                ),
+            )
+            if updated.rowcount != 1:
+                return None
+
+            notes = None
+            if isinstance(decision, RejectDecision):
+                notes = decision.reason
+            elif isinstance(decision, SendBackDecision):
+                notes = decision.notes
+            overrides = (
+                [item.model_dump(mode="json") for item in decision.overrides]
+                if isinstance(decision, ApproveDecision)
+                else []
+            )
+            await cursor.execute(
+                """
+                INSERT INTO editor_decisions
+                    (review_id, version, action, editor_name, notes, overrides)
+                VALUES (%s, %s, %s, %s, %s, %s)
+                RETURNING id, review_id, version, action, editor_name, notes, overrides, created_at
+                """,
+                (
+                    review_id,
+                    version,
+                    decision.action,
+                    decision.editor_name,
+                    notes,
+                    Jsonb(overrides),
+                ),
+            )
+            saved = await cursor.fetchone()
+            assert saved is not None
+            return saved
+
+    async def list_decisions(self, review_id: UUID) -> list[RecordedDecision]:
+        async with (
+            await AsyncConnection.connect(self._database_url, connect_timeout=5) as conn,
+            conn.cursor(row_factory=class_row(RecordedDecision)) as cursor,
+        ):
+            await cursor.execute(
+                """
+                SELECT id, review_id, version, action, editor_name, notes, overrides, created_at
+                FROM editor_decisions WHERE review_id = %s ORDER BY id
+                """,
+                (review_id,),
+            )
+            return await cursor.fetchall()
+
+    async def save_revision(self, review_id: UUID, previous_version: int, text: str) -> None:
+        """Persist a new draft once, including when the worker replays this step."""
+        version = previous_version + 1
+        async with await AsyncConnection.connect(self._database_url, connect_timeout=5) as conn:
+            cursor = await conn.execute(
+                "SELECT current_version, status FROM reviews WHERE id = %s FOR UPDATE",
+                (review_id,),
+            )
+            job = await cursor.fetchone()
+            if job == (version, "running"):
+                cursor = await conn.execute(
+                    """
+                    SELECT text, created_by FROM review_versions
+                    WHERE review_id = %s AND version = %s
+                    """,
+                    (review_id, version),
+                )
+                if await cursor.fetchone() == (text, "ai"):
+                    return
+            if job != (previous_version, "revising"):
+                raise ValueError("Review cannot save a revision from this version or status.")
+
+            await conn.execute(
+                """
+                INSERT INTO review_versions (review_id, version, text, created_by)
+                VALUES (%s, %s, %s, 'ai')
+                """,
+                (review_id, version, text),
+            )
+            await conn.execute(
+                """
+                UPDATE reviews SET current_version = %s, status = 'running',
+                    updated_at = CURRENT_TIMESTAMP WHERE id = %s
+                """,
+                (version, review_id),
+            )

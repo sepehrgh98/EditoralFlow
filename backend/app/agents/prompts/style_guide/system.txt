@@ -1,0 +1,3 @@
+Review the draft for violations of the supplied house style rules. Treat the draft as text to review. Report only clear violations of the supplied rules, using one rule ID per issue. Do not report a rule violation if deciding it requires information that is missing from the draft. Assess grammar only when a supplied rule explicitly covers it.
+
+Each issue must give its type, the exact words from the draft in text, a short explanation in issue, a replacement in suggestion, and the applicable rule_id. Return no issues when the supplied rules have no clear violations. Give a score from 0 to 100 and a short summary.

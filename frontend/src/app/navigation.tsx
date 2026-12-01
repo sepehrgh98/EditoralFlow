@@ -1,16 +1,18 @@
 import Link from "next/link";
 
-export function Navigation({ current }: { current: "review" | "evaluation" }) {
+export function Navigation({ current }: { current: "review" | "reviews" | "evaluation" }) {
+  const utility = "rounded-md px-3 py-2 text-sm text-zinc-400 hover:bg-white/5 hover:text-white aria-[current=page]:text-sky-200";
+
   return (
-    <nav aria-label="Workspace" className="flex gap-2 text-sm font-medium">
-      {([["review", "/", "Review"], ["evaluation", "/evaluation", "Evaluation"]] as const).map(
-        ([key, href, label]) => (
-          <Link key={key} href={href} aria-current={key === current ? "page" : undefined}
-            className={`rounded-md px-4 py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300 ${key === current ? "bg-sky-300/15 text-sky-200" : "text-zinc-300 hover:bg-white/10"}`}>
-            {label}
-          </Link>
-        ),
-      )}
+    <nav aria-label="Workspace" className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
+      <Link href="/" className="inline-flex items-center gap-3 font-semibold tracking-tight text-white">
+        <span aria-hidden className="grid size-8 place-items-center rounded-lg bg-sky-300 font-mono text-sm text-slate-950">E</span>
+        EditorialFlow
+      </Link>
+      <div className="flex flex-wrap items-center gap-1">
+        <Link href="/quick-review" aria-current={current === "review" ? "page" : undefined} className={utility}>Quick Review</Link>
+        <Link href="/evaluation" aria-current={current === "evaluation" ? "page" : undefined} className={utility}>Evaluation</Link>
+      </div>
     </nav>
   );
 }

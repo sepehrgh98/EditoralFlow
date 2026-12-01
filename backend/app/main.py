@@ -12,15 +12,18 @@ from contextlib import AsyncExitStack, asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import fact_check, health, review
+from app.api import fact_check, health, review, reviews
 from app.core.config import Settings, get_settings
 from app.core.logging import setup_logging
 from app.llm.base import LLMClient
 from app.llm.factory import build_llm_client
 from app.retrieval.corpus import CorpusError
-from app.retrieval.factory import build_context_assembler, build_retriever
+from app.retrieval.factory import build_context_assembler, build_retriever, build_style_guide_agent
+from app.storage.checkpoints import open_review_checkpointer
+from app.storage.reviews import ReviewRepository
 from app.workflows.fact_check_graph import FactCheckGraph, build_fact_check_graph
 from app.workflows.review_graph import build_review_graph
+from app.workflows.review_worker import ReviewWorker
 
 logger = logging.getLogger(__name__)
 
@@ -51,6 +54,12 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None) -
         client = llm or build_llm_client(settings)
 
         async with AsyncExitStack() as resources:
+            review_repository = None
+            if settings.database_url:
+                review_repository = ReviewRepository(settings.database_url.get_secret_value())
+                await review_repository.initialize()
+            app.state.review_repository = review_repository
+
             fact_check_graph: FactCheckGraph | None = None
             fact_check_error = ""
             try:
@@ -74,6 +83,27 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None) -
                 fact_check=fact_check_graph if settings.review_include_fact_check else None,
                 fact_check_max_concurrency=settings.fact_check_max_concurrency,
             )
+            app.state.editorial_graph = None
+            if review_repository is not None and settings.database_url is not None:
+                checkpointer = await resources.enter_async_context(
+                    open_review_checkpointer(settings.database_url.get_secret_value())
+                )
+                editorial_graph = build_review_graph(
+                    client,
+                    fact_check=fact_check_graph,
+                    fact_check_max_concurrency=settings.fact_check_max_concurrency,
+                    checkpointer=checkpointer,
+                    editorial=True,
+                    revision_store=review_repository,
+                    style_guide=await build_style_guide_agent(settings, client),
+                )
+                worker = ReviewWorker(
+                    review_repository,
+                    editorial_graph,
+                    concurrency=settings.review_worker_concurrency,
+                )
+                await resources.enter_async_context(worker.run())
+                app.state.editorial_graph = editorial_graph
             logger.info("EditoralFlow ready, LLM provider=%s", settings.llm_provider)
             yield
 
@@ -86,6 +116,7 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None) -
         allow_headers=["*"],
     )
     app.include_router(review.router)
+    app.include_router(reviews.router)
     app.include_router(fact_check.router)
     app.include_router(health.router)
     return app

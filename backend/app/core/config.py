@@ -77,6 +77,10 @@ class Settings(BaseSettings):
     # Also fact-check inside POST /review (ADR 0010); off because it makes many model calls
     review_include_fact_check: bool = False
 
+    # Durable editorial reviews
+    database_url: SecretStr | None = None
+    review_worker_concurrency: int = Field(default=2, gt=0)
+
     # App
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
     cors_origins: list[str] = ["http://localhost:3000"]

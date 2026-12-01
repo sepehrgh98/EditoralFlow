@@ -13,20 +13,27 @@ from langsmith import Client, tracing_context
 
 from app.agents.claim_extractor import ClaimExtractor
 from app.agents.grammar import GrammarAgent
+from app.agents.style_guide import StyleGuideAgent
 from app.agents.verifier import Verifier
 from app.core.config import DEFAULT_RERANKER_MODEL, RetrieverMode, Settings
 from app.llm.base import LLMError
 from app.llm.factory import build_llm_client
 from app.retrieval.base import Retriever
 from app.retrieval.corpus import Corpus, CorpusError, load_corpus
-from app.retrieval.factory import build_context_assembler, build_retriever
+from app.retrieval.factory import build_context_assembler, build_retriever, build_style_guide_agent
 from app.workflows.fact_check_graph import build_claim_graph, build_fact_check_graph
 from evals.datasets import (
     DEV_PATH,
     load_grammar_cases,
     load_paragraphs,
     load_scifact_dev,
+    load_style_guide_cases,
     select_dev100,
+)
+from evals.editor_overrides import (
+    EditorOverrideCase,
+    export_editor_overrides,
+    load_editor_overrides,
 )
 from evals.judge import PROMPT_VERSION as JUDGE_PROMPT_VERSION
 from evals.judge import ClaimJudge, check_judge
@@ -46,6 +53,7 @@ from evals.runners.end_to_end import evaluate_end_to_end
 from evals.runners.extraction import evaluate_extraction
 from evals.runners.grammar import evaluate_grammar
 from evals.runners.retrieval import evaluate_retrieval
+from evals.runners.style_guide import evaluate_style_guide
 from evals.runners.verifier import evaluate_verifier
 from evals.spend import total_cost, track_spend
 from evals.verification_ablation import VARIANTS, run_verification_ablation
@@ -59,6 +67,7 @@ STAGES = {
     "extraction": "score claim extraction on SciFact paragraphs",
     "e2e": "score the full fact-check graph on SciFact paragraphs",
     "grammar": "score the grammar agent on sentences with planted edits",
+    "style_guide": "score house style rule citations on planted violations",
 }
 
 
@@ -73,6 +82,8 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("datasets", help="show SciFact dev and dev-100 label counts")
+    export = commands.add_parser("export-overrides", help="export approved editor overrides")
+    export.add_argument("output", type=Path, help="write labelled cases as JSONL")
     run = commands.add_parser("run", help="run an evaluation")
     evaluations = run.add_subparsers(dest="evaluation", required=True)
     for name, description in {"all": "run all evaluations", **STAGES}.items():
@@ -94,6 +105,7 @@ def main(argv: list[str] | None = None) -> None:
             "--langsmith", action="store_true", help="upload a LangSmith experiment"
         )
         if name == "claim_loop":
+            evaluation.add_argument("--editor-overrides", type=Path, metavar="JSONL")
             evaluation.add_argument("--ablation", action="store_true")
             evaluation.add_argument("--ablation-dir", type=Path, help="save or resume rows here")
             evaluation.add_argument(
@@ -108,7 +120,15 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(argv)
 
     try:
-        if args.command == "compare":
+        if args.command == "export-overrides":
+            database_url = Settings().database_url
+            if database_url is None:
+                parser.error("Set DATABASE_URL to the saved reviews database.")
+            count = asyncio.run(
+                export_editor_overrides(database_url.get_secret_value(), args.output)
+            )
+            print(f"Exported {count} overrides to {args.output}")
+        elif args.command == "compare":
             current = args.scorecard or latest_scorecard()
             baseline = args.baseline or (
                 RETRIEVAL_BASELINE_PATH if args.stage == "retrieval" else BASELINE_PATH
@@ -122,8 +142,10 @@ def main(argv: list[str] | None = None) -> None:
             if any(row.status in ("missing", "regression") for row in rows):
                 raise SystemExit(1)
         elif args.command == "run" and getattr(args, "ablation", False):
-            if args.retriever or args.langsmith:
-                parser.error("--ablation uses BM25 + MiniLM and writes local scorecards.")
+            if args.retriever or args.langsmith or args.editor_overrides:
+                parser.error(
+                    "--ablation only runs on SciFact with BM25 + MiniLM and local scorecards."
+                )
             settings = Settings(
                 ollama_temperature=0,
                 ollama_seed=42,
@@ -149,6 +171,7 @@ def main(argv: list[str] | None = None) -> None:
                     getattr(args, "limit", None),
                     args.langsmith,
                     output=getattr(args, "output", None),
+                    overrides=getattr(args, "editor_overrides", None),
                     retriever_mode=getattr(args, "retriever", None),
                 )
             )
@@ -219,13 +242,19 @@ async def run_evaluation(
     publish: bool,
     *,
     output: Path | None = None,
+    overrides: Path | None = None,
     retriever_mode: RetrieverMode | None = None,
 ) -> None:
     stages = list(STAGES) if evaluation == "all" else [evaluation]
     config = {"git_commit": git_revision(), "evaluation": evaluation}
     examples: list[EvalExample] | None = [] if publish else None
+    override_cases = load_editor_overrides(overrides) if overrides is not None else None
+    if override_cases == []:
+        raise ValueError("The editor override file has no cases.")
     with tracing_context(enabled=False):
-        results = await evaluate_stages(stages, limit, examples, retriever_mode=retriever_mode)
+        results = await evaluate_stages(
+            stages, limit, examples, retriever_mode=retriever_mode, overrides=override_cases
+        )
     scorecard = {**config, **({"stages": results} if evaluation == "all" else results[evaluation])}
     path = write_scorecard(scorecard, output=output) if output else write_scorecard(scorecard)
     for name, value in metric_values(scorecard).items():
@@ -251,6 +280,7 @@ async def evaluate_stages(
     examples: list[EvalExample] | None,
     *,
     retriever_mode: RetrieverMode | None = None,
+    overrides: list[EditorOverrideCase] | None = None,
 ) -> dict[str, dict[str, object]]:
     if stages == ["retrieval"]:
         settings = Settings(llm_provider="ollama")
@@ -267,7 +297,9 @@ async def evaluate_stages(
         retriever = None
         if corpus is not None:
             retriever = await resources.enter_async_context(build_retriever(settings, corpus))
-        return await _evaluate_stages(stages, limit, examples, settings, corpus, retriever)
+        return await _evaluate_stages(
+            stages, limit, examples, settings, corpus, retriever, overrides
+        )
 
 
 async def _evaluate_stages(
@@ -277,9 +309,13 @@ async def _evaluate_stages(
     settings: Settings,
     corpus: Corpus | None,
     retriever: Retriever | None,
+    overrides: list[EditorOverrideCase] | None,
 ) -> dict[str, dict[str, object]]:
     results: dict[str, dict[str, object]] = {}
-    dev = load_scifact_dev() if stages != ["grammar"] else []
+    scifact_stages = {"retrieval", "verifier", "claim_loop", "extraction", "e2e"}
+    if overrides is not None:
+        scifact_stages.remove("claim_loop")
+    dev = load_scifact_dev() if scifact_stages.intersection(stages) else []
     if "retrieval" in stages:
         assert retriever is not None
         use_ci_sample = stages == ["retrieval"] and limit == CI_RETRIEVAL_SAMPLE_SIZE
@@ -327,7 +363,7 @@ async def _evaluate_stages(
         context_assembler = await build_context_assembler(settings, retriever)
     if "claim_loop" in stages:
         assert retriever is not None
-        claims = select_dev100(dev)[:limit]
+        loop_claims = (select_dev100(dev) if overrides is None else overrides)[:limit]
         claim_graph = build_claim_graph(
             llm,
             retriever,
@@ -337,12 +373,12 @@ async def _evaluate_stages(
             reranker_relevance_threshold=settings.reranker_relevance_threshold,
             confidence_threshold=settings.confidence_threshold,
         )
-        await report_progress("claim_loop", 0, len(claims))
+        await report_progress("claim_loop", 0, len(loop_claims))
         with track_spend("claim_loop") as spend:
             results["claim_loop"] = {
                 **config,
-                "dataset": "scifact-dev-100",
-                "sample_size": len(claims),
+                "dataset": "scifact-dev-100" if overrides is None else "editor-overrides",
+                "sample_size": len(loop_claims),
                 "retriever": settings.retriever,
                 "reranker_model": settings.reranker_model,
                 "top_k": settings.fact_check_top_k,
@@ -351,10 +387,12 @@ async def _evaluate_stages(
                 "reranker_relevance_threshold": settings.reranker_relevance_threshold,
                 "confidence_threshold": settings.confidence_threshold,
                 "verifier_prompt_version": Verifier.prompt_version,
-                **await evaluate_claim_loop(claim_graph, claims, examples=examples),
+                **await evaluate_claim_loop(claim_graph, loop_claims, examples=examples),
             }
         results["claim_loop"]["spend"] = spend.model_dump()
-        await report_progress("claim_loop", len(claims), len(claims), results["claim_loop"])
+        await report_progress(
+            "claim_loop", len(loop_claims), len(loop_claims), results["claim_loop"]
+        )
     if set(stages) & {"extraction", "e2e"}:
         paragraphs = load_paragraphs(dev)[:limit]
         judge = ClaimJudge(llm)
@@ -425,6 +463,21 @@ async def _evaluate_stages(
             )
         results["grammar"]["spend"] = spend.model_dump()
         await report_progress("grammar", len(cases), len(cases), results["grammar"])
+    if "style_guide" in stages:
+        cases = load_style_guide_cases()[:limit]
+        agent = await build_style_guide_agent(settings, llm)
+        await report_progress("style_guide", 0, len(cases))
+        with track_spend("style_guide") as spend:
+            results["style_guide"] = {
+                **config,
+                "dataset": "house-style-cases",
+                "sample_size": len(cases),
+                "prompt_version": StyleGuideAgent.prompt_version,
+                "reranker_model": settings.reranker_model,
+                **await evaluate_style_guide(agent, cases, examples=examples),
+            }
+        results["style_guide"]["spend"] = spend.model_dump()
+        await report_progress("style_guide", len(cases), len(cases), results["style_guide"])
     return results
 
 

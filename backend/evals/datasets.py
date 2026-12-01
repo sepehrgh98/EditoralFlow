@@ -170,3 +170,26 @@ def load_grammar_cases(path: Path = GRAMMAR_CASES_PATH) -> list[GrammarCase]:
             except ValueError as exc:
                 raise ValueError(f"{path}:{line_number}: invalid grammar case: {exc}") from exc
     return cases
+
+
+STYLE_GUIDE_CASES_PATH = DEV100_IDS_PATH.with_name("style_guide_cases.jsonl")
+
+
+class StyleGuideCase(BaseModel):
+    id: str
+    original: str
+    text: str
+    rule_id: str | None = None
+
+    @model_validator(mode="after")
+    def validate_planted_edit(self) -> Self:
+        if (self.text != self.original) != (self.rule_id is not None):
+            raise ValueError("Only a changed sentence can have a planted rule violation.")
+        return self
+
+
+def load_style_guide_cases(path: Path = STYLE_GUIDE_CASES_PATH) -> list[StyleGuideCase]:
+    return [
+        StyleGuideCase.model_validate_json(line)
+        for line in path.read_text(encoding="utf-8").splitlines()
+    ]

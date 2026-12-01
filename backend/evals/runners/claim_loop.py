@@ -1,4 +1,4 @@
-"""Evaluate the production claim workflow directly on the SciFact answer key."""
+"""Evaluate the production claim workflow against labelled claims."""
 
 from collections.abc import Sequence
 from time import perf_counter
@@ -7,6 +7,7 @@ from typing import TypedDict
 from app.models.fact_check import Claim, Label
 from app.workflows.fact_check_graph import ClaimGraph
 from evals.datasets import SciFactClaim
+from evals.editor_overrides import EditorOverrideCase
 from evals.langsmith_upload import EvalExample
 from evals.metrics import (
     abstention_rate,
@@ -20,7 +21,7 @@ from evals.progress import report_progress
 
 
 class ClaimCase(TypedDict):
-    claim_id: int
+    claim_id: int | str
     gold_label: Label
     predicted_label: Label
     verified_label: Label
@@ -38,7 +39,7 @@ class ClaimCase(TypedDict):
 
 async def evaluate_claim_loop(
     graph: ClaimGraph,
-    claims: Sequence[SciFactClaim],
+    claims: Sequence[SciFactClaim | EditorOverrideCase],
     *,
     examples: list[EvalExample] | None = None,
 ) -> dict[str, object]:

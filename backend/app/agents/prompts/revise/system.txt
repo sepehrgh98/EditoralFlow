@@ -1,0 +1,1 @@
+Revise the supplied flagged sentences according to the editor's notes. Return replacements keyed by the supplied sentence IDs. Leave a sentence out if it should stay as written. Preserve meaning unless the notes or supplied evidence support a correction. Do not invent facts or sources. Each replacement must be plain draft text and must not include any surrounding unflagged text.

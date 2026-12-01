@@ -2,20 +2,31 @@
 parallel -> Merge results."""
 
 import logging
+from uuid import UUID
 
+from langchain_core.runnables import RunnableConfig
+from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
+from langgraph.types import Overwrite
 
+from app.agents.editor_in_chief import EditorInChief
 from app.agents.grammar import GrammarAgent
+from app.agents.revise import ReviseAgent
 from app.agents.style import StyleAgent
+from app.agents.style_guide import StyleGuideAgent
 from app.core.tracing import graph_tracing
 from app.llm.base import LLMClient, Usage
-from app.models.review import ReviewResponse
+from app.models.review import EditorialReviewResponse, ReviewResponse
+from app.workflows.editor_pause import await_editor
+from app.workflows.editorial_brief import build_editorial_brief
 from app.workflows.fact_check_graph import (
     DEFAULT_MAX_CONCURRENCY,
     FactCheckGraph,
     run_fact_check,
 )
+from app.workflows.review_retries import EDITORIAL_RETRY_POLICY, editorial_step
+from app.workflows.review_revisions import RevisionStore, revision_targets
 from app.workflows.state import ReviewInput, ReviewState, ReviewUpdate
 
 logger = logging.getLogger(__name__)
@@ -29,8 +40,7 @@ def prepare_draft(state: ReviewInput) -> ReviewUpdate:
     return {"article": article}
 
 
-def merge_results(state: ReviewState) -> ReviewUpdate:
-    """Combine the agents' results into the response and log the review's total cost."""
+def _log_usage(state: ReviewState) -> None:
     usage = state["usage"]
     cost = sum(u.cost_usd or 0.0 for u in usage)
     logger.info(
@@ -40,12 +50,34 @@ def merge_results(state: ReviewState) -> ReviewUpdate:
         sum(u.latency_ms for u in usage),
         cost,
     )
+
+
+def merge_results(state: ReviewState) -> ReviewUpdate:
+    _log_usage(state)
+    grammar_result = state.get("grammar_result")
+    style_result = state.get("style_result")
+    if grammar_result is None or style_result is None:
+        raise RuntimeError("Quick review finished without grammar and style results.")
     response = ReviewResponse(
-        grammar_result=state["grammar_result"],
-        style_result=state["style_result"],
+        grammar_result=grammar_result,
+        style_result=style_result,
         fact_check_result=state.get("fact_check_result"),
     )
     return {"response": response}
+
+
+def merge_editorial_results(state: ReviewState) -> ReviewUpdate:
+    _log_usage(state)
+    return {
+        "response": EditorialReviewResponse(
+            grammar_result=state.get("grammar_result"),
+            style_result=state.get("style_guide_result") or state.get("style_result"),
+            fact_check_result=state.get("fact_check_result"),
+            failed_sections=state["failed_sections"],
+            brief=state.get("editorial_brief"),
+            summary=state.get("editorial_summary"),
+        )
+    }
 
 
 def build_review_graph(
@@ -53,6 +85,10 @@ def build_review_graph(
     fact_check: FactCheckGraph | None = None,
     *,
     fact_check_max_concurrency: int = DEFAULT_MAX_CONCURRENCY,
+    checkpointer: BaseCheckpointSaver | None = None,
+    editorial: bool = False,
+    style_guide: StyleGuideAgent | None = None,
+    revision_store: RevisionStore | None = None,
 ) -> ReviewGraph:
     """Build and compile the graph once; it can then run any number of reviews.
 
@@ -66,14 +102,39 @@ def build_review_graph(
         return {"grammar_result": result.content, "usage": [result.usage]}
 
     async def style(state: ReviewState) -> ReviewUpdate:
+        if editorial and style_guide is not None:
+            guided = await style_guide.review(state["article"])
+            return {"style_guide_result": guided.content, "usage": [guided.usage]}
         result = await style_agent.review(state["article"])
         return {"style_result": result.content, "usage": [result.usage]}
 
     graph = StateGraph(ReviewState, input_schema=ReviewInput)
     graph.add_node("prepare_draft", prepare_draft)
-    graph.add_node("grammar", grammar)
-    graph.add_node("style", style)
-    graph.add_node("merge_results", merge_results)
+    if editorial:
+        editor = EditorInChief(llm)
+
+        async def summarize(state: ReviewState) -> ReviewUpdate:
+            brief = state.get("editorial_brief")
+            if brief is None:
+                raise RuntimeError("Editorial review finished without a to-do list.")
+            result = await editor.summarize(brief, state["failed_sections"])
+            return {"editorial_summary": result.content.summary, "usage": [result.usage]}
+
+        graph.add_node("editorial_brief", build_editorial_brief)
+        graph.add_node(
+            "editor_in_chief",
+            editorial_step("editor_in_chief", summarize),
+            retry_policy=EDITORIAL_RETRY_POLICY,
+        )
+        graph.add_node(
+            "grammar", editorial_step("grammar", grammar), retry_policy=EDITORIAL_RETRY_POLICY
+        )
+        graph.add_node("style", editorial_step("style", style), retry_policy=EDITORIAL_RETRY_POLICY)
+        graph.add_node("merge_results", merge_editorial_results)
+    else:
+        graph.add_node("grammar", grammar)
+        graph.add_node("style", style)
+        graph.add_node("merge_results", merge_results)
     branches = ["grammar", "style"]
 
     if fact_check is not None:
@@ -85,18 +146,78 @@ def build_review_graph(
             )
             return {"fact_check_result": result, "usage": usage}
 
-        graph.add_node("fact_check", fact_check_branch)
+        if editorial:
+            graph.add_node(
+                "fact_check",
+                editorial_step("fact_check", fact_check_branch),
+                retry_policy=EDITORIAL_RETRY_POLICY,
+            )
+        else:
+            graph.add_node("fact_check", fact_check_branch)
         branches.append("fact_check")
 
     graph.add_edge(START, "prepare_draft")
     # Several edges out of one node: LangGraph runs the branches at the same time
     for branch in branches:
         graph.add_edge("prepare_draft", branch)
-    # merge_results waits until every branch has finished
-    graph.add_edge(branches, "merge_results")
-    graph.add_edge("merge_results", END)
+    if editorial:
+        graph.add_edge(branches, "editorial_brief")
+        graph.add_edge("editorial_brief", "editor_in_chief")
+        graph.add_edge("editor_in_chief", "merge_results")
+    else:
+        graph.add_edge(branches, "merge_results")
+    if editorial:
+        reviser = ReviseAgent(llm)
 
-    return graph.compile()
+        async def revise(state: ReviewState) -> ReviewUpdate:
+            draft = state.get("original_draft", state["article"])
+            notes = state.get("revision_notes")
+            targets = revision_targets(draft, state["response"])
+            if notes is None or not targets:
+                raise ValueError("Revision requires editor notes and flagged draft sentences.")
+            result = await reviser.revise(draft, notes, targets)
+            return {"revised_draft": result.content, "usage": [result.usage]}
+
+        async def save_revision(state: ReviewState, config: RunnableConfig) -> ReviewUpdate:
+            text = state.get("revised_draft")
+            version = state.get("review_version", 1)
+            if revision_store is None or text is None:
+                raise RuntimeError("Revision is missing its draft or storage.")
+            thread_id = config.get("configurable", {}).get("thread_id")
+            if not isinstance(thread_id, str):
+                raise RuntimeError("Revision requires a saved review thread.")
+            review_id = UUID(thread_id)
+            await revision_store.save_revision(review_id, version, text)
+            return {
+                "article": text,
+                "original_draft": text,
+                "review_version": version + 1,
+                "grammar_result": None,
+                "style_result": None,
+                "style_guide_result": None,
+                "fact_check_result": None,
+                "editorial_brief": None,
+                "editorial_summary": None,
+                "decision_status": None,
+                "revision_notes": None,
+                "revised_draft": None,
+                "failed_sections": Overwrite({}),
+            }
+
+        def after_decision(state: ReviewState) -> str:
+            return "revise" if state.get("decision_status") == "revising" else END
+
+        graph.add_node("await_editor", await_editor)
+        graph.add_node("revise", revise, retry_policy=EDITORIAL_RETRY_POLICY)
+        graph.add_node("save_revision", save_revision)
+        graph.add_edge("merge_results", "await_editor")
+        graph.add_conditional_edges("await_editor", after_decision, ["revise", END])
+        graph.add_edge("revise", "save_revision")
+        graph.add_edge("save_revision", "prepare_draft")
+    else:
+        graph.add_edge("merge_results", END)
+
+    return graph.compile(checkpointer=checkpointer)
 
 
 async def run_review(graph: ReviewGraph, article: str) -> tuple[ReviewResponse, list[Usage]]:
@@ -105,4 +226,6 @@ async def run_review(graph: ReviewGraph, article: str) -> tuple[ReviewResponse, 
         final = await graph.ainvoke(
             {"article": article}, config={"run_name": "EditoralFlow Review"}
         )
-    return final["response"], final["usage"]
+    response = final["response"]
+    assert isinstance(response, ReviewResponse)
+    return response, final["usage"]
