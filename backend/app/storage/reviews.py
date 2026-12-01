@@ -10,6 +10,14 @@ from uuid import UUID, uuid4
 
 from psycopg import AsyncConnection, sql
 from psycopg.rows import class_row
+from psycopg.types.json import Jsonb
+
+from app.models.editor_decision import (
+    ApproveDecision,
+    EditorDecision,
+    RecordedDecision,
+    RejectDecision,
+)
 
 _SCHEMA_PATH = Path(__file__).with_name("review_schema.sql")
 # Serialize schema initialization across app instances on the same database.
@@ -152,5 +160,63 @@ class ReviewRepository:
                 SELECT id, status, current_version, created_at, updated_at
                 FROM reviews ORDER BY created_at DESC, id DESC
                 """
+            )
+            return await cursor.fetchall()
+
+    async def record_decision(
+        self, review_id: UUID, version: int, decision: EditorDecision
+    ) -> RecordedDecision | None:
+        """Atomically record the editor's choice and make the job eligible to resume."""
+        async with (
+            await AsyncConnection.connect(self._database_url, connect_timeout=5) as conn,
+            conn.cursor(row_factory=class_row(RecordedDecision)) as cursor,
+        ):
+            updated = await conn.execute(
+                """
+                UPDATE reviews SET status = 'running', updated_at = CURRENT_TIMESTAMP
+                WHERE id = %s AND current_version = %s AND status = 'waiting_for_editor'
+                """,
+                (review_id, version),
+            )
+            if updated.rowcount != 1:
+                return None
+
+            notes = decision.reason if isinstance(decision, RejectDecision) else None
+            overrides = (
+                [item.model_dump(mode="json") for item in decision.overrides]
+                if isinstance(decision, ApproveDecision)
+                else []
+            )
+            await cursor.execute(
+                """
+                INSERT INTO editor_decisions
+                    (review_id, version, action, editor_name, notes, overrides)
+                VALUES (%s, %s, %s, %s, %s, %s)
+                RETURNING id, review_id, version, action, editor_name, notes, overrides, created_at
+                """,
+                (
+                    review_id,
+                    version,
+                    decision.action,
+                    decision.editor_name,
+                    notes,
+                    Jsonb(overrides),
+                ),
+            )
+            saved = await cursor.fetchone()
+            assert saved is not None
+            return saved
+
+    async def list_decisions(self, review_id: UUID) -> list[RecordedDecision]:
+        async with (
+            await AsyncConnection.connect(self._database_url, connect_timeout=5) as conn,
+            conn.cursor(row_factory=class_row(RecordedDecision)) as cursor,
+        ):
+            await cursor.execute(
+                """
+                SELECT id, review_id, version, action, editor_name, notes, overrides, created_at
+                FROM editor_decisions WHERE review_id = %s ORDER BY id
+                """,
+                (review_id,),
             )
             return await cursor.fetchall()

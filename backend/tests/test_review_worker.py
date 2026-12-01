@@ -10,6 +10,7 @@ from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.memory import InMemorySaver
 
 from app.llm.base import LLMError, LLMOutputError, LLMTransientError
+from app.models.editor_decision import RecordedDecision
 from app.models.review import EditorialReviewResponse
 from app.storage.reviews import ReviewJob, ReviewStatus, ReviewVersion
 from app.workflows.review_graph import build_review_graph
@@ -26,6 +27,7 @@ class MemoryRepository:
             for review_id in (uuid4() for _ in range(count))
         }
         self.locked: set[UUID] = set()
+        self.decisions: dict[UUID, list[RecordedDecision]] = {}
 
     async def pending_reviews(self) -> list[UUID]:
         return [job.id for job in self.jobs.values() if job.status in ("queued", "running")]
@@ -43,6 +45,9 @@ class MemoryRepository:
 
     async def get_review(self, review_id: UUID) -> ReviewJob | None:
         return self.jobs.get(review_id)
+
+    async def list_decisions(self, review_id: UUID) -> list[RecordedDecision]:
+        return self.decisions.get(review_id, [])
 
     async def list_versions(self, review_id: UUID) -> list[ReviewVersion]:
         return [ReviewVersion(review_id, 1, "Draft.", "writer", self.jobs[review_id].created_at)]

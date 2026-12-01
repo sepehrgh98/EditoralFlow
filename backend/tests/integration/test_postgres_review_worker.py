@@ -47,11 +47,30 @@ async def test_startup_worker_picks_up_jobs_and_reuses_finished_checkpoints(
         assert saved.status == "waiting_for_editor"
 
     async with open_review_checkpointer(database_url) as saver:
-        graph = build_review_graph(FakeLLM(), checkpointer=saver)
+        graph = build_review_graph(FakeLLM(), checkpointer=saver, editorial=True)
         for job in (queued, finished):
             snapshot = await graph.aget_state({"configurable": {"thread_id": str(job.id)}})
-            assert not snapshot.next
+            assert bool(snapshot.interrupts) is (job.id == queued.id)
             assert snapshot.values["response"].grammar_result.score == 85
+
+    # A job prepared before the editor pause was added can still be decided.
+    using_legacy_job = FakeLLM()
+    with client_with(
+        using_legacy_job, database_url=database_url, corpus_path=tmp_path / "missing"
+    ) as client:
+        location = f"/reviews/{finished.id}"
+        decision = client.post(
+            f"{location}/decision",
+            json={"action": "reject", "editor_name": "Dana", "reason": "Needs another draft."},
+        )
+        assert decision.status_code == 202
+        async with asyncio.timeout(5):
+            while (rejected := client.get(location).json())["status"] != "rejected":
+                assert rejected["status"] != "failed"
+                await asyncio.sleep(0.02)
+        assert rejected["decisions"] == [decision.json()]
+        assert rejected["results"]["grammar_result"]["score"] == 85
+    assert using_legacy_job.calls == []
 
 
 async def test_repository_job_lock_excludes_other_sessions(database_url: str) -> None:
@@ -103,4 +122,21 @@ async def test_jobs_api_creates_and_reads_a_prepared_postgres_job(
         [claim] = detail["results"]["fact_check_result"]["results"]
         assert claim["verdict"]["citations"][0]["doc_id"] == "101"
         assert client.get("/reviews").json()[0]["id"] == created.json()["id"]
+        decision = client.post(
+            f"{location}/decision",
+            json={
+                "action": "approve",
+                "editor_name": "Dana",
+                "overrides": [
+                    {"claim_id": claim["claim"]["id"], "label": "contradicted", "reason": "Audit."}
+                ],
+            },
+        )
+        assert decision.status_code == 202
+        async with asyncio.timeout(5):
+            while (approved := client.get(location).json())["status"] != "approved":
+                await asyncio.sleep(0.02)
+        assert approved["decisions"] == [decision.json()]
+        [original] = approved["results"]["fact_check_result"]["results"]
+        assert original["verdict"]["label"] == "supported"
     assert len(llm.calls) == 6

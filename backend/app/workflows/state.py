@@ -4,6 +4,7 @@ import operator
 from typing import Annotated, NotRequired, TypedDict
 
 from app.llm.base import Usage
+from app.models.editor_decision import DecisionStatus
 from app.models.fact_check import FactCheckResponse
 from app.models.review import (
     AgentResult,
@@ -34,6 +35,7 @@ class ReviewState(ReviewInput):
     fact_check_result: NotRequired[FactCheckResponse]  # only if fact-checking is included
     editorial_brief: NotRequired[EditorialBrief]
     editorial_summary: NotRequired[str]
+    decision_status: NotRequired[DecisionStatus]
     response: ReviewResponse | EditorialReviewResponse
 
 
@@ -49,4 +51,5 @@ class ReviewUpdate(TypedDict, total=False):
     fact_check_result: FactCheckResponse
     editorial_brief: EditorialBrief
     editorial_summary: str
+    decision_status: DecisionStatus
     response: ReviewResponse | EditorialReviewResponse

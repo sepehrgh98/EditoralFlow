@@ -14,6 +14,7 @@ from app.agents.style_guide import StyleGuideAgent
 from app.core.tracing import graph_tracing
 from app.llm.base import LLMClient, Usage
 from app.models.review import EditorialReviewResponse, ReviewResponse
+from app.workflows.editor_pause import await_editor
 from app.workflows.editorial_brief import build_editorial_brief
 from app.workflows.fact_check_graph import (
     DEFAULT_MAX_CONCURRENCY,
@@ -159,7 +160,12 @@ def build_review_graph(
         graph.add_edge("editor_in_chief", "merge_results")
     else:
         graph.add_edge(branches, "merge_results")
-    graph.add_edge("merge_results", END)
+    if editorial:
+        graph.add_node("await_editor", await_editor)
+        graph.add_edge("merge_results", "await_editor")
+        graph.add_edge("await_editor", END)
+    else:
+        graph.add_edge("merge_results", END)
 
     return graph.compile(checkpointer=checkpointer)
 

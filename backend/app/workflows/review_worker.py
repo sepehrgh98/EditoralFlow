@@ -8,9 +8,11 @@ from typing import Protocol
 from uuid import UUID
 
 from langchain_core.runnables import RunnableConfig
+from langgraph.types import Command
 from psycopg import OperationalError
 
 from app.core.tracing import graph_tracing
+from app.models.editor_decision import RecordedDecision
 from app.storage.reviews import ReviewJob, ReviewStatus, ReviewVersion
 from app.workflows.review_graph import ReviewGraph
 
@@ -23,6 +25,8 @@ class WorkerRepository(Protocol):
     def lock_review(self, review_id: UUID) -> AbstractAsyncContextManager[bool]: ...
 
     async def get_review(self, review_id: UUID) -> ReviewJob | None: ...
+
+    async def list_decisions(self, review_id: UUID) -> list[RecordedDecision]: ...
 
     async def list_versions(self, review_id: UUID) -> list[ReviewVersion]: ...
 
@@ -87,24 +91,51 @@ class ReviewWorker:
             "run_name": "EditoralFlow Editorial Job",
         }
         try:
-            snapshot = await self._graph.aget_state(config)
-            if snapshot.next:
-                with graph_tracing():
-                    await self._graph.ainvoke(None, config, durability="sync")
-            elif "response" not in snapshot.values:
-                versions = await self._repository.list_versions(job.id)
-                version = next((v for v in versions if v.version == job.current_version), None)
-                if version is None:
-                    raise ValueError("Review is missing its current draft version.")
-                with graph_tracing():
-                    await self._graph.ainvoke({"article": version.text}, config, durability="sync")
+            status = await self._advance(job, config)
         except OperationalError:
             # A database connection failure leaves the job running for a retry.
             raise
         except Exception:
             logger.exception("Review preparation failed for job %s", job.id)
-            await self._repository.transition(job.id, expected="running", status="failed")
-        else:
-            await self._repository.transition(
-                job.id, expected="running", status="waiting_for_editor"
-            )
+            status = "failed"
+        await self._repository.transition(job.id, expected="running", status=status)
+
+    async def _advance(self, job: ReviewJob, config: RunnableConfig) -> ReviewStatus:
+        graph = self._graph
+        decisions = await self._repository.list_decisions(job.id)
+        decision = next(
+            (item for item in reversed(decisions) if item.version == job.current_version), None
+        )
+        snapshot = await graph.aget_state(config)
+        terminal = snapshot.values.get("decision_status")
+        if terminal in ("approved", "rejected"):
+            return terminal
+
+        with graph_tracing():
+            if not snapshot.interrupts:
+                if snapshot.next:
+                    await graph.ainvoke(None, config, durability="sync")
+                elif "response" not in snapshot.values:
+                    versions = await self._repository.list_versions(job.id)
+                    version = next((v for v in versions if v.version == job.current_version), None)
+                    if version is None:
+                        raise ValueError("Review is missing its current draft version.")
+                    await graph.ainvoke({"article": version.text}, config, durability="sync")
+                elif decision is not None:
+                    # A review prepared before the pause was introduced can enter it
+                    # from its existing results without re-running the model steps.
+                    await graph.aupdate_state(config, {}, as_node="merge_results")
+                    await graph.ainvoke(None, config, durability="sync")
+
+            if decision is not None:
+                snapshot = await graph.aget_state(config)
+                if not snapshot.interrupts:
+                    raise RuntimeError("Saved review is missing its editor pause.")
+                result = await graph.ainvoke(
+                    Command(resume=decision.to_decision().model_dump(mode="json")),
+                    config,
+                    durability="sync",
+                )
+                return result["decision_status"]
+
+        return "waiting_for_editor"

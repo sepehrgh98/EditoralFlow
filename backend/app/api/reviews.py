@@ -4,10 +4,11 @@ from dataclasses import dataclass
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Body, Depends, HTTPException, Response, status
 
 from app.api.deps import get_editorial_graph, get_review_repository
 from app.api.schemas import ArticleRequest
+from app.models.editor_decision import ApproveDecision, EditorDecision, RecordedDecision
 from app.models.review import EditorialReviewResponse, ReviewResponse
 from app.storage.reviews import ReviewJob, ReviewRepository, ReviewVersion
 from app.workflows.review_graph import ReviewGraph
@@ -24,6 +25,7 @@ class ReviewCreated:
 class ReviewDetails(ReviewJob):
     version: ReviewVersion
     results: EditorialReviewResponse | ReviewResponse | None
+    decisions: list[RecordedDecision]
 
 
 @router.post("", status_code=status.HTTP_202_ACCEPTED)
@@ -62,7 +64,7 @@ async def get_review_job(
         )
 
     results = None
-    if job.status == "waiting_for_editor":
+    if job.status in ("waiting_for_editor", "approved", "rejected"):
         snapshot = await graph.aget_state({"configurable": {"thread_id": str(job.id)}})
         results = snapshot.values.get("response")
 
@@ -74,4 +76,42 @@ async def get_review_job(
         updated_at=job.updated_at,
         version=version,
         results=results,
+        decisions=await repository.list_decisions(review_id),
     )
+
+
+@router.post("/{review_id}/decision", status_code=status.HTTP_202_ACCEPTED)
+async def submit_editor_decision(
+    review_id: UUID,
+    body: Annotated[EditorDecision, Body()],
+    repository: Annotated[ReviewRepository, Depends(get_review_repository)],
+    graph: Annotated[ReviewGraph, Depends(get_editorial_graph)],
+) -> RecordedDecision:
+    job = await repository.get_review(review_id)
+    if job is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Review not found.")
+    if job.status != "waiting_for_editor":
+        raise _not_waiting()
+
+    if isinstance(body, ApproveDecision) and body.overrides:
+        snapshot = await graph.aget_state({"configurable": {"thread_id": str(job.id)}})
+        response = snapshot.values.get("response")
+        fact_check = response.fact_check_result if response is not None else None
+        claim_ids = (
+            {item.claim.id for item in fact_check.results} if fact_check is not None else set()
+        )
+        unknown = sorted({item.claim_id for item in body.overrides} - claim_ids)
+        if unknown:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail={"unknown_claim_ids": unknown},
+            )
+
+    decision = await repository.record_decision(review_id, job.current_version, body)
+    if decision is None:
+        raise _not_waiting()
+    return decision
+
+
+def _not_waiting() -> HTTPException:
+    return HTTPException(status.HTTP_409_CONFLICT, detail="Review is not waiting for an editor.")
