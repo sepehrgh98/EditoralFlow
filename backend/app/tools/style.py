@@ -1,6 +1,6 @@
 """Find the original house style rules by ID or topic."""
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.models.review import StyleRuleCitation
 from app.retrieval.base import Retriever
@@ -9,7 +9,7 @@ from app.tools.registry import Nonblank, ToolInput
 
 
 class LookupStyleRuleInput(ToolInput):
-    query: Nonblank
+    query: Nonblank = Field(max_length=500)
 
 
 class LookupStyleRuleOutput(BaseModel):

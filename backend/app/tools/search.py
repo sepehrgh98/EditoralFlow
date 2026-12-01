@@ -7,8 +7,8 @@ from app.tools.registry import Nonblank, ToolError, ToolInput
 
 
 class SearchSourcesInput(ToolInput):
-    query: Nonblank
-    k: int = Field(default=3, ge=1)
+    query: Nonblank = Field(max_length=500)
+    k: int = Field(default=3, ge=1, le=10)
 
 
 class SourceMatch(BaseModel):

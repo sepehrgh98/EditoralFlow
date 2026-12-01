@@ -16,7 +16,7 @@ from mcp.server.transport_security import TransportSecuritySettings
 logger = logging.getLogger(__name__)
 
 
-def create_server(registry: ToolRegistry) -> Server:
+def create_server(registry: ToolRegistry, *, allow_write: bool = False) -> Server:
     server = Server("EditoralFlow")
 
     @server.list_tools()
@@ -27,9 +27,9 @@ def create_server(registry: ToolRegistry) -> Server:
                 description=tool.description,
                 inputSchema=tool.input_model.model_json_schema(),
                 outputSchema=tool.output_model.model_json_schema(mode="serialization"),
-                annotations=types.ToolAnnotations(readOnlyHint=True),
+                annotations=types.ToolAnnotations(readOnlyHint=tool.access == "read"),
             )
-            for tool in registry.list_tools()
+            for tool in registry.list_tools(allow_write=allow_write)
         ]
 
     @server.call_tool()
@@ -37,7 +37,7 @@ def create_server(registry: ToolRegistry) -> Server:
         name: str, arguments: dict[str, Any]
     ) -> dict[str, Any] | types.CallToolResult:
         try:
-            result = await registry.call(name, arguments)
+            result = await registry.call(name, arguments, allow_write=allow_write)
             return result.model_dump(mode="json")
         except ToolError as exc:
             message = str(exc)
@@ -56,9 +56,11 @@ def create_server(registry: ToolRegistry) -> Server:
     return server
 
 
-def create_http_manager(registry: ToolRegistry) -> StreamableHTTPSessionManager:
+def create_http_manager(
+    registry: ToolRegistry, *, allow_write: bool = False
+) -> StreamableHTTPSessionManager:
     return StreamableHTTPSessionManager(
-        create_server(registry),
+        create_server(registry, allow_write=allow_write),
         stateless=True,
         json_response=True,
         security_settings=TransportSecuritySettings(

@@ -1,6 +1,6 @@
 """Look up the original numbered sentences in a paper."""
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.models.fact_check import Citation
 from app.retrieval.corpus import Corpus
@@ -8,7 +8,7 @@ from app.tools.registry import Nonblank, ToolError, ToolInput
 
 
 class GetPaperInput(ToolInput):
-    doc_id: Nonblank
+    doc_id: Nonblank = Field(max_length=128)
 
 
 class GetPaperOutput(BaseModel):

@@ -43,7 +43,7 @@ async def test_shared_read_tools_use_existing_sources_and_reviews(corpus: Corpus
         style_guide=guide,
         style_retriever=BM25Retriever(guide),
     )
-    tools = registry.list_tools(allow_write=True)
+    tools = registry.list_tools()
     assert {tool.name for tool in tools} == {
         "search_sources",
         "get_paper",
@@ -53,7 +53,10 @@ async def test_shared_read_tools_use_existing_sources_and_reviews(corpus: Corpus
         "lookup_style_rule",
     }
     assert all(tool.access == "read" for tool in tools)
-    assert registry.list_tools() == tools
+    assert {tool.name for tool in registry.list_tools(allow_write=True)} == {
+        *(tool.name for tool in tools),
+        "create_review",
+    }
 
     search = await registry.call("search_sources", {"query": "statin mortality", "k": 1})
     [match] = search.model_dump()["matches"]

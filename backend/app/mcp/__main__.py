@@ -19,7 +19,7 @@ async def serve_stdio(settings: Settings, client: LLMClient) -> None:
         # The SDK has captured the protocol stream. Send library output to stderr.
         with redirect_stdout(sys.stderr):
             async with open_services(settings, client) as services:
-                server = create_server(services.tools)
+                server = create_server(services.tools, allow_write=settings.mcp_allow_write)
                 await server.run(read, write, server.create_initialization_options())
 
 

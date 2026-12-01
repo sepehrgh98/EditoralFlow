@@ -14,6 +14,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.routing import Route
 
+from app.agents.context import ContextAssembler
 from app.agents.style_guide import load_style_guide
 from app.api import fact_check, health, review, reviews
 from app.core.config import Settings, get_settings
@@ -28,6 +29,7 @@ from app.retrieval.factory import build_context_assembler, build_retriever, buil
 from app.storage.checkpoints import open_review_checkpointer
 from app.storage.reviews import ReviewRepository
 from app.tools.catalog import build_tools
+from app.tools.claims import MAX_TOOL_CLAIMS
 from app.tools.registry import ToolRegistry
 from app.workflows.fact_check_graph import FactCheckGraph, build_fact_check_graph
 from app.workflows.review_graph import ReviewGraph, build_review_graph
@@ -36,18 +38,23 @@ from app.workflows.review_worker import ReviewWorker
 logger = logging.getLogger(__name__)
 
 
-async def _fact_check_graph(
-    settings: Settings, llm: LLMClient, retriever: Retriever
+def _fact_check_graph(
+    settings: Settings,
+    llm: LLMClient,
+    retriever: Retriever,
+    assembler: ContextAssembler,
+    *,
+    max_claims: int,
 ) -> FactCheckGraph:
     return build_fact_check_graph(
         llm,
         retriever,
         top_k=settings.fact_check_top_k,
-        context_assembler=await build_context_assembler(settings, retriever),
+        context_assembler=assembler,
         max_retries=settings.max_retries,
         reranker_relevance_threshold=settings.reranker_relevance_threshold,
         confidence_threshold=settings.confidence_threshold,
-        max_claims=settings.fact_check_max_claims,
+        max_claims=max_claims,
     )
 
 
@@ -55,7 +62,10 @@ async def _fact_check_graph(
 async def build_fact_check(settings: Settings, llm: LLMClient) -> AsyncIterator[FactCheckGraph]:
     """Build the fact-check graph and keep its retriever open for the caller."""
     async with build_retriever(settings) as retriever:
-        yield await _fact_check_graph(settings, llm, retriever)
+        assembler = await build_context_assembler(settings, retriever)
+        yield _fact_check_graph(
+            settings, llm, retriever, assembler, max_claims=settings.fact_check_max_claims
+        )
 
 
 @dataclass(frozen=True)
@@ -74,11 +84,23 @@ async def open_services(settings: Settings, client: LLMClient) -> AsyncIterator[
         corpus: Corpus | None = None
         retriever: Retriever | None = None
         fact_check_graph: FactCheckGraph | None = None
+        tool_fact_check_graph: FactCheckGraph | None = None
         fact_check_error = ""
         try:
             corpus = load_corpus(settings.corpus_path)
             retriever = await resources.enter_async_context(build_retriever(settings, corpus))
-            fact_check_graph = await _fact_check_graph(settings, client, retriever)
+            assembler = await build_context_assembler(settings, retriever)
+            fact_check_graph = _fact_check_graph(
+                settings, client, retriever, assembler, max_claims=settings.fact_check_max_claims
+            )
+            tool_max_claims = min(settings.fact_check_max_claims, MAX_TOOL_CLAIMS)
+            tool_fact_check_graph = (
+                fact_check_graph
+                if tool_max_claims == settings.fact_check_max_claims
+                else _fact_check_graph(
+                    settings, client, retriever, assembler, max_claims=tool_max_claims
+                )
+            )
             logger.info("Fact-check ready: retriever=%s", settings.retriever)
         except CorpusError as exc:
             if settings.review_include_fact_check:
@@ -109,7 +131,7 @@ async def open_services(settings: Settings, client: LLMClient) -> AsyncIterator[
         tools = build_tools(
             corpus=corpus,
             retriever=retriever,
-            fact_check_graph=fact_check_graph,
+            fact_check_graph=tool_fact_check_graph,
             fact_check_max_concurrency=settings.fact_check_max_concurrency,
             repository=repository,
             review_graph=editorial_graph,
@@ -149,7 +171,7 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None) -
                     concurrency=settings.review_worker_concurrency,
                 )
                 await resources.enter_async_context(worker.run())
-            mcp_http = create_http_manager(services.tools)
+            mcp_http = create_http_manager(services.tools, allow_write=settings.mcp_allow_write)
             await resources.enter_async_context(mcp_http.run())
             app.state.mcp_http = mcp_http
             logger.info("EditoralFlow ready, LLM provider=%s", settings.llm_provider)

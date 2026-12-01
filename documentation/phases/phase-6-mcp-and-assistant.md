@@ -103,7 +103,7 @@ One commit at a time: explain before, explain module by module after, then stop 
 | --- | --- | --- | --- |
 | 1 | **Tools layer.** Registry, Pydantic schemas, read/write tags, tests | Six read tools callable in tests | done |
 | 2 | **MCP server.** Official SDK, Streamable HTTP at `/mcp` and stdio, read-only tools | SDK client lists and calls read tools over HTTP and stdio | done |
-| 3 | **Write tool and limits.** `create_review` behind `MCP_ALLOW_WRITE`, input caps, contract tests | Contract suite green, no approval tool | planned |
+| 3 | **Write tool and limits.** `create_review` behind `MCP_ALLOW_WRITE`, input caps, contract tests | SDK contract suite verifies the write gate and input limits | done |
 | 4 | **Client setup and demo.** Guide for Claude Code and Desktop, live demo | Claude returns our cited verdicts | planned |
 | 5 | **LLM tool calling.** `generate_with_tools` for Claude, Ollama and FakeLLM | Scripted tool calls in tests | planned |
 | 6 | **Assistant.** Tool loop graph, step limit, citation check, chat storage, API | Answers with verified quotes via the API | planned |

@@ -5,15 +5,18 @@ from functools import partial
 from app.models.fact_check import FactCheckResponse
 from app.retrieval.base import Retriever
 from app.retrieval.corpus import Corpus
-from app.services.review_reads import ReviewReader
 from app.tools.claims import CheckClaimsInput, check_claims
 from app.tools.papers import GetPaperInput, GetPaperOutput, get_paper
 from app.tools.registry import ToolRegistry, define_tool
 from app.tools.reviews import (
+    CreateReviewInput,
+    CreateReviewOutput,
     GetReviewInput,
     GetReviewOutput,
     ListReviewsInput,
     ListReviewsOutput,
+    ToolReviewRepository,
+    create_review,
     get_review,
     list_reviews,
 )
@@ -29,7 +32,7 @@ def build_tools(
     retriever: Retriever | None,
     fact_check_graph: FactCheckGraph | None,
     fact_check_max_concurrency: int,
-    repository: ReviewReader | None,
+    repository: ToolReviewRepository | None,
     review_graph: ReviewGraph | None,
     style_guide: Corpus,
     style_retriever: Retriever,
@@ -84,5 +87,13 @@ def build_tools(
             LookupStyleRuleInput,
             LookupStyleRuleOutput,
             partial(lookup_style_rule, guide=style_guide, retriever=style_retriever),
+        ),
+        define_tool(
+            "create_review",
+            "Queue a draft as a saved review for human editorial review.",
+            "write",
+            CreateReviewInput,
+            CreateReviewOutput,
+            partial(create_review, repository=repository),
         ),
     )
