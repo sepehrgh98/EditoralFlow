@@ -66,7 +66,7 @@ Start here. Every documentation file is listed below with what it answers. Files
 | 2 Evaluation harness | [phase-2-evaluation-harness.md](phases/phase-2-evaluation-harness.md) | complete |
 | 3 Smarter search and a confident checker | [phase-3-hybrid-retrieval.md](phases/phase-3-hybrid-retrieval.md) | merged, verdict comparison pending |
 | 4 Self-correcting verification | [phase-4-self-correcting-verification.md](phases/phase-4-self-correcting-verification.md) | implementation documented, measurement gate pending |
-| 5 Editorial desk | [phase-5-editorial-desk.md](phases/phase-5-editorial-desk.md) | agreed, saved review jobs API implemented |
+| 5 Editorial desk | [phase-5-editorial-desk.md](phases/phase-5-editorial-desk.md) | agreed, saved review retries and partial results implemented |
 
 ## Status values
 

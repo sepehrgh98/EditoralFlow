@@ -63,6 +63,10 @@ class LLMError(Exception):
     """An LLM call failed (network, rate limit, timeout, ...)."""
 
 
+class LLMTransientError(LLMError):
+    """A temporary provider failure that can be retried by a workflow."""
+
+
 class LLMOutputError(LLMError):
     """The model answered, but not in the requested shape."""
 

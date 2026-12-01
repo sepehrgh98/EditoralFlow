@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response, status
 
 from app.api.deps import get_editorial_graph, get_review_repository
 from app.api.schemas import ArticleRequest
-from app.models.review import ReviewResponse
+from app.models.review import EditorialReviewResponse, ReviewResponse
 from app.storage.reviews import ReviewJob, ReviewRepository, ReviewVersion
 from app.workflows.review_graph import ReviewGraph
 
@@ -23,7 +23,7 @@ class ReviewCreated:
 @dataclass(frozen=True)
 class ReviewDetails(ReviewJob):
     version: ReviewVersion
-    results: ReviewResponse | None
+    results: EditorialReviewResponse | ReviewResponse | None
 
 
 @router.post("", status_code=status.HTTP_202_ACCEPTED)

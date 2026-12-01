@@ -11,12 +11,13 @@ from app.agents.grammar import GrammarAgent
 from app.agents.style import StyleAgent
 from app.core.tracing import graph_tracing
 from app.llm.base import LLMClient, Usage
-from app.models.review import ReviewResponse
+from app.models.review import EditorialReviewResponse, ReviewResponse
 from app.workflows.fact_check_graph import (
     DEFAULT_MAX_CONCURRENCY,
     FactCheckGraph,
     run_fact_check,
 )
+from app.workflows.review_retries import EDITORIAL_RETRY_POLICY, editorial_step
 from app.workflows.state import ReviewInput, ReviewState, ReviewUpdate
 
 logger = logging.getLogger(__name__)
@@ -30,8 +31,7 @@ def prepare_draft(state: ReviewInput) -> ReviewUpdate:
     return {"article": article}
 
 
-def merge_results(state: ReviewState) -> ReviewUpdate:
-    """Combine the agents' results into the response and log the review's total cost."""
+def _log_usage(state: ReviewState) -> None:
     usage = state["usage"]
     cost = sum(u.cost_usd or 0.0 for u in usage)
     logger.info(
@@ -41,12 +41,32 @@ def merge_results(state: ReviewState) -> ReviewUpdate:
         sum(u.latency_ms for u in usage),
         cost,
     )
+
+
+def merge_results(state: ReviewState) -> ReviewUpdate:
+    _log_usage(state)
+    grammar_result = state.get("grammar_result")
+    style_result = state.get("style_result")
+    if grammar_result is None or style_result is None:
+        raise RuntimeError("Quick review finished without grammar and style results.")
     response = ReviewResponse(
-        grammar_result=state["grammar_result"],
-        style_result=state["style_result"],
+        grammar_result=grammar_result,
+        style_result=style_result,
         fact_check_result=state.get("fact_check_result"),
     )
     return {"response": response}
+
+
+def merge_editorial_results(state: ReviewState) -> ReviewUpdate:
+    _log_usage(state)
+    return {
+        "response": EditorialReviewResponse(
+            grammar_result=state.get("grammar_result"),
+            style_result=state.get("style_result"),
+            fact_check_result=state.get("fact_check_result"),
+            failed_sections=state["failed_sections"],
+        )
+    }
 
 
 def build_review_graph(
@@ -55,6 +75,7 @@ def build_review_graph(
     *,
     fact_check_max_concurrency: int = DEFAULT_MAX_CONCURRENCY,
     checkpointer: BaseCheckpointSaver | None = None,
+    editorial: bool = False,
 ) -> ReviewGraph:
     """Build and compile the graph once; it can then run any number of reviews.
 
@@ -73,9 +94,16 @@ def build_review_graph(
 
     graph = StateGraph(ReviewState, input_schema=ReviewInput)
     graph.add_node("prepare_draft", prepare_draft)
-    graph.add_node("grammar", grammar)
-    graph.add_node("style", style)
-    graph.add_node("merge_results", merge_results)
+    if editorial:
+        graph.add_node(
+            "grammar", editorial_step("grammar", grammar), retry_policy=EDITORIAL_RETRY_POLICY
+        )
+        graph.add_node("style", editorial_step("style", style), retry_policy=EDITORIAL_RETRY_POLICY)
+        graph.add_node("merge_results", merge_editorial_results)
+    else:
+        graph.add_node("grammar", grammar)
+        graph.add_node("style", style)
+        graph.add_node("merge_results", merge_results)
     branches = ["grammar", "style"]
 
     if fact_check is not None:
@@ -87,7 +115,14 @@ def build_review_graph(
             )
             return {"fact_check_result": result, "usage": usage}
 
-        graph.add_node("fact_check", fact_check_branch)
+        if editorial:
+            graph.add_node(
+                "fact_check",
+                editorial_step("fact_check", fact_check_branch),
+                retry_policy=EDITORIAL_RETRY_POLICY,
+            )
+        else:
+            graph.add_node("fact_check", fact_check_branch)
         branches.append("fact_check")
 
     graph.add_edge(START, "prepare_draft")
@@ -107,4 +142,6 @@ async def run_review(graph: ReviewGraph, article: str) -> tuple[ReviewResponse, 
         final = await graph.ainvoke(
             {"article": article}, config={"run_name": "EditoralFlow Review"}
         )
-    return final["response"], final["usage"]
+    response = final["response"]
+    assert isinstance(response, ReviewResponse)
+    return response, final["usage"]

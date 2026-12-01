@@ -5,7 +5,7 @@ from typing import Annotated, NotRequired, TypedDict
 
 from app.llm.base import Usage
 from app.models.fact_check import FactCheckResponse
-from app.models.review import AgentResult, ReviewResponse
+from app.models.review import AgentResult, EditorialReviewResponse, ReviewResponse, ReviewSection
 
 
 class ReviewInput(TypedDict):
@@ -17,13 +17,14 @@ class ReviewInput(TypedDict):
 class ReviewState(ReviewInput):
     """The full state. Each key is filled in by the node that produces it."""
 
-    grammar_result: AgentResult
-    style_result: AgentResult
+    grammar_result: NotRequired[AgentResult]
+    style_result: NotRequired[AgentResult]
+    failed_sections: Annotated[dict[ReviewSection, str], operator.or_]
     # Reducer: when nodes write `usage` (even at the same time), the lists are added
     # together instead of one replacing the other.
     usage: Annotated[list[Usage], operator.add]
     fact_check_result: NotRequired[FactCheckResponse]  # only if fact-checking is included
-    response: ReviewResponse
+    response: ReviewResponse | EditorialReviewResponse
 
 
 class ReviewUpdate(TypedDict, total=False):
@@ -33,5 +34,6 @@ class ReviewUpdate(TypedDict, total=False):
     grammar_result: AgentResult
     style_result: AgentResult
     usage: list[Usage]
+    failed_sections: dict[ReviewSection, str]
     fact_check_result: FactCheckResponse
-    response: ReviewResponse
+    response: ReviewResponse | EditorialReviewResponse

@@ -9,12 +9,13 @@ import pytest
 from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.memory import InMemorySaver
 
-from app.llm.base import LLMError
+from app.llm.base import LLMError, LLMOutputError, LLMTransientError
+from app.models.review import EditorialReviewResponse
 from app.storage.reviews import ReviewJob, ReviewStatus, ReviewVersion
 from app.workflows.review_graph import build_review_graph
 from app.workflows.review_worker import ReviewWorker
 from tests.fakes import FakeAnswer, FakeCall, FakeLLM
-from tests.test_api import by_agent
+from tests.test_api import by_agent, client_with
 
 
 class MemoryRepository:
@@ -141,13 +142,69 @@ async def test_worker_finalizes_a_completed_checkpoint_without_model_calls() -> 
     assert llm.calls == []
 
 
-async def test_worker_marks_model_failure_and_releases_job_lock() -> None:
+async def test_worker_marks_unexpected_preparation_failure_and_releases_job_lock() -> None:
     repository = MemoryRepository()
     [review_id] = repository.jobs
-    llm = FakeLLM([LLMError("model unavailable"), LLMError("model unavailable")])
+    llm = FakeLLM([RuntimeError("Broken step"), RuntimeError("Broken step")])
     worker = ReviewWorker(
-        repository, build_review_graph(llm, checkpointer=InMemorySaver()), concurrency=1
+        repository,
+        build_review_graph(llm, checkpointer=InMemorySaver(), editorial=True),
+        concurrency=1,
     )
     async with worker.run():
         await wait_until(lambda: repository.jobs[review_id].status == "failed")
     assert not repository.locked
+
+
+@pytest.mark.parametrize(
+    ("error", "failures", "expected_attempts", "failed"),
+    [
+        (LLMTransientError("temporary timeout"), 1, 2, False),
+        (LLMTransientError("temporary timeout"), 3, 3, True),
+        (LLMOutputError("invalid data"), 1, 1, True),
+        (LLMError("model unavailable"), 1, 1, True),
+    ],
+)
+async def test_editorial_worker_retries_only_temporary_failures_and_keeps_other_results(
+    error: LLMError, failures: int, expected_attempts: int, failed: bool
+) -> None:
+    repository = MemoryRepository()
+    [review_id] = repository.jobs
+    style_attempts = 0
+
+    async def respond(call: FakeCall) -> FakeAnswer:
+        nonlocal style_attempts
+        if "style and editorial quality" in call.prompt:
+            style_attempts += 1
+            if style_attempts <= failures:
+                raise error
+        return await by_agent(call)
+
+    llm = FakeLLM(responder=respond)
+    graph = build_review_graph(llm, checkpointer=InMemorySaver(), editorial=True)
+    worker = ReviewWorker(repository, graph, concurrency=1)
+    async with worker.run():
+        await wait_until(lambda: repository.jobs[review_id].status == "waiting_for_editor")
+
+    saved = await graph.aget_state({"configurable": {"thread_id": str(review_id)}})
+    response = saved.values["response"]
+    assert isinstance(response, EditorialReviewResponse)
+    assert style_attempts == expected_attempts
+    assert len(llm.calls) == expected_attempts + 1
+    assert response.grammar_result is not None
+    assert (response.style_result is None) is failed
+    assert set(response.failed_sections) == ({"style"} if failed else set())
+
+
+def test_quick_review_keeps_fail_fast_response_for_model_errors() -> None:
+    async def respond(call: FakeCall) -> FakeAnswer:
+        if "style and editorial quality" in call.prompt:
+            raise LLMTransientError("temporary timeout")
+        return await by_agent(call)
+
+    llm = FakeLLM(responder=respond)
+    with client_with(llm) as client:
+        response = client.post("/review", json={"article": "A quick draft."})
+
+    assert response.status_code == 503
+    assert len([call for call in llm.calls if "style and editorial quality" in call.prompt]) == 1

@@ -14,6 +14,7 @@ from app.llm.base import (
     LLMError,
     LLMOutputError,
     LLMResponse,
+    LLMTransientError,
     ModelTier,
     Usage,
     log_usage,
@@ -118,13 +119,18 @@ class AnthropicClient(LLMClient):
         except anthropic.AuthenticationError as exc:
             raise LLMError("Anthropic rejected the API key (check ANTHROPIC_API_KEY)") from exc
         except anthropic.RateLimitError as exc:
-            raise LLMError("Anthropic rate limit hit; retries exhausted") from exc
+            raise LLMTransientError("Anthropic rate limit hit; retries exhausted") from exc
         except anthropic.APITimeoutError as exc:
-            raise LLMError("Anthropic request timed out; retries exhausted") from exc
+            raise LLMTransientError("Anthropic request timed out; retries exhausted") from exc
         except anthropic.APIConnectionError as exc:
-            raise LLMError("Could not connect to the Anthropic API") from exc
+            raise LLMTransientError("Could not connect to the Anthropic API") from exc
         except anthropic.APIStatusError as exc:
-            raise LLMError(f"Anthropic API error {exc.status_code}: {exc.message}") from exc
+            error = (
+                LLMTransientError
+                if exc.status_code in (408, 409) or exc.status_code >= 500
+                else LLMError
+            )
+            raise error(f"Anthropic API error {exc.status_code}: {exc.message}") from exc
         latency_ms = (time.perf_counter() - start) * 1000
 
         if message.stop_reason == "refusal":

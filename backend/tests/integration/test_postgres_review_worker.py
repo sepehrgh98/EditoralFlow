@@ -3,10 +3,11 @@ from pathlib import Path
 
 import pytest
 
+from app.llm.base import LLMOutputError
 from app.storage.checkpoints import open_review_checkpointer
 from app.storage.reviews import ReviewRepository
 from app.workflows.review_graph import build_review_graph
-from tests.fakes import FakeLLM
+from tests.fakes import FakeAnswer, FakeCall, FakeLLM
 from tests.test_api import by_agent, client_with
 from tests.test_api_fact_check import fact_check_steps
 
@@ -70,7 +71,12 @@ async def test_repository_job_lock_excludes_other_sessions(database_url: str) ->
 async def test_jobs_api_creates_and_reads_a_prepared_postgres_job(
     database_url: str,
 ) -> None:
-    llm = FakeLLM(responder=fact_check_steps)
+    async def respond(call: FakeCall) -> FakeAnswer:
+        if "style and editorial quality" in call.prompt:
+            raise LLMOutputError("Invalid style result.")
+        return await fact_check_steps(call)
+
+    llm = FakeLLM(responder=respond)
     with client_with(llm, database_url=database_url) as client:
         created = client.post("/reviews", json={"article": "Statins cut heart deaths."})
         assert created.status_code == 202
@@ -85,6 +91,8 @@ async def test_jobs_api_creates_and_reads_a_prepared_postgres_job(
                 await asyncio.sleep(0.02)
         assert detail["version"]["text"] == "Statins cut heart deaths."
         assert detail["results"]["grammar_result"]["score"] == 85
+        assert detail["results"]["style_result"] is None
+        assert set(detail["results"]["failed_sections"]) == {"style"}
         [claim] = detail["results"]["fact_check_result"]["results"]
         assert claim["verdict"]["citations"][0]["doc_id"] == "101"
         assert client.get("/reviews").json()[0]["id"] == created.json()["id"]

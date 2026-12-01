@@ -93,6 +93,7 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None) -
                     fact_check=fact_check_graph,
                     fact_check_max_concurrency=settings.fact_check_max_concurrency,
                     checkpointer=checkpointer,
+                    editorial=True,
                 )
                 worker = ReviewWorker(
                     review_repository,

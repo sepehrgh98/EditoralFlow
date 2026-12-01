@@ -1,5 +1,7 @@
 """Data shapes of a review. The JSON the frontend receives is built from these."""
 
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 from app.models.fact_check import FactCheckResponse
@@ -32,3 +34,15 @@ class ReviewResponse(BaseModel):
     fact_check_result: FactCheckResponse | None = Field(
         default=None, exclude_if=lambda value: value is None
     )
+
+
+type ReviewSection = Literal["grammar", "style", "fact_check"]
+
+
+class EditorialReviewResponse(BaseModel):
+    """Prepared results for a saved review, including any sections that failed."""
+
+    grammar_result: AgentResult | None = None
+    style_result: AgentResult | None = None
+    fact_check_result: FactCheckResponse | None = None
+    failed_sections: dict[ReviewSection, str] = Field(default_factory=dict)
