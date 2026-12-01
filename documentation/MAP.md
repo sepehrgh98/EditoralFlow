@@ -18,7 +18,7 @@ Start here. Every documentation file is listed below with what it answers. Files
 | [product/roadmap.md](product/roadmap.md) | What gets built in which phase, and when is a phase done? | agreed |
 | [product/concept-priorities.md](product/concept-priorities.md) | Which AI engineering concepts matter, and where does each appear? | agreed |
 | [architecture/target-architecture.md](architecture/target-architecture.md) | What will the finished system look like, and with which stack? | agreed |
-| [architecture/current-state.md](architecture/current-state.md) | How do review, retrieval, tracing, evaluation, the verification loop, review badges and Postgres job storage and the background worker work today? Starts with a one-page system picture and which steps call an LLM. | current |
+| [architecture/current-state.md](architecture/current-state.md) | How do draft review, fact-checking, evaluation, and saved editorial review jobs work today? Starts with a one-page system picture and which steps call an LLM. | current |
 | [decisions/](decisions/) | Why was each significant choice made? (ADRs, numbered) | ongoing |
 | [phases/](phases/) | Detailed design and outcome of each phase | ongoing |
 
@@ -66,7 +66,7 @@ Start here. Every documentation file is listed below with what it answers. Files
 | 2 Evaluation harness | [phase-2-evaluation-harness.md](phases/phase-2-evaluation-harness.md) | complete |
 | 3 Smarter search and a confident checker | [phase-3-hybrid-retrieval.md](phases/phase-3-hybrid-retrieval.md) | merged, verdict comparison pending |
 | 4 Self-correcting verification | [phase-4-self-correcting-verification.md](phases/phase-4-self-correcting-verification.md) | implementation documented, measurement gate pending |
-| 5 Editorial desk | [phase-5-editorial-desk.md](phases/phase-5-editorial-desk.md) | agreed, Postgres checkpointer and worker implemented |
+| 5 Editorial desk | [phase-5-editorial-desk.md](phases/phase-5-editorial-desk.md) | agreed, saved review jobs API implemented |
 
 ## Status values
 

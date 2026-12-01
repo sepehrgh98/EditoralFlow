@@ -141,3 +141,16 @@ class ReviewRepository:
                 (status, review_id, expected),
             )
             return cursor.rowcount == 1
+
+    async def list_reviews(self) -> list[ReviewJob]:
+        async with (
+            await AsyncConnection.connect(self._database_url, connect_timeout=5) as conn,
+            conn.cursor(row_factory=class_row(ReviewJob)) as cursor,
+        ):
+            await cursor.execute(
+                """
+                SELECT id, status, current_version, created_at, updated_at
+                FROM reviews ORDER BY created_at DESC, id DESC
+                """
+            )
+            return await cursor.fetchall()

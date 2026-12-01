@@ -121,7 +121,7 @@ One commit at a time: explain before, explain module by module after, then stop 
 | --- | --- | --- | --- |
 | 1 | **Postgres and job tables.** Compose service, tables for reviews, versions and decisions, settings | Tables created on startup; repository tests | done |
 | 2 | **Checkpointer and worker.** Postgres checkpointer, background worker with statuses and concurrency limit, resume on startup | A job moves Queued → Running → Waiting for editor in tests | done |
-| 3 | **Jobs API.** `POST /reviews`, `GET /reviews/{id}`, `GET /reviews`; quick mode kept | Create a review and poll its status | planned |
+| 3 | **Jobs API.** `POST /reviews`, `GET /reviews/{id}`, `GET /reviews`; quick mode kept | Create a review and poll its status | done |
 | 4 | **Retries and partial failure.** RetryPolicy per node; failed helper marked, review continues | Test: style fails, review still completes | planned |
 | 5 | **House style guide and agent.** Committed guide, rule retrieval, rule-ID citations, style-guide eval | Issues cite rule IDs; first style-guide scores | planned |
 | 6 | **Editor-in-chief.** Code-built to-do list plus LLM summary | Summary and counts in the review result | planned |

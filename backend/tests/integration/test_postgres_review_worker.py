@@ -8,6 +8,7 @@ from app.storage.reviews import ReviewRepository
 from app.workflows.review_graph import build_review_graph
 from tests.fakes import FakeLLM
 from tests.test_api import by_agent, client_with
+from tests.test_api_fact_check import fact_check_steps
 
 pytestmark = pytest.mark.integration
 
@@ -64,3 +65,27 @@ async def test_repository_job_lock_excludes_other_sessions(database_url: str) ->
 
     async with other.lock_review(job.id) as locked_after_release:
         assert locked_after_release
+
+
+async def test_jobs_api_creates_and_reads_a_prepared_postgres_job(
+    database_url: str,
+) -> None:
+    llm = FakeLLM(responder=fact_check_steps)
+    with client_with(llm, database_url=database_url) as client:
+        created = client.post("/reviews", json={"article": "Statins cut heart deaths."})
+        assert created.status_code == 202
+        location = created.headers["Location"]
+        async with asyncio.timeout(5):
+            while True:
+                response = client.get(location)
+                assert response.status_code == 200
+                detail = response.json()
+                if detail["status"] == "waiting_for_editor":
+                    break
+                await asyncio.sleep(0.02)
+        assert detail["version"]["text"] == "Statins cut heart deaths."
+        assert detail["results"]["grammar_result"]["score"] == 85
+        [claim] = detail["results"]["fact_check_result"]["results"]
+        assert claim["verdict"]["citations"][0]["doc_id"] == "101"
+        assert client.get("/reviews").json()[0]["id"] == created.json()["id"]
+    assert len(llm.calls) == 5

@@ -12,7 +12,7 @@ from contextlib import AsyncExitStack, asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import fact_check, health, review
+from app.api import fact_check, health, review, reviews
 from app.core.config import Settings, get_settings
 from app.core.logging import setup_logging
 from app.llm.base import LLMClient
@@ -83,6 +83,7 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None) -
                 fact_check=fact_check_graph if settings.review_include_fact_check else None,
                 fact_check_max_concurrency=settings.fact_check_max_concurrency,
             )
+            app.state.editorial_graph = None
             if review_repository is not None and settings.database_url is not None:
                 checkpointer = await resources.enter_async_context(
                     open_review_checkpointer(settings.database_url.get_secret_value())
@@ -112,6 +113,7 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None) -
         allow_headers=["*"],
     )
     app.include_router(review.router)
+    app.include_router(reviews.router)
     app.include_router(fact_check.router)
     app.include_router(health.router)
     return app
