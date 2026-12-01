@@ -73,11 +73,13 @@ The MVP ends at Phase 2. Each later stage starts only when the previous one pass
 - **Done when:** a run killed mid-review resumes after restart; nothing is approved without the editor.
 - **Status:** complete on `phase-5` (2026-12-01). Postgres crash recovery and editor decisions verified with FakeLLM. Editor overrides can be exported for evaluation.
 
-## Phase 6: MCP server
+## Phase 6: MCP server and editor's assistant
 
 - **Goal:** use EditoralFlow from any MCP client.
 - **Scope:** tools `check_claims`, `search_sources`, `review_article`; hand-written JSON-RPC with Pydantic validation; read-only vs. write permissions; demo with Claude.
+- **Design:** [phases/phase-6-mcp-and-assistant.md](../phases/phase-6-mcp-and-assistant.md). Agreed changes: the official MCP SDK replaces hand-written JSON-RPC; an in-app tool-using editor's assistant shares the same tools layer; approval actions are never tools (ADRs 0030-0032).
 - **Done when:** an MCP client gets cited verdicts back.
+- **Status:** design agreed (2026-12-01); implementation in progress.
 
 ## Phase 7: Production hardening
 

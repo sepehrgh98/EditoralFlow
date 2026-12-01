@@ -56,6 +56,9 @@ Start here. Every documentation file is listed below with what it answers. Files
 | [0027](decisions/0027-reviews-as-durable-jobs.md) | Reviews as durable jobs | accepted |
 | [0028](decisions/0028-editor-approval-with-interrupt-and-checkpointer.md) | Editor approval with interrupt and a Postgres checkpointer | accepted |
 | [0029](decisions/0029-house-style-guide-rag.md) | House style guide with retrieval and rule citations | accepted |
+| [0030](decisions/0030-shared-tools-layer-and-human-only-approval.md) | Shared tools layer and human-only approval | accepted |
+| [0031](decisions/0031-mcp-server-with-official-sdk.md) | MCP server with the official SDK | accepted |
+| [0032](decisions/0032-tool-using-editor-assistant.md) | Tool-using editor's assistant | accepted |
 
 ### Phases
 
@@ -68,6 +71,7 @@ Start here. Every documentation file is listed below with what it answers. Files
 | 3 Smarter search and a confident checker | [phase-3-hybrid-retrieval.md](phases/phase-3-hybrid-retrieval.md) | merged, verdict comparison pending |
 | 4 Self-correcting verification | [phase-4-self-correcting-verification.md](phases/phase-4-self-correcting-verification.md) | implementation documented, measurement gate pending |
 | 5 Editorial desk | [phase-5-editorial-desk.md](phases/phase-5-editorial-desk.md) | done on `phase-5` |
+| 6 MCP server and editor's assistant | [phase-6-mcp-and-assistant.md](phases/phase-6-mcp-and-assistant.md) | agreed, in progress |
 
 ## Status values
 
