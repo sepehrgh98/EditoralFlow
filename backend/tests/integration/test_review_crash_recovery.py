@@ -9,8 +9,10 @@ from pathlib import Path
 import pytest
 from langchain_core.runnables import RunnableConfig
 
+from app.retrieval import factory
 from app.storage.checkpoints import open_review_checkpointer
 from app.storage.reviews import ReviewRepository
+from tests.conftest import EqualScoreReranker
 from tests.fakes import FakeAnswer, FakeCall, FakeLLM
 from tests.test_api import by_agent, client_with
 
@@ -29,8 +31,13 @@ def run_crash_target(missing_corpus: Path) -> None:
         return await by_agent(call)
 
     llm = FakeLLM(responder=respond)
-    with client_with(llm, database_url=os.environ["TEST_DATABASE_URL"], corpus_path=missing_corpus):
-        signal.pause()
+    # The child runs as a module, so pytest fixtures only patch the parent.
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(factory, "CrossEncoderReranker", lambda name: EqualScoreReranker())
+        with client_with(
+            llm, database_url=os.environ["TEST_DATABASE_URL"], corpus_path=missing_corpus
+        ):
+            signal.pause()
 
 
 async def test_killed_worker_resumes_without_repeating_saved_grammar(
