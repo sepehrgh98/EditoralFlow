@@ -16,7 +16,12 @@ CLAIMS = {
         }
     ]
 }
-SUPPORTED = {"explanation": "Trial shows it.", "sentence_numbers": [2], "label": "supported"}
+SUPPORTED = {
+    "explanation": "Trial shows it.",
+    "sentence_numbers": [2],
+    "label": "supported",
+    "confidence": 0.85,
+}
 
 
 async def fact_check_steps(call: FakeCall) -> FakeAnswer:
@@ -38,6 +43,8 @@ def test_fact_check_returns_claims_verdicts_and_citations() -> None:
     assert result["claim"]["id"] == "c1"
     assert result["claim"]["source_sentence"] == "Statins cut heart deaths."
     assert result["verdict"]["label"] == "supported"
+    assert result["confidence"] == 0.85
+    assert result["needs_review"] is False
     assert result["verdict"]["citations"][0]["doc_id"] == "101"
     assert result["verdict"]["citations"][0]["text"].startswith("In this randomised trial")
     assert result["retrieved_doc_ids"][0] == "101"

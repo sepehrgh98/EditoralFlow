@@ -19,8 +19,18 @@ async def test_normal_and_oracle_score_the_same_evidence_bearing_claims() -> Non
         SciFactClaim(1, "Penguins swim.", "supported", {"gold": ((1,),)}),
         SciFactClaim(2, "Penguins dive.", "not_enough_info", {}),
     ]
-    abstain = {"label": "not_enough_info", "explanation": "Insufficient.", "sentence_numbers": []}
-    support = {"label": "supported", "explanation": "Confirmed.", "sentence_numbers": [2]}
+    abstain = {
+        "label": "not_enough_info",
+        "explanation": "Insufficient.",
+        "sentence_numbers": [],
+        "confidence": 0.85,
+    }
+    support = {
+        "label": "supported",
+        "explanation": "Confirmed.",
+        "sentence_numbers": [2],
+        "confidence": 0.85,
+    }
     llm = FakeLLM([abstain, support, abstain])
     result = await evaluate_verifier(Verifier(llm), BM25Retriever(corpus), corpus, claims, top_k=1)
 

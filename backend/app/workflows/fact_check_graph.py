@@ -106,7 +106,9 @@ def build_fact_check_graph(
             inputs={"claim": claim.model_dump(mode="json")},
         ) as run:
             checked = await verifier.verify_sources(claim, state["context"])
-            run.add_outputs(checked.verdict.model_dump(mode="json"))
+            run.add_outputs(
+                {**checked.verdict.model_dump(mode="json"), "confidence": checked.confidence}
+            )
             run.add_metadata(
                 {
                     "verdict": checked.verdict.label,
@@ -119,6 +121,7 @@ def build_fact_check_graph(
         result = ClaimResult(
             claim=state["claim"],
             verdict=checked.verdict,
+            confidence=checked.confidence,
             retrieved_doc_ids=[p.document.doc_id for p in passages],
         )
         return {"results": [result], "usage": [checked.usage] if checked.usage else []}

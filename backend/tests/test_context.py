@@ -92,6 +92,7 @@ async def test_fact_check_traces_selected_evidence_and_resolves_original_citatio
                 "label": "supported",
                 "explanation": "A benefit was observed.",
                 "sentence_numbers": [1],
+                "confidence": 0.85,
             },
         ]
     )
@@ -111,10 +112,12 @@ async def test_fact_check_traces_selected_evidence_and_resolves_original_citatio
 
     [result] = state["response"].results
     [citation] = result.verdict.citations
+    assert result.confidence == 0.85
     assert retriever.calls == [5]
     assert result.retrieved_doc_ids == ["0", "1", "2", "3", "4"]
     assert (citation.doc_id, citation.sentence_index, citation.text) == ("4", 2, answer)
     assert llm.calls[-1].prompt.endswith(expected)
+    assert (spans["Verify claim"].outputs or {})["confidence"] == 0.85
     assert spans["Assemble context"].outputs == {
         "text": expected,
         "sentence_map": [{"number": 1, "doc_id": "4", "sentence_index": 2}],

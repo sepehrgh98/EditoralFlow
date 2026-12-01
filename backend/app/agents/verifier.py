@@ -20,7 +20,7 @@ NO_SOURCE_EXPLANATION = "No relevant source was found in the library."
 
 class VerifierAnswer(BaseModel):
     """The model's answer. Field order is the order the model writes them: reason first,
-    then the evidence, then the label."""
+    then the evidence, label and confidence."""
 
     explanation: str = Field(description="One sentence on what the sources say about the claim.")
     sentence_numbers: list[int] = Field(
@@ -29,11 +29,15 @@ class VerifierAnswer(BaseModel):
     label: Label = Field(
         description="supported, contradicted, or not_enough_info if the sources do not settle it."
     )
+    confidence: float = Field(
+        ge=0, le=1, description="Estimated probability that the verdict label is correct."
+    )
 
 
 @dataclass(frozen=True)
 class VerifyResult:
     verdict: Verdict
+    confidence: float
     usage: Usage | None  # None when no model call was needed
 
 
@@ -41,7 +45,7 @@ class Verifier(BaseAgent[VerifierAnswer]):
     """Strong tier: judging evidence is the hard part."""
 
     name = "verifier"
-    prompt_version = "2"
+    prompt_version = "3"
     output_schema = VerifierAnswer
     slots = ("claim", "passages")
     tier = "strong"
@@ -53,10 +57,13 @@ class Verifier(BaseAgent[VerifierAnswer]):
         if not sources.sentences:
             # Nothing to judge against: abstain without asking the model
             verdict = Verdict(label="not_enough_info", explanation=NO_SOURCE_EXPLANATION)
-            return VerifyResult(verdict=verdict, usage=None)
+            return VerifyResult(verdict=verdict, confidence=0.0, usage=None)
 
         response = await self.run(claim=claim.text, passages=sources.text)
-        return VerifyResult(verdict=self._guard(response.content, sources), usage=response.usage)
+        answer = response.content
+        verdict = self._guard(answer, sources)
+        confidence = answer.confidence if verdict.label == answer.label else 0.0
+        return VerifyResult(verdict=verdict, confidence=confidence, usage=response.usage)
 
     @staticmethod
     def _guard(answer: VerifierAnswer, sources: NumberedSources) -> Verdict:

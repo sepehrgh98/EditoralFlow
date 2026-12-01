@@ -107,7 +107,7 @@ One commit at a time: explain before, explain module by module after, then stop 
 | # | Commit | Visible result | Status |
 | --- | --- | --- | --- |
 | 1 | **Context assembler.** `ContextAssembler` with a token budget and numbering map; top_k 5 | Unit tests; a traced run shows the chosen sentences | done |
-| 2 | **Confidence.** Verifier returns confidence; `confidence` and `needs_review` on results; prompt v3 | Confidence visible in API responses and traces | planned |
+| 2 | **Confidence.** Verifier returns confidence; `confidence` and `needs_review` on results; prompt v3 | Confidence visible in API responses and traces | done |
 | 3 | **Self-check.** `ProofCritic` node after verify | Critic verdicts in traces; tests for pass and fail | planned |
 | 4 | **Retry loop.** `QueryRewriter`, RRF merge, conditional edge, retry bound | Tests for every route of the loop | planned |
 | 5 | **Eval additions.** Curve, calibration, retry, critic and needs-review rates on the scorecard | `make eval` shows the new metrics | planned |
@@ -116,6 +116,8 @@ One commit at a time: explain before, explain module by module after, then stop 
 | 8 | **Docs.** current-state, roadmap, MAP, README results, phase Outcome | Phase 4 written up | planned |
 
 The context assembler uses one token per UTF-8 byte as a conservative, provider-independent estimate for the rendered source block. The default budget is 4,096, including source titles, numbering and line breaks. The assembly span records the rendered block and maps its numbers to corpus document IDs and zero-based sentence indices.
+
+Prompt version 3 asks how likely the selected label is to be correct on a scale of 0 to 1. A model-issued abstention keeps its stated confidence. The verifier reports zero when it has no source sentences or the citation guard discards its verdict. Claim results include `confidence` and `needs_review`, which defaults to false pending the final gate.
 
 ## Done when
 

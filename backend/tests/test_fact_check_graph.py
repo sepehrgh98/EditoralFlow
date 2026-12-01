@@ -32,8 +32,18 @@ CLAIMS = {
 }
 # Verifier answers per claim. Sentence [2] of the top abstract is the key result in both.
 VERDICTS = {
-    "Statin": {"explanation": "Trial shows it.", "sentence_numbers": [2], "label": "supported"},
-    "Vitamin": {"explanation": "No effect.", "sentence_numbers": [3], "label": "contradicted"},
+    "Statin": {
+        "explanation": "Trial shows it.",
+        "sentence_numbers": [2],
+        "label": "supported",
+        "confidence": 0.85,
+    },
+    "Vitamin": {
+        "explanation": "No effect.",
+        "sentence_numbers": [3],
+        "label": "contradicted",
+        "confidence": 0.85,
+    },
 }
 GRAMMAR = {"score": 90, "issues": [], "summary": "ok"}
 

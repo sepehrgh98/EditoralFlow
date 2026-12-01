@@ -72,7 +72,12 @@ async def test_end_to_end_counts_wrong_and_missing_verdicts() -> None:
     llm = FakeLLM(
         [
             {"claims": [{"text": FIRST.text, "source_sentence": FIRST.text}]},
-            {"label": "contradicted", "sentence_numbers": [1], "explanation": "Contradiction."},
+            {
+                "label": "contradicted",
+                "sentence_numbers": [1],
+                "explanation": "Contradiction.",
+                "confidence": 0.85,
+            },
         ]
     )
     corpus = Corpus([Document(doc_id="a", title="Penguins", sentences=[FIRST.text])])
