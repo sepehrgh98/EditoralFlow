@@ -40,7 +40,7 @@ class RerankingRetriever(Retriever):
         if candidates < 1:
             raise ValueError("candidates must be positive")
         self._inner = inner
-        self._reranker = reranker
+        self.reranker = reranker
         self._candidates = candidates
 
     async def search(self, query: str, k: int = 3) -> list[Passage]:
@@ -52,7 +52,7 @@ class RerankingRetriever(Retriever):
             return []
 
         pairs = [(query, f"{hit.document.title} {hit.document.text}") for hit in passages]
-        scores = await asyncio.to_thread(self._reranker.score, pairs)
+        scores = await asyncio.to_thread(self.reranker.score, pairs)
         results = [
             Passage(document=hit.document, score=score)
             for hit, score in zip(passages, scores, strict=True)

@@ -51,6 +51,8 @@ def test_defaults_need_no_api_key() -> None:
     assert settings.llm_timeout_seconds == 120.0
     assert settings.llm_max_retries == 3
     assert settings.llm_max_tokens == 16000
+    assert settings.fact_check_top_k == 5
+    assert settings.context_token_budget == 4096
     assert settings.log_level == "INFO"
     assert settings.cors_origins == ["http://localhost:3000"]
 

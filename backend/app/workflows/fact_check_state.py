@@ -3,6 +3,7 @@
 import operator
 from typing import Annotated, TypedDict
 
+from app.agents.context import NumberedSources
 from app.llm.base import Usage
 from app.models.fact_check import Claim, ClaimResult, FactCheckResponse
 from app.retrieval.base import Passage
@@ -46,11 +47,13 @@ class ClaimOutput(TypedDict):
 
 class ClaimState(ClaimInput, ClaimOutput):
     passages: list[Passage]
+    context: NumberedSources
 
 
 class ClaimUpdate(TypedDict, total=False):
     """What a node of a claim branch returns."""
 
     passages: list[Passage]
+    context: NumberedSources
     results: list[ClaimResult]
     usage: list[Usage]

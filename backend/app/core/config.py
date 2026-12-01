@@ -17,6 +17,7 @@ DEFAULT_CORPUS_PATH = BACKEND_DIR / "data" / "scifact" / "corpus.jsonl"
 Provider = Literal["ollama", "anthropic"]
 DEFAULT_EMBEDDING_MODEL = "BAAI/bge-small-en-v1.5"
 DEFAULT_RERANKER_MODEL = "cross-encoder/ms-marco-MiniLM-L6-v2"
+DEFAULT_FACT_CHECK_TOP_K = 5
 DEFAULT_QDRANT_URL = "http://localhost:6333"
 RetrieverMode = Literal["bm25", "vector", "hybrid", "bm25_rerank", "hybrid_rerank"]
 
@@ -62,7 +63,8 @@ class Settings(BaseSettings):
     qdrant_url: str = DEFAULT_QDRANT_URL
     rerank_candidates: int = Field(default=20, gt=0)
     corpus_path: Path = DEFAULT_CORPUS_PATH
-    fact_check_top_k: int = Field(default=3, gt=0)  # abstracts searched per claim
+    fact_check_top_k: int = Field(default=DEFAULT_FACT_CHECK_TOP_K, gt=0)
+    context_token_budget: int = Field(default=4096, gt=0)  # source block only
     fact_check_max_claims: int = Field(default=20, gt=0)  # claims checked per draft
     fact_check_max_concurrency: int = Field(default=4, gt=0)  # claims checked at once
     # Also fact-check inside POST /review (ADR 0010); off because it makes many model calls

@@ -19,7 +19,7 @@ from app.llm.base import LLMError
 from app.llm.factory import build_llm_client
 from app.retrieval.base import Retriever
 from app.retrieval.corpus import Corpus, CorpusError, load_corpus
-from app.retrieval.factory import build_retriever
+from app.retrieval.factory import build_context_assembler, build_retriever
 from app.workflows.fact_check_graph import build_fact_check_graph
 from evals.datasets import (
     DEV_PATH,
@@ -321,6 +321,7 @@ async def _evaluate_stages(
                 retriever,
                 top_k=settings.fact_check_top_k,
                 max_claims=settings.fact_check_max_claims,
+                context_assembler=await build_context_assembler(settings, retriever),
             )
             await report_progress("e2e", 0, len(paragraphs))
             results["e2e"] = {

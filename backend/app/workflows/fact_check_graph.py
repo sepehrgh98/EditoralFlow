@@ -1,9 +1,9 @@
 """The fact-check graph (ADR 0010):
 
-    extract_claims --Send, one per claim--> check_claim (retrieve -> verify) --> collect
+    extract_claims --Send, one per claim--> check_claim (retrieve -> assemble -> verify) --> collect
 
 `check_claim` is its own small graph, so Phase 4 can add its "is the evidence enough?"
-loop between retrieve and verify.
+loop around retrieval and verification.
 """
 
 import logging
@@ -15,7 +15,9 @@ from langgraph.types import Send
 from langsmith import trace
 
 from app.agents.claim_extractor import DEFAULT_MAX_CLAIMS, ClaimExtractor
+from app.agents.context import ContextAssembler, number_sources
 from app.agents.verifier import Verifier
+from app.core.config import DEFAULT_FACT_CHECK_TOP_K
 from app.core.tracing import graph_tracing
 from app.llm.base import LLMClient, Usage
 from app.models.fact_check import ClaimResult, FactCheckResponse
@@ -32,7 +34,6 @@ from app.workflows.fact_check_state import (
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_TOP_K = 3
 # Claims checked at the same time; local models serve one request at a time anyway
 DEFAULT_MAX_CONCURRENCY = 4
 
@@ -43,14 +44,15 @@ def build_fact_check_graph(
     llm: LLMClient,
     retriever: Retriever,
     *,
-    top_k: int = DEFAULT_TOP_K,
+    top_k: int = DEFAULT_FACT_CHECK_TOP_K,
+    context_assembler: ContextAssembler | None = None,
     max_claims: int = DEFAULT_MAX_CLAIMS,
 ) -> FactCheckGraph:
     """Build and compile the graph once; it can then run any number of fact-checks."""
     extractor = ClaimExtractor(llm, max_claims=max_claims)
     verifier = Verifier(llm)
 
-    # --- one claim: retrieve -> verify ---
+    # --- one claim: retrieve -> assemble -> verify ---
     async def retrieve(state: ClaimState) -> ClaimUpdate:
         claim = state["claim"]
         with trace(
@@ -71,6 +73,30 @@ def build_fact_check_graph(
             )
         return {"passages": passages}
 
+    async def assemble(state: ClaimState) -> ClaimUpdate:
+        claim = state["claim"]
+        passages = state["passages"]
+        with trace(
+            "Assemble context",
+            metadata={"claim_id": claim.id},
+            inputs={"doc_ids": [hit.document.doc_id for hit in passages]},
+        ) as run:
+            context = (
+                await context_assembler.assemble(claim.text, passages)
+                if context_assembler is not None
+                else number_sources(passages)
+            )
+            run.add_outputs(
+                {
+                    "text": context.text,
+                    "sentence_map": [
+                        {"number": number, "doc_id": document.doc_id, "sentence_index": index}
+                        for number, (document, index) in context.sentences.items()
+                    ],
+                }
+            )
+        return {"context": context}
+
     async def verify(state: ClaimState) -> ClaimUpdate:
         passages = state["passages"]
         claim = state["claim"]
@@ -79,7 +105,7 @@ def build_fact_check_graph(
             metadata={"claim_id": claim.id},
             inputs={"claim": claim.model_dump(mode="json")},
         ) as run:
-            checked = await verifier.verify(claim, passages)
+            checked = await verifier.verify_sources(claim, state["context"])
             run.add_outputs(checked.verdict.model_dump(mode="json"))
             run.add_metadata(
                 {
@@ -99,9 +125,11 @@ def build_fact_check_graph(
 
     check_claim = StateGraph(ClaimState, input_schema=ClaimInput, output_schema=ClaimOutput)
     check_claim.add_node("retrieve", retrieve)
+    check_claim.add_node("assemble", assemble)
     check_claim.add_node("verify", verify)
     check_claim.add_edge(START, "retrieve")
-    check_claim.add_edge("retrieve", "verify")
+    check_claim.add_edge("retrieve", "assemble")
+    check_claim.add_edge("assemble", "verify")
     check_claim.add_edge("verify", END)
 
     # --- the whole draft ---

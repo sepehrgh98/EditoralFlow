@@ -1,20 +1,19 @@
 """Verifier: judges one claim against retrieved abstracts, citing sentence numbers.
 
-The model sees every sentence of the given abstracts numbered 1..N and answers with
+The model sees the selected source sentences numbered 1..N and answers with
 numbers only. The code turns numbers into citations from the corpus, so a quote can
 never be invented, and applies the proof-or-abstain guard (ADR 0008).
 """
 
-import string
 from dataclasses import dataclass
 
 from pydantic import BaseModel, Field
 
 from app.agents.base import BaseAgent
+from app.agents.context import NumberedSources, number_sources
 from app.llm.base import Usage
 from app.models.fact_check import Citation, Claim, Label, Verdict
 from app.retrieval.base import Passage
-from app.retrieval.corpus import Document
 
 NO_SOURCE_EXPLANATION = "No relevant source was found in the library."
 
@@ -33,34 +32,9 @@ class VerifierAnswer(BaseModel):
 
 
 @dataclass(frozen=True)
-class NumberedSources:
-    """The sources as the model sees them, and what each number points to."""
-
-    text: str
-    sentences: dict[int, tuple[Document, int]]  # number -> (document, sentence index)
-
-
-@dataclass(frozen=True)
 class VerifyResult:
     verdict: Verdict
     usage: Usage | None  # None when no model call was needed
-
-
-def number_sources(passages: list[Passage]) -> NumberedSources:
-    """Label abstracts A, B, C... and number all their sentences 1..N in one sequence."""
-    if len(passages) > len(string.ascii_uppercase):
-        raise ValueError("At most 26 passages can be numbered")
-    blocks: list[str] = []
-    sentences: dict[int, tuple[Document, int]] = {}
-    for letter, passage in zip(string.ascii_uppercase, passages, strict=False):
-        document = passage.document
-        lines = [f'Source {letter}: "{document.title}"']
-        for index, sentence in enumerate(document.sentences):
-            number = len(sentences) + 1
-            sentences[number] = (document, index)
-            lines.append(f"[{number}] {sentence}")
-        blocks.append("\n".join(lines))
-    return NumberedSources(text="\n\n".join(blocks), sentences=sentences)
 
 
 class Verifier(BaseAgent[VerifierAnswer]):
@@ -73,12 +47,14 @@ class Verifier(BaseAgent[VerifierAnswer]):
     tier = "strong"
 
     async def verify(self, claim: Claim, passages: list[Passage]) -> VerifyResult:
-        if not passages:
+        return await self.verify_sources(claim, number_sources(passages))
+
+    async def verify_sources(self, claim: Claim, sources: NumberedSources) -> VerifyResult:
+        if not sources.sentences:
             # Nothing to judge against: abstain without asking the model
             verdict = Verdict(label="not_enough_info", explanation=NO_SOURCE_EXPLANATION)
             return VerifyResult(verdict=verdict, usage=None)
 
-        sources = number_sources(passages)
         response = await self.run(claim=claim.text, passages=sources.text)
         return VerifyResult(verdict=self._guard(response.content, sources), usage=response.usage)
 

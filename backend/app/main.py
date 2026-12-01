@@ -18,7 +18,7 @@ from app.core.logging import setup_logging
 from app.llm.base import LLMClient
 from app.llm.factory import build_llm_client
 from app.retrieval.corpus import CorpusError
-from app.retrieval.factory import build_retriever
+from app.retrieval.factory import build_context_assembler, build_retriever
 from app.workflows.fact_check_graph import FactCheckGraph, build_fact_check_graph
 from app.workflows.review_graph import build_review_graph
 
@@ -33,6 +33,7 @@ async def build_fact_check(settings: Settings, llm: LLMClient) -> AsyncIterator[
             llm,
             retriever,
             top_k=settings.fact_check_top_k,
+            context_assembler=await build_context_assembler(settings, retriever),
             max_claims=settings.fact_check_max_claims,
         )
 

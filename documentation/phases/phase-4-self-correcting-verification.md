@@ -106,7 +106,7 @@ One commit at a time: explain before, explain module by module after, then stop 
 
 | # | Commit | Visible result | Status |
 | --- | --- | --- | --- |
-| 1 | **Context assembler.** `ContextAssembler` with a token budget and numbering map; top_k 5 | Unit tests; a traced run shows the chosen sentences | planned |
+| 1 | **Context assembler.** `ContextAssembler` with a token budget and numbering map; top_k 5 | Unit tests; a traced run shows the chosen sentences | done |
 | 2 | **Confidence.** Verifier returns confidence; `confidence` and `needs_review` on results; prompt v3 | Confidence visible in API responses and traces | planned |
 | 3 | **Self-check.** `ProofCritic` node after verify | Critic verdicts in traces; tests for pass and fail | planned |
 | 4 | **Retry loop.** `QueryRewriter`, RRF merge, conditional edge, retry bound | Tests for every route of the loop | planned |
@@ -114,6 +114,8 @@ One commit at a time: explain before, explain module by module after, then stop 
 | 6 | **Ablation.** `--ablation` steps, dev-100 runs (cost confirmed first) | Filled ablation table | planned |
 | 7 | **Threshold, badge, baseline.** Pick the operating point from the curve, frontend badge, new baseline | Flagged claims marked in the UI | planned |
 | 8 | **Docs.** current-state, roadmap, MAP, README results, phase Outcome | Phase 4 written up | planned |
+
+The context assembler uses one token per UTF-8 byte as a conservative, provider-independent estimate for the rendered source block. The default budget is 4,096, including source titles, numbering and line breaks. The assembly span records the rendered block and maps its numbers to corpus document IDs and zero-based sentence indices.
 
 ## Done when
 

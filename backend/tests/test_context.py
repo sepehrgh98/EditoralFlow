@@ -1,0 +1,121 @@
+from unittest.mock import patch
+
+from langsmith import trace, tracing_context
+from langsmith.run_trees import RunTree
+
+from app.agents.context import ContextAssembler
+from app.retrieval.base import Passage, Retriever
+from app.retrieval.corpus import Document
+from app.workflows.fact_check_graph import build_fact_check_graph
+from tests.fakes import FakeLLM, FakeReranker
+
+
+def hit(doc_id: str, *sentences: str) -> Passage:
+    return Passage(
+        document=Document(doc_id=doc_id, title=f"Paper {doc_id}", sentences=list(sentences)),
+        score=1,
+    )
+
+
+async def test_context_keeps_neighbours_in_original_paper_and_sentence_order() -> None:
+    first = hit("a", "First paper.")
+    second = hit("b", "Unselected " * 100, "Before.", "Evidence.", "After.")
+    scores = FakeReranker(
+        {
+            ("claim", "First paper."): 2,
+            ("claim", second.document.sentences[0]): 1,
+            ("claim", "Before."): 1,
+            ("claim", "Evidence."): 5,
+            ("claim", "After."): 1,
+        }
+    )
+    expected = (
+        'Source A: "Paper a"\n[1] First paper.\n\n'
+        'Source B: "Paper b"\n[2] Before.\n[3] Evidence.\n[4] After.'
+    )
+    assembler = ContextAssembler(scores, token_budget=len(expected.encode()))
+
+    context = await assembler.assemble("claim", [first, second, second])
+
+    assert len(scores.calls[0]) == 5
+    assert context.text == expected
+    assert context.sentences == {
+        1: (first.document, 0),
+        2: (second.document, 1),
+        3: (second.document, 2),
+        4: (second.document, 3),
+    }
+
+
+async def test_empty_context_when_no_whole_sentence_fits() -> None:
+    scores = FakeReranker({("claim", "β"): 1})
+    budget = len('Source A: "Paper a"\n[1] β')
+    assembler = ContextAssembler(scores, token_budget=budget)
+
+    empty = await assembler.assemble("claim", [])
+    assert not scores.calls
+    oversized = await assembler.assemble("claim", [hit("a", "β")])
+
+    for context in (empty, oversized):
+        assert context.text == ""
+        assert context.sentences == {}
+
+
+class FixedRetriever(Retriever):
+    def __init__(self, passages: list[Passage]) -> None:
+        self.passages = passages
+        self.calls: list[int] = []
+
+    async def search(self, query: str, k: int = 3) -> list[Passage]:
+        self.calls.append(k)
+        return self.passages[:k]
+
+
+async def test_fact_check_traces_selected_evidence_and_resolves_original_citation() -> None:
+    claim = "The treatment works."
+    answer = "The treatment showed a benefit."
+    passages = [hit(str(paper), f"Background {paper}.") for paper in range(4)]
+    passages.append(hit("4", "Introduction.", "Methods.", answer))
+    retriever = FixedRetriever(passages)
+    scores = FakeReranker(
+        {
+            (claim, sentence): float(sentence == answer)
+            for passage in passages
+            for sentence in passage.document.sentences
+        }
+    )
+    expected = f'Source A: "Paper 4"\n[1] {answer}'
+    llm = FakeLLM(
+        [
+            {"claims": [{"text": claim, "source_sentence": claim}]},
+            {
+                "label": "supported",
+                "explanation": "A benefit was observed.",
+                "sentence_numbers": [1],
+            },
+        ]
+    )
+    assembler = ContextAssembler(scores, token_budget=len(expected.encode()))
+    graph = build_fact_check_graph(llm, retriever, context_assembler=assembler)
+
+    # Keep the real span and its outputs in memory without sending a trace to LangSmith.
+    spans: dict[str, RunTree] = {}
+
+    def capture(span: trace) -> RunTree:
+        run = RunTree.model_construct(name=span.name, outputs={})
+        spans[span.name] = run
+        return run
+
+    with tracing_context(enabled=False), patch.object(trace, "_setup", capture):
+        state = await graph.ainvoke({"article": claim})
+
+    [result] = state["response"].results
+    [citation] = result.verdict.citations
+    assert retriever.calls == [5]
+    assert result.retrieved_doc_ids == ["0", "1", "2", "3", "4"]
+    assert (citation.doc_id, citation.sentence_index, citation.text) == ("4", 2, answer)
+    assert llm.calls[-1].prompt.endswith(expected)
+    assert spans["Assemble context"].outputs == {
+        "text": expected,
+        "sentence_map": [{"number": 1, "doc_id": "4", "sentence_index": 2}],
+    }

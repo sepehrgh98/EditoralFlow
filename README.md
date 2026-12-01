@@ -138,7 +138,7 @@ For a workspace outside the default US region, set `LANGSMITH_ENDPOINT` to the A
 From `backend/`, run this with your key already in the ignored `.env`:
 
 ```bash
-uv run --env-file .env python -m scripts.trace_scifact 130
+uv run --extra embeddings --env-file .env python -m scripts.trace_scifact 130
 ```
 
 Open **Public SciFact claim 130** in the **EditoralFlow → Local → Tracing** view. Use **Input** and **Output** on `extract_claims` to see the public draft and extracted claim. Open **Search evidence** for the ranked abstracts and **Verify claim** for the verdict. Its **Generate structured answer** child shows the exact model prompt and its validated answer. The command accepts a SciFact development claim ID and always uses the local SciFact dataset. Normal app reviews show the same full inputs and outputs; this command is a shortcut for tracing a dataset claim by ID.
