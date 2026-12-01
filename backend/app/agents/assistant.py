@@ -1,0 +1,29 @@
+"""The model-facing part of the editor's assistant."""
+
+from collections.abc import Sequence
+from uuid import UUID
+
+from app.agents.base import load_prompt
+from app.llm.base import LLMClient, LLMResponse
+from app.llm.tool_calls import AssistantMessage, ToolDefinition, ToolMessage
+
+
+class EditorAssistant:
+    prompt_version = "1"
+
+    def __init__(self, llm: LLMClient) -> None:
+        self._llm = llm
+        self._prompt = load_prompt("assistant", "system")
+
+    async def respond(
+        self,
+        review_id: UUID,
+        messages: Sequence[ToolMessage],
+        tools: Sequence[ToolDefinition],
+        *,
+        tool_budget_exhausted: bool,
+    ) -> LLMResponse[AssistantMessage]:
+        system = self._prompt.format(review_id=review_id)
+        if tool_budget_exhausted:
+            system += "\nYour tool budget is exhausted. Give your final answer without tool calls."
+        return await self._llm.generate_with_tools(messages, tools, system=system, tier="strong")

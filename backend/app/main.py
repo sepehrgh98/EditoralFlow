@@ -14,9 +14,10 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.routing import Route
 
+from app.agents.assistant import EditorAssistant
 from app.agents.context import ContextAssembler
 from app.agents.style_guide import load_style_guide
-from app.api import fact_check, health, review, reviews
+from app.api import assistant, fact_check, health, review, reviews
 from app.core.config import Settings, get_settings
 from app.core.logging import setup_logging
 from app.llm.base import LLMClient
@@ -26,11 +27,13 @@ from app.retrieval.base import Retriever
 from app.retrieval.bm25 import BM25Retriever
 from app.retrieval.corpus import Corpus, CorpusError, load_corpus
 from app.retrieval.factory import build_context_assembler, build_retriever, build_style_guide_agent
+from app.storage.assistant import AssistantRepository
 from app.storage.checkpoints import open_review_checkpointer
 from app.storage.reviews import ReviewRepository
 from app.tools.catalog import build_tools
 from app.tools.claims import MAX_TOOL_CLAIMS
 from app.tools.registry import ToolRegistry
+from app.workflows.assistant_graph import build_assistant_graph
 from app.workflows.fact_check_graph import FactCheckGraph, build_fact_check_graph
 from app.workflows.review_graph import ReviewGraph, build_review_graph
 from app.workflows.review_worker import ReviewWorker
@@ -75,6 +78,7 @@ class BackendServices:
     fact_check_error: str
     editorial_graph: ReviewGraph | None
     tools: ToolRegistry
+    corpus: Corpus | None
 
 
 @asynccontextmanager
@@ -139,7 +143,7 @@ async def open_services(settings: Settings, client: LLMClient) -> AsyncIterator[
             style_retriever=BM25Retriever(guide),
         )
         yield BackendServices(
-            repository, fact_check_graph, fact_check_error, editorial_graph, tools
+            repository, fact_check_graph, fact_check_error, editorial_graph, tools, corpus
         )
 
 
@@ -164,6 +168,15 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None) -
                 fact_check_max_concurrency=settings.fact_check_max_concurrency,
             )
             app.state.editorial_graph = services.editorial_graph
+            app.state.assistant_repository = None
+            app.state.assistant_graph = None
+            if settings.database_url is not None and services.repository is not None:
+                app.state.assistant_repository = AssistantRepository(
+                    settings.database_url.get_secret_value()
+                )
+                app.state.assistant_graph = build_assistant_graph(
+                    EditorAssistant(client), services.tools, services.corpus
+                )
             if services.repository is not None and services.editorial_graph is not None:
                 worker = ReviewWorker(
                     services.repository,
@@ -185,6 +198,7 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None) -
         allow_methods=["*"],
         allow_headers=["*"],
     )
+    app.include_router(assistant.router)
     app.include_router(review.router)
     app.include_router(reviews.router)
     app.include_router(fact_check.router)

@@ -106,7 +106,7 @@ One commit at a time: explain before, explain module by module after, then stop 
 | 3 | **Write tool and limits.** `create_review` behind `MCP_ALLOW_WRITE`, input caps, contract tests | SDK contract suite verifies the write gate and input limits | done |
 | 4 | **Client setup and demo.** Guide for Claude Code and Desktop, live demo | Claude Code returned a cited verdict and verified the quote | done |
 | 5 | **LLM tool calling.** `generate_with_tools` for Claude, Ollama and FakeLLM | Scripted tool requests and results pass for both providers and FakeLLM | done |
-| 6 | **Assistant.** Tool loop graph, step limit, citation check, chat storage, API | Answers with verified quotes via the API | planned |
+| 6 | **Assistant.** Tool loop graph, step limit, citation check, chat storage, API | Saved-review assistant API returns verified quotes and restores chat history | done |
 | 7 | **Chat panel.** Frontend panel, tool chips, clickable quotes, add to send-back notes | Assistant usable in the review page | planned |
 | 8 | **Assistant eval.** About 20 questions, tool choice, citations, refusal, injection | Assistant scorecard | planned |
 | 9 | **Docs.** current-state, system picture, roadmap, MAP, phase Outcome | Phase 6 written up | planned |
