@@ -7,12 +7,14 @@ from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 
+from app.agents.editor_in_chief import EditorInChief
 from app.agents.grammar import GrammarAgent
 from app.agents.style import StyleAgent
 from app.agents.style_guide import StyleGuideAgent
 from app.core.tracing import graph_tracing
 from app.llm.base import LLMClient, Usage
 from app.models.review import EditorialReviewResponse, ReviewResponse
+from app.workflows.editorial_brief import build_editorial_brief
 from app.workflows.fact_check_graph import (
     DEFAULT_MAX_CONCURRENCY,
     FactCheckGraph,
@@ -66,6 +68,8 @@ def merge_editorial_results(state: ReviewState) -> ReviewUpdate:
             style_result=state.get("style_guide_result") or state.get("style_result"),
             fact_check_result=state.get("fact_check_result"),
             failed_sections=state["failed_sections"],
+            brief=state.get("editorial_brief"),
+            summary=state.get("editorial_summary"),
         )
     }
 
@@ -100,6 +104,21 @@ def build_review_graph(
     graph = StateGraph(ReviewState, input_schema=ReviewInput)
     graph.add_node("prepare_draft", prepare_draft)
     if editorial:
+        editor = EditorInChief(llm)
+
+        async def summarize(state: ReviewState) -> ReviewUpdate:
+            brief = state.get("editorial_brief")
+            if brief is None:
+                raise RuntimeError("Editorial review finished without a to-do list.")
+            result = await editor.summarize(brief, state["failed_sections"])
+            return {"editorial_summary": result.content.summary, "usage": [result.usage]}
+
+        graph.add_node("editorial_brief", build_editorial_brief)
+        graph.add_node(
+            "editor_in_chief",
+            editorial_step("editor_in_chief", summarize),
+            retry_policy=EDITORIAL_RETRY_POLICY,
+        )
         graph.add_node(
             "grammar", editorial_step("grammar", grammar), retry_policy=EDITORIAL_RETRY_POLICY
         )
@@ -134,8 +153,12 @@ def build_review_graph(
     # Several edges out of one node: LangGraph runs the branches at the same time
     for branch in branches:
         graph.add_edge("prepare_draft", branch)
-    # merge_results waits until every branch has finished
-    graph.add_edge(branches, "merge_results")
+    if editorial:
+        graph.add_edge(branches, "editorial_brief")
+        graph.add_edge("editorial_brief", "editor_in_chief")
+        graph.add_edge("editor_in_chief", "merge_results")
+    else:
+        graph.add_edge(branches, "merge_results")
     graph.add_edge("merge_results", END)
 
     return graph.compile(checkpointer=checkpointer)

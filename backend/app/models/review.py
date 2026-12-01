@@ -52,7 +52,33 @@ class StyleGuideResult(BaseModel):
     summary: str
 
 
-type ReviewSection = Literal["grammar", "style", "fact_check"]
+type ReviewSection = Literal["grammar", "style", "fact_check", "editor_in_chief"]
+
+
+class EditorialCounts(BaseModel):
+    contradicted_claims: int | None
+    claims_needing_review: int | None
+    style_violations: int | None
+
+
+class ClaimTask(BaseModel):
+    kind: Literal["claim"] = "claim"
+    claim_id: str
+    text: str
+    contradicted: bool
+    needs_review: bool
+
+
+class StyleTask(BaseModel):
+    kind: Literal["style"] = "style"
+    issue_index: int
+    rule_id: str
+    text: str
+
+
+class EditorialBrief(BaseModel):
+    counts: EditorialCounts
+    items: list[ClaimTask | StyleTask]
 
 
 class EditorialReviewResponse(BaseModel):
@@ -62,3 +88,5 @@ class EditorialReviewResponse(BaseModel):
     style_result: StyleGuideResult | AgentResult | None = None
     fact_check_result: FactCheckResponse | None = None
     failed_sections: dict[ReviewSection, str] = Field(default_factory=dict)
+    brief: EditorialBrief | None = None
+    summary: str | None = None

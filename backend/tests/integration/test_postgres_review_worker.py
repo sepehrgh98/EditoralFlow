@@ -40,7 +40,7 @@ async def test_startup_worker_picks_up_jobs_and_reuses_finished_checkpoints(
             while await repository.pending_reviews():
                 await asyncio.sleep(0.02)
 
-    assert len(llm.calls) == 2
+    assert len(llm.calls) == 3
     for job in (queued, finished):
         saved = await repository.get_review(job.id)
         assert saved is not None
@@ -94,7 +94,13 @@ async def test_jobs_api_creates_and_reads_a_prepared_postgres_job(
         assert detail["results"]["grammar_result"]["score"] == 85
         assert detail["results"]["style_result"] is None
         assert set(detail["results"]["failed_sections"]) == {"style"}
+        assert detail["results"]["brief"]["counts"] == {
+            "contradicted_claims": 0,
+            "claims_needing_review": 0,
+            "style_violations": None,
+        }
+        assert detail["results"]["summary"] == "Inspect the items before approving the draft."
         [claim] = detail["results"]["fact_check_result"]["results"]
         assert claim["verdict"]["citations"][0]["doc_id"] == "101"
         assert client.get("/reviews").json()[0]["id"] == created.json()["id"]
-    assert len(llm.calls) == 5
+    assert len(llm.calls) == 6

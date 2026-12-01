@@ -190,7 +190,7 @@ async def test_editorial_worker_retries_only_temporary_failures_and_keeps_other_
     response = saved.values["response"]
     assert isinstance(response, EditorialReviewResponse)
     assert style_attempts == expected_attempts
-    assert len(llm.calls) == expected_attempts + 1
+    assert len(llm.calls) == expected_attempts + 2
     assert response.grammar_result is not None
     assert (response.style_result is None) is failed
     assert set(response.failed_sections) == ({"style"} if failed else set())

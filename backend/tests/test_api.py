@@ -5,6 +5,7 @@ from collections.abc import Iterator
 import pytest
 from fastapi.testclient import TestClient
 
+from app.agents.editor_in_chief import EditorSummary
 from app.core.config import Settings
 from app.llm.base import LLMError, LLMOutputError
 from app.main import create_app
@@ -22,6 +23,8 @@ STYLE = {"score": 70, "issues": [], "summary": "Readable."}
 
 
 async def by_agent(call: FakeCall) -> FakeAnswer:
+    if call.schema is EditorSummary:
+        return {"summary": "Inspect the items before approving the draft."}
     return GRAMMAR if "grammar, spelling and punctuation" in call.prompt else STYLE
 
 

@@ -7,6 +7,7 @@ from app.llm.base import Usage
 from app.models.fact_check import FactCheckResponse
 from app.models.review import (
     AgentResult,
+    EditorialBrief,
     EditorialReviewResponse,
     ReviewResponse,
     ReviewSection,
@@ -31,6 +32,8 @@ class ReviewState(ReviewInput):
     # together instead of one replacing the other.
     usage: Annotated[list[Usage], operator.add]
     fact_check_result: NotRequired[FactCheckResponse]  # only if fact-checking is included
+    editorial_brief: NotRequired[EditorialBrief]
+    editorial_summary: NotRequired[str]
     response: ReviewResponse | EditorialReviewResponse
 
 
@@ -44,4 +47,6 @@ class ReviewUpdate(TypedDict, total=False):
     usage: list[Usage]
     failed_sections: dict[ReviewSection, str]
     fact_check_result: FactCheckResponse
+    editorial_brief: EditorialBrief
+    editorial_summary: str
     response: ReviewResponse | EditorialReviewResponse
