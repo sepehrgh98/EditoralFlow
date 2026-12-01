@@ -2,6 +2,9 @@
 
 import logging
 import time
+from collections.abc import Sequence
+from itertools import groupby
+from typing import Any
 
 import anthropic
 from anthropic import AsyncAnthropic, transform_schema
@@ -20,6 +23,14 @@ from app.llm.base import (
     log_usage,
 )
 from app.llm.pricing import estimate_cost
+from app.llm.tool_calls import (
+    AssistantMessage,
+    ToolCall,
+    ToolDefinition,
+    ToolMessage,
+    ToolResultMessage,
+    UserMessage,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -95,6 +106,46 @@ class AnthropicClient(LLMClient):
         log_usage(logger, self._usage(model, messages, total_latency_ms))
         raise LLMOutputError(f"Claude's answer did not match {schema.__name__} after 2 attempts")
 
+    async def generate_with_tools(
+        self,
+        messages: Sequence[ToolMessage],
+        tools: Sequence[ToolDefinition],
+        *,
+        system: str | None = None,
+        tier: ModelTier = "fast",
+    ) -> LLMResponse[AssistantMessage]:
+        model = self._models[tier]
+        message, latency_ms = await self._request(
+            model,
+            _tool_messages(messages),
+            system,
+            tools=[
+                {
+                    "name": tool.name,
+                    "description": tool.description,
+                    "input_schema": tool.input_schema,
+                }
+                for tool in tools
+            ],
+        )
+        usage = self._usage(model, [message], latency_ms)
+        log_usage(logger, usage)
+        self._check_stop(message)
+        try:
+            calls = [
+                ToolCall.model_validate(
+                    {"id": block.id, "name": block.name, "arguments": block.input}
+                )
+                for block in message.content
+                if block.type == "tool_use"
+            ]
+            if message.stop_reason == "tool_use" and not calls:
+                raise ValueError("Missing tool calls.")
+            answer = AssistantMessage(text=_text_of(message), tool_calls=calls)
+        except ValueError as exc:
+            raise LLMOutputError("Claude returned an invalid tool-calling reply.") from exc
+        return LLMResponse(content=answer, usage=usage)
+
     async def _call(
         self,
         model: str,
@@ -102,14 +153,30 @@ class AnthropicClient(LLMClient):
         system: str | None,
         output_format: dict[str, object] | None,
     ) -> tuple[Message, float]:
-        """Send one request. Returns the message and its latency; raises LLMError on failure."""
+        message, latency_ms = await self._request(
+            model, [{"role": "user", "content": prompt}], system, output_format=output_format
+        )
+        self._check_stop(message)
+        return message, latency_ms
+
+    async def _request(
+        self,
+        model: str,
+        messages: list[dict[str, Any]],
+        system: str | None,
+        *,
+        output_format: dict[str, object] | None = None,
+        tools: list[dict[str, Any]] | None = None,
+    ) -> tuple[Message, float]:
         kwargs: dict[str, object] = {
             "model": model,
             "max_tokens": self._max_tokens,
-            "messages": [{"role": "user", "content": prompt}],
+            "messages": messages,
         }
         if system:
             kwargs["system"] = system
+        if tools:
+            kwargs["tools"] = tools
         if output_format:
             kwargs["output_config"] = {"format": output_format}
 
@@ -131,15 +198,15 @@ class AnthropicClient(LLMClient):
                 else LLMError
             )
             raise error(f"Anthropic API error {exc.status_code}: {exc.message}") from exc
-        latency_ms = (time.perf_counter() - start) * 1000
+        return message, (time.perf_counter() - start) * 1000
 
+    def _check_stop(self, message: Message) -> None:
         if message.stop_reason == "refusal":
             raise LLMError("Claude declined to answer this request (stop_reason=refusal)")
         if message.stop_reason == "max_tokens":
             raise LLMOutputError(
                 f"Claude's answer was cut off at {self._max_tokens} tokens (raise LLM_MAX_TOKENS)"
             )
-        return message, latency_ms
 
     @staticmethod
     def _usage(model: str, messages: list[Message], latency_ms: float) -> Usage:
@@ -158,3 +225,34 @@ class AnthropicClient(LLMClient):
 def _text_of(message: Message) -> str:
     """Join the text blocks of a reply (thinking blocks are skipped)."""
     return "".join(block.text for block in message.content if block.type == "text")
+
+
+def _tool_messages(messages: Sequence[ToolMessage]) -> list[dict[str, Any]]:
+    turns: list[dict[str, Any]] = []
+    # Claude expects every result in a parallel batch in the same user turn.
+    for _, group in groupby(messages, key=lambda turn: isinstance(turn, ToolResultMessage)):
+        results = []
+        for turn in group:
+            if isinstance(turn, ToolResultMessage):
+                results.append(
+                    {
+                        "type": "tool_result",
+                        "tool_use_id": turn.call_id,
+                        "content": turn.text,
+                        "is_error": turn.is_error,
+                    }
+                )
+            elif isinstance(turn, UserMessage):
+                turns.append({"role": "user", "content": turn.text})
+            else:
+                content: list[dict[str, Any]] = []
+                if turn.text.strip():
+                    content.append({"type": "text", "text": turn.text})
+                content.extend(
+                    {"type": "tool_use", "id": call.id, "name": call.name, "input": call.arguments}
+                    for call in turn.tool_calls
+                )
+                turns.append({"role": "assistant", "content": content})
+        if results:
+            turns.append({"role": "user", "content": results})
+    return turns

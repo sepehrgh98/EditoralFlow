@@ -4,13 +4,14 @@ Lives in tests/ because only tests use it; production code never imports from he
 """
 
 from collections import deque
-from collections.abc import Awaitable, Callable, Iterable
+from collections.abc import Awaitable, Callable, Iterable, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
 
 from pydantic import BaseModel, ValidationError
 
 from app.llm.base import LLMClient, LLMError, LLMOutputError, LLMResponse, ModelTier, Usage
+from app.llm.tool_calls import AssistantMessage, ToolDefinition, ToolMessage
 
 # A canned answer: text, a model instance, a dict, or an exception to raise.
 FakeAnswer = str | BaseModel | dict[str, Any] | Exception
@@ -20,11 +21,13 @@ FakeAnswer = str | BaseModel | dict[str, Any] | Exception
 class FakeCall:
     """One recorded call, so tests can check what an agent sent."""
 
-    method: Literal["generate", "generate_structured"]
+    method: Literal["generate", "generate_structured", "generate_with_tools"]
     prompt: str
     system: str | None
     tier: ModelTier
     schema: type[BaseModel] | None = None
+    messages: tuple[ToolMessage, ...] = ()
+    tools: tuple[ToolDefinition, ...] = ()
 
 
 # Picks the answer from the request; async so a test can make a call wait.
@@ -86,6 +89,32 @@ class FakeLLM(LLMClient):
                 content = schema.model_validate(answer)
         except ValidationError as exc:
             raise LLMOutputError(f"Answer does not match {schema.__name__}: {exc}") from exc
+        return LLMResponse(content=content, usage=self._usage(tier))
+
+    async def generate_with_tools(
+        self,
+        messages: Sequence[ToolMessage],
+        tools: Sequence[ToolDefinition],
+        *,
+        system: str | None = None,
+        tier: ModelTier = "fast",
+    ) -> LLMResponse[AssistantMessage]:
+        call = FakeCall(
+            "generate_with_tools", "", system, tier, messages=tuple(messages), tools=tuple(tools)
+        )
+        self.calls.append(call)
+        answer = await self._answer_for(call)
+        value = (
+            {"text": answer}
+            if isinstance(answer, str)
+            else answer.model_dump()
+            if isinstance(answer, BaseModel)
+            else answer
+        )
+        try:
+            content = AssistantMessage.model_validate(value)
+        except ValidationError as exc:
+            raise LLMOutputError("FakeLLM returned an invalid tool-calling reply.") from exc
         return LLMResponse(content=content, usage=self._usage(tier))
 
     async def _answer_for(self, call: FakeCall) -> FakeAnswer:

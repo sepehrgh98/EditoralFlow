@@ -72,7 +72,7 @@ Start here. Every documentation file is listed below with what it answers. Files
 | 3 Smarter search and a confident checker | [phase-3-hybrid-retrieval.md](phases/phase-3-hybrid-retrieval.md) | merged, verdict comparison pending |
 | 4 Self-correcting verification | [phase-4-self-correcting-verification.md](phases/phase-4-self-correcting-verification.md) | implementation documented, measurement gate pending |
 | 5 Editorial desk | [phase-5-editorial-desk.md](phases/phase-5-editorial-desk.md) | done on `phase-5` |
-| 6 MCP server and editor's assistant | [phase-6-mcp-and-assistant.md](phases/phase-6-mcp-and-assistant.md) | agreed, MCP setup guide and live demo verified |
+| 6 MCP server and editor's assistant | [phase-6-mcp-and-assistant.md](phases/phase-6-mcp-and-assistant.md) | agreed, MCP demo verified and tool calling implemented |
 
 ## Status values
 
