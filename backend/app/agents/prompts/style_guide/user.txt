@@ -1,0 +1,8 @@
+Check the draft against these house style rules:
+<style_rules>
+{rules}
+</style_rules>
+
+<style_draft>
+{article}
+</style_draft>

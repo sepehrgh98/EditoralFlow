@@ -2,7 +2,7 @@
 title: Phase 5 design - Editorial desk
 summary: A review becomes a saved job that runs in the background, pauses for a human editor (approve with overrides, send back, reject), survives crashes via a Postgres checkpointer, and adds a house-style-guide RAG agent and an editor-in-chief step.
 status: agreed
-updated: 2026-11-30
+updated: 2026-12-01
 ---
 
 # Phase 5: Editorial desk
@@ -123,12 +123,18 @@ One commit at a time: explain before, explain module by module after, then stop 
 | 2 | **Checkpointer and worker.** Postgres checkpointer, background worker with statuses and concurrency limit, resume on startup | A job moves Queued → Running → Waiting for editor in tests | done |
 | 3 | **Jobs API.** `POST /reviews`, `GET /reviews/{id}`, `GET /reviews`; quick mode kept | Create a review and poll its status | done |
 | 4 | **Retries and partial failure.** RetryPolicy per node; failed helper marked, review continues | Test: style fails, review still completes | done |
-| 5 | **House style guide and agent.** Committed guide, rule retrieval, rule-ID citations, style-guide eval | Issues cite rule IDs; first style-guide scores | planned |
+| 5 | **House style guide and agent.** Committed guide, rule retrieval, rule-ID citations, style-guide eval | Issues cite rule IDs; first style-guide scores | done |
 | 6 | **Editor-in-chief.** Code-built to-do list plus LLM summary | Summary and counts in the review result | planned |
 | 7 | **Pause and decision API.** `interrupt()`, `POST /reviews/{id}/decision` for approve (with overrides) and reject | A review waits, then resumes on a decision | planned |
 | 8 | **Send back and revise.** Revise node for flagged sentences, versions, max 3 rounds | Version N+1 reviewed again | planned |
 | 9 | **Frontend.** Reviews list, editor panel, version history | Full flow in the browser | planned |
 | 10 | **Crash and pause tests, overrides export, docs.** | Kill-and-resume test green; Phase 5 written up | planned |
+
+## First style-guide scores
+
+On 2026-12-01, local Ollama with `qwen3:8b`, MiniLM reranking, temperature 0, and seed 42 scored **100% rule-ID precision and 100% recall**. It found all six planted violations and cited no rules on the six clean controls. The score covers these 12 test cases. API cost was $0.
+
+Run the evaluation from `backend/` with `LLM_PROVIDER=ollama uv run --extra embeddings python -m evals run style_guide`. The case set is in [style_guide_cases.jsonl](../../backend/evals/data/style_guide_cases.jsonl).
 
 ## Done when
 

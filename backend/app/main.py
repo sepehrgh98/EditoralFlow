@@ -18,7 +18,7 @@ from app.core.logging import setup_logging
 from app.llm.base import LLMClient
 from app.llm.factory import build_llm_client
 from app.retrieval.corpus import CorpusError
-from app.retrieval.factory import build_context_assembler, build_retriever
+from app.retrieval.factory import build_context_assembler, build_retriever, build_style_guide_agent
 from app.storage.checkpoints import open_review_checkpointer
 from app.storage.reviews import ReviewRepository
 from app.workflows.fact_check_graph import FactCheckGraph, build_fact_check_graph
@@ -94,6 +94,7 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None) -
                     fact_check_max_concurrency=settings.fact_check_max_concurrency,
                     checkpointer=checkpointer,
                     editorial=True,
+                    style_guide=await build_style_guide_agent(settings, client),
                 )
                 worker = ReviewWorker(
                     review_repository,

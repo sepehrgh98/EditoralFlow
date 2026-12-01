@@ -36,6 +36,22 @@ class ReviewResponse(BaseModel):
     )
 
 
+class StyleRuleCitation(BaseModel):
+    rule_id: str
+    title: str
+    text: str
+
+
+class StyleGuideIssue(Issue):
+    rule: StyleRuleCitation
+
+
+class StyleGuideResult(BaseModel):
+    score: int = Field(ge=0, le=100)
+    issues: list[StyleGuideIssue]
+    summary: str
+
+
 type ReviewSection = Literal["grammar", "style", "fact_check"]
 
 
@@ -43,6 +59,6 @@ class EditorialReviewResponse(BaseModel):
     """Prepared results for a saved review, including any sections that failed."""
 
     grammar_result: AgentResult | None = None
-    style_result: AgentResult | None = None
+    style_result: StyleGuideResult | AgentResult | None = None
     fact_check_result: FactCheckResponse | None = None
     failed_sections: dict[ReviewSection, str] = Field(default_factory=dict)

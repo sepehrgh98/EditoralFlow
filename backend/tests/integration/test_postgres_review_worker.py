@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pytest
 
+from app.agents.style_guide import StyleGuideAnswer
 from app.llm.base import LLMOutputError
 from app.storage.checkpoints import open_review_checkpointer
 from app.storage.reviews import ReviewRepository
@@ -72,7 +73,7 @@ async def test_jobs_api_creates_and_reads_a_prepared_postgres_job(
     database_url: str,
 ) -> None:
     async def respond(call: FakeCall) -> FakeAnswer:
-        if "style and editorial quality" in call.prompt:
+        if call.schema is StyleGuideAnswer:
             raise LLMOutputError("Invalid style result.")
         return await fact_check_steps(call)
 

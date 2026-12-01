@@ -11,6 +11,7 @@ const stages = [
   { id: "extraction", title: "Claim extraction", unit: "paragraphs" },
   { id: "e2e", title: "End-to-end fact-check", unit: "paragraphs" },
   { id: "grammar", title: "Grammar", unit: "cases" },
+  { id: "style_guide", title: "Style", unit: "cases" },
 ] as const;
 
 type Status = "running" | "completed" | "stopped" | "failed" | "interrupted";

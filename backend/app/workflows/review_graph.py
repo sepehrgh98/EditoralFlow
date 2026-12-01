@@ -9,6 +9,7 @@ from langgraph.graph.state import CompiledStateGraph
 
 from app.agents.grammar import GrammarAgent
 from app.agents.style import StyleAgent
+from app.agents.style_guide import StyleGuideAgent
 from app.core.tracing import graph_tracing
 from app.llm.base import LLMClient, Usage
 from app.models.review import EditorialReviewResponse, ReviewResponse
@@ -62,7 +63,7 @@ def merge_editorial_results(state: ReviewState) -> ReviewUpdate:
     return {
         "response": EditorialReviewResponse(
             grammar_result=state.get("grammar_result"),
-            style_result=state.get("style_result"),
+            style_result=state.get("style_guide_result") or state.get("style_result"),
             fact_check_result=state.get("fact_check_result"),
             failed_sections=state["failed_sections"],
         )
@@ -76,6 +77,7 @@ def build_review_graph(
     fact_check_max_concurrency: int = DEFAULT_MAX_CONCURRENCY,
     checkpointer: BaseCheckpointSaver | None = None,
     editorial: bool = False,
+    style_guide: StyleGuideAgent | None = None,
 ) -> ReviewGraph:
     """Build and compile the graph once; it can then run any number of reviews.
 
@@ -89,6 +91,9 @@ def build_review_graph(
         return {"grammar_result": result.content, "usage": [result.usage]}
 
     async def style(state: ReviewState) -> ReviewUpdate:
+        if editorial and style_guide is not None:
+            guided = await style_guide.review(state["article"])
+            return {"style_guide_result": guided.content, "usage": [guided.usage]}
         result = await style_agent.review(state["article"])
         return {"style_result": result.content, "usage": [result.usage]}
 

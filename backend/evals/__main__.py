@@ -13,19 +13,21 @@ from langsmith import Client, tracing_context
 
 from app.agents.claim_extractor import ClaimExtractor
 from app.agents.grammar import GrammarAgent
+from app.agents.style_guide import StyleGuideAgent
 from app.agents.verifier import Verifier
 from app.core.config import DEFAULT_RERANKER_MODEL, RetrieverMode, Settings
 from app.llm.base import LLMError
 from app.llm.factory import build_llm_client
 from app.retrieval.base import Retriever
 from app.retrieval.corpus import Corpus, CorpusError, load_corpus
-from app.retrieval.factory import build_context_assembler, build_retriever
+from app.retrieval.factory import build_context_assembler, build_retriever, build_style_guide_agent
 from app.workflows.fact_check_graph import build_claim_graph, build_fact_check_graph
 from evals.datasets import (
     DEV_PATH,
     load_grammar_cases,
     load_paragraphs,
     load_scifact_dev,
+    load_style_guide_cases,
     select_dev100,
 )
 from evals.judge import PROMPT_VERSION as JUDGE_PROMPT_VERSION
@@ -46,6 +48,7 @@ from evals.runners.end_to_end import evaluate_end_to_end
 from evals.runners.extraction import evaluate_extraction
 from evals.runners.grammar import evaluate_grammar
 from evals.runners.retrieval import evaluate_retrieval
+from evals.runners.style_guide import evaluate_style_guide
 from evals.runners.verifier import evaluate_verifier
 from evals.spend import total_cost, track_spend
 from evals.verification_ablation import VARIANTS, run_verification_ablation
@@ -59,6 +62,7 @@ STAGES = {
     "extraction": "score claim extraction on SciFact paragraphs",
     "e2e": "score the full fact-check graph on SciFact paragraphs",
     "grammar": "score the grammar agent on sentences with planted edits",
+    "style_guide": "score house style rule citations on planted violations",
 }
 
 
@@ -279,7 +283,8 @@ async def _evaluate_stages(
     retriever: Retriever | None,
 ) -> dict[str, dict[str, object]]:
     results: dict[str, dict[str, object]] = {}
-    dev = load_scifact_dev() if stages != ["grammar"] else []
+    scifact_stages = {"retrieval", "verifier", "claim_loop", "extraction", "e2e"}
+    dev = load_scifact_dev() if scifact_stages.intersection(stages) else []
     if "retrieval" in stages:
         assert retriever is not None
         use_ci_sample = stages == ["retrieval"] and limit == CI_RETRIEVAL_SAMPLE_SIZE
@@ -425,6 +430,21 @@ async def _evaluate_stages(
             )
         results["grammar"]["spend"] = spend.model_dump()
         await report_progress("grammar", len(cases), len(cases), results["grammar"])
+    if "style_guide" in stages:
+        cases = load_style_guide_cases()[:limit]
+        agent = await build_style_guide_agent(settings, llm)
+        await report_progress("style_guide", 0, len(cases))
+        with track_spend("style_guide") as spend:
+            results["style_guide"] = {
+                **config,
+                "dataset": "house-style-cases",
+                "sample_size": len(cases),
+                "prompt_version": StyleGuideAgent.prompt_version,
+                "reranker_model": settings.reranker_model,
+                **await evaluate_style_guide(agent, cases, examples=examples),
+            }
+        results["style_guide"]["spend"] = spend.model_dump()
+        await report_progress("style_guide", len(cases), len(cases), results["style_guide"])
     return results
 
 
