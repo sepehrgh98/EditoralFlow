@@ -1,0 +1,94 @@
+const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+
+export type Status = "queued" | "running" | "waiting_for_editor" | "revising" | "approved" | "rejected" | "failed";
+export type Verdict = "supported" | "contradicted" | "not_enough_info";
+export type Action = "approve" | "send_back" | "reject";
+export type Override = { claim_id: string; label: Verdict; reason: string };
+
+export type ReviewJob = {
+  id: string;
+  status: Status;
+  current_version: number;
+  created_at: string;
+  updated_at: string;
+};
+
+export type DraftVersion = {
+  version: number;
+  text: string;
+  created_by: "writer" | "ai";
+  created_at: string;
+};
+
+type Issue = {
+  type: string;
+  text: string;
+  issue: string;
+  suggestion: string;
+  rule?: { rule_id: string; title: string; text: string };
+};
+export type AgentResult = { score: number; summary: string; issues: Issue[] };
+export type ClaimResult = {
+  claim: { id: string; text: string };
+  verdict: {
+    label: Verdict;
+    explanation: string;
+    citations: { doc_id: string; sentence_index: number; title: string; text: string }[];
+  };
+  needs_review: boolean;
+};
+
+export type SavedResults = {
+  grammar_result?: AgentResult | null;
+  style_result?: AgentResult | null;
+  fact_check_result?: { results: ClaimResult[] } | null;
+  failed_sections?: Partial<Record<"grammar" | "style" | "fact_check" | "editor_in_chief", string>>;
+  summary?: string | null;
+  brief?: {
+    counts: {
+      contradicted_claims: number | null;
+      claims_needing_review: number | null;
+      style_violations: number | null;
+    };
+    items: ({ kind: "claim"; claim_id: string; text: string } | { kind: "style"; issue_index: number; rule_id: string; text: string })[];
+  } | null;
+};
+
+export type DecisionRecord = {
+  id: number;
+  version: number;
+  action: Action;
+  editor_name: string;
+  notes: string | null;
+  overrides: Override[];
+  created_at: string;
+};
+export type ReviewDetail = ReviewJob & {
+  version: DraftVersion;
+  versions: DraftVersion[];
+  decisions: DecisionRecord[];
+  results: SavedResults | null;
+};
+
+export type DecisionRequest = { editor_name: string } & (
+  | { action: "approve"; overrides: Override[] }
+  | { action: "send_back"; notes: string }
+  | { action: "reject"; reason: string }
+);
+
+export async function reviewRequest<T>(path: string, options?: RequestInit): Promise<T> {
+  const response = await fetch(`${API}/reviews${path}`, { ...options, cache: "no-store" });
+  if (!response.ok) {
+    const data = await response.json().catch(() => null);
+    throw new Error(typeof data?.detail === "string" ? data.detail : "The review request failed.");
+  }
+  return response.json();
+}
+
+export function jsonPost(body: object): RequestInit {
+  return {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  };
+}

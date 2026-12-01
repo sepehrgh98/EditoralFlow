@@ -127,7 +127,7 @@ One commit at a time: explain before, explain module by module after, then stop 
 | 6 | **Editor-in-chief.** Code-built to-do list plus LLM summary | Summary and counts in the review result | done |
 | 7 | **Pause and decision API.** `interrupt()`, `POST /reviews/{id}/decision` for approve (with overrides) and reject | A review waits, then resumes on a decision | done |
 | 8 | **Send back and revise.** Revise node for flagged sentences, versions, max 3 rounds | Version N+1 reviewed again | done |
-| 9 | **Frontend.** Reviews list, editor panel, version history | Full flow in the browser | planned |
+| 9 | **Frontend.** Reviews list, editor panel, version history | Full flow in the browser | done |
 | 10 | **Crash and pause tests, overrides export, docs.** | Kill-and-resume test green; Phase 5 written up | planned |
 
 ## First style-guide scores
@@ -135,6 +135,10 @@ One commit at a time: explain before, explain module by module after, then stop 
 On 2026-12-01, local Ollama with `qwen3:8b`, MiniLM reranking, temperature 0, and seed 42 scored **100% rule-ID precision and 100% recall**. It found all six planted violations and cited no rules on the six clean controls. The score covers these 12 test cases. API cost was $0.
 
 Run the evaluation from `backend/` with `LLM_PROVIDER=ollama uv run --extra embeddings python -m evals run style_guide`. The case set is in [style_guide_cases.jsonl](../../backend/evals/data/style_guide_cases.jsonl).
+
+## Frontend verification
+
+A local browser run with FakeLLM and a disposable Postgres database submitted a draft, displayed its style rule and fact-check citations, sent it back, compared versions 1 and 2, and approved version 2 with a claim override and reason. Both decisions appeared in the review history.
 
 ## Done when
 
