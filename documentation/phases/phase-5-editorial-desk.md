@@ -155,3 +155,5 @@ Saved Reviews can survive a process restart, pause for an editor, and resume the
 The Postgres integration suite kills a worker after its grammar result has been saved. The restarted worker finishes the other steps without another grammar call. A second restart preserves the editor pause, and approval resumes the original thread. A decision submitted after approval returns HTTP 409. CI runs this suite in a separate job with Postgres and FakeLLM.
 
 From `backend/`, run `uv run python -m evals export-overrides overrides.jsonl` with `DATABASE_URL` pointing to the saved reviews database. Each case records the extracted claim, the original AI verdict, the editor's label, and the reason. Run `uv run --extra embeddings python -m evals run claim_loop --editor-overrides overrides.jsonl` to score verdicts against those labels using the configured model and retriever. The export has no editor-annotated citation evidence.
+
+The workspace UI follow-up makes Saved Reviews the home page and adds current-draft previews to its list. Quick Review remains available from the header.

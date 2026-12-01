@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import ReviewsWorkspace from "../workspace";
 import { EditorPanel } from "../editor-panel";
 import { reviewRequest, type DraftVersion, type ReviewDetail } from "../reviews-api";
 import { actionLabels, field, formattedDate, link, panel, StatusChip, verdictLabels } from "../review-ui";
@@ -44,11 +45,13 @@ export default function SavedReviewPage() {
   const previous = job?.versions.find((version) => version.version === (viewed?.version ?? 1) - 1);
 
   return (
-    <>
+    <ReviewsWorkspace>
       <header className="space-y-3 border-b border-white/10 pb-5">
-        <Link href="/reviews" className={`text-sm ${link}`}>Back to saved reviews</Link>
+        <Link href="/" className={`text-sm ${link}`}>Back to saved reviews</Link>
         <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-3xl font-semibold sm:text-4xl">Review {id.slice(0, 8)}</h1>
+          <h1 className="min-w-0 max-w-full truncate text-3xl font-semibold tracking-tight sm:text-4xl">
+            {job?.versions[0]?.text.trim().split(/(?<=[.!?])\s+|\n/, 1)[0]?.slice(0, 100) || `Review ${id.slice(0, 8)}`}
+          </h1>
           {job && <span role="status"><StatusChip status={job.status} /></span>}
         </div>
         {job && <p className="text-sm text-zinc-400">Current version {job.current_version} · Updated {formattedDate(job.updated_at)}</p>}
@@ -64,9 +67,9 @@ export default function SavedReviewPage() {
           <div className="space-y-5">
             <section className={panel}>
               <div className="flex flex-wrap items-end justify-between gap-4">
-                <h2 className="text-xl font-semibold">Draft history</h2>
+                <h2 className="text-xl font-semibold">Draft</h2>
                 <label className="space-y-1 text-sm">
-                  <span className="block text-zinc-300">Draft version</span>
+                  <span className="block text-zinc-300">Draft history</span>
                   <select className={field} value={viewed.version} onChange={(event) => {
                     const version = Number(event.target.value);
                     setSelectedVersion(version === job.current_version ? null : version);
@@ -126,7 +129,7 @@ export default function SavedReviewPage() {
           </div>
         </div>
       )}
-    </>
+    </ReviewsWorkspace>
   );
 }
 

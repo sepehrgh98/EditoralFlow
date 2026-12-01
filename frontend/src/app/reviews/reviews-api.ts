@@ -11,6 +11,7 @@ export type ReviewJob = {
   current_version: number;
   created_at: string;
   updated_at: string;
+  preview?: string;
 };
 
 export type DraftVersion = {

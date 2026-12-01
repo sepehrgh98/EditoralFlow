@@ -127,7 +127,9 @@ async def test_jobs_api_creates_and_reads_a_prepared_postgres_job(
         assert detail["results"]["summary"] == "Inspect the items before approving the draft."
         [claim] = detail["results"]["fact_check_result"]["results"]
         assert claim["verdict"]["citations"][0]["doc_id"] == "101"
-        assert client.get("/reviews").json()[0]["id"] == created.json()["id"]
+        [listed] = client.get("/reviews").json()
+        assert listed["id"] == created.json()["id"]
+        assert listed["preview"] == "Statins cut heart deaths."
         decision = client.post(
             f"{location}/decision",
             json={
@@ -212,6 +214,7 @@ async def test_restart_reuses_revision_saved_before_checkpoint(
                 assert detail["status"] != "failed"
                 await asyncio.sleep(0.02)
         assert detail["current_version"] == 2
+        assert client.get("/reviews").json()[0]["preview"] == " ".join(revised.split())
         assert [item["text"] for item in detail["versions"]] == [draft, revised]
         assert detail["decisions"][0]["action"] == "send_back"
 

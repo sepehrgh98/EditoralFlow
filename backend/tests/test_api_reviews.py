@@ -1,4 +1,5 @@
 import asyncio
+from dataclasses import asdict
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
@@ -19,7 +20,7 @@ from app.models.editor_decision import (
     RejectDecision,
     SendBackDecision,
 )
-from app.storage.reviews import ReviewJob, ReviewVersion
+from app.storage.reviews import ReviewJob, ReviewListItem, ReviewVersion
 from app.workflows.review_graph import build_review_graph
 from app.workflows.review_worker import ReviewWorker
 from tests.fakes import FakeAnswer, FakeCall, FakeLLM
@@ -39,8 +40,13 @@ class JobRepository(MemoryRepository):
         self.versions[job.id] = [ReviewVersion(job.id, 1, text, "writer", now)]
         return job
 
-    async def list_reviews(self) -> list[ReviewJob]:
-        return list(reversed(self.jobs.values()))
+    async def list_reviews(self) -> list[ReviewListItem]:
+        return [
+            ReviewListItem(
+                **asdict(job), preview=self.versions[job.id][job.current_version - 1].text[:160]
+            )
+            for job in reversed(self.jobs.values())
+        ]
 
     async def list_versions(self, review_id: UUID) -> list[ReviewVersion]:
         return self.versions[review_id]

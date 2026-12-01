@@ -16,7 +16,7 @@ from app.models.editor_decision import (
     SendBackDecision,
 )
 from app.models.review import EditorialReviewResponse, ReviewResponse
-from app.storage.reviews import ReviewJob, ReviewRepository, ReviewVersion
+from app.storage.reviews import ReviewJob, ReviewListItem, ReviewRepository, ReviewVersion
 from app.workflows.review_graph import ReviewGraph
 from app.workflows.review_revisions import revision_targets
 
@@ -50,7 +50,7 @@ async def create_review_job(
 @router.get("")
 async def list_review_jobs(
     repository: Annotated[ReviewRepository, Depends(get_review_repository)],
-) -> list[ReviewJob]:
+) -> list[ReviewListItem]:
     return await repository.list_reviews()
 
 

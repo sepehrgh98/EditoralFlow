@@ -39,6 +39,11 @@ class ReviewJob:
 
 
 @dataclass(frozen=True)
+class ReviewListItem(ReviewJob):
+    preview: str
+
+
+@dataclass(frozen=True)
 class ReviewVersion:
     review_id: UUID
     version: int
@@ -151,15 +156,18 @@ class ReviewRepository:
             )
             return cursor.rowcount == 1
 
-    async def list_reviews(self) -> list[ReviewJob]:
+    async def list_reviews(self) -> list[ReviewListItem]:
         async with (
             await AsyncConnection.connect(self._database_url, connect_timeout=5) as conn,
-            conn.cursor(row_factory=class_row(ReviewJob)) as cursor,
+            conn.cursor(row_factory=class_row(ReviewListItem)) as cursor,
         ):
             await cursor.execute(
                 """
-                SELECT id, status, current_version, created_at, updated_at
-                FROM reviews ORDER BY created_at DESC, id DESC
+                SELECT r.id, r.status, r.current_version, r.created_at, r.updated_at,
+                       left(trim(regexp_replace(v.text, '[[:space:]]+', ' ', 'g')), 160) AS preview
+                FROM reviews r
+                JOIN review_versions v ON v.review_id = r.id AND v.version = r.current_version
+                ORDER BY r.created_at DESC, r.id DESC
                 """
             )
             return await cursor.fetchall()

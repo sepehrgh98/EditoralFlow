@@ -91,7 +91,9 @@ npm install   # first time only
 npm run dev
 ```
 
-**6. Open http://localhost:3000**, paste an article and click **Review**. A review takes about 10 to 30 seconds on the local model. With `REVIEW_INCLUDE_FACT_CHECK=true`, Review also checks the draft against SciFact. Select a highlighted sentence to inspect the verdict and cited evidence.
+**6. Open http://localhost:3000** to see Saved Reviews. Click **New review** to submit a draft, then reopen it from the list to compare versions and record editor decisions. Saved Reviews requires Postgres, included with `make start`. For a native backend, set `DATABASE_URL` to a reachable local Postgres instance.
+
+Use the **Quick Review** link in the header for a one-off check. With `REVIEW_INCLUDE_FACT_CHECK=true`, Quick Review checks the draft against SciFact and highlights sentences with verdicts and evidence.
 
 ### Fact-check an article through the API
 
