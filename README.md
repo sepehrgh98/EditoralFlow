@@ -101,6 +101,12 @@ Open http://localhost:8000/docs and try `POST /fact-check` with `{"article":"You
 
 If the corpus is missing, `POST /fact-check` returns 503 with setup instructions and grammar and style review remain available. To include fact-checking in `POST /review`, set `REVIEW_INCLUDE_FACT_CHECK=true` and restart. The review then shows highlighted claims and citations alongside grammar and style. With that flag enabled the server requires a loadable corpus at startup.
 
+### Connect Claude using MCP
+
+The [MCP setup guide](documentation/mcp-client-setup.md) shows how to connect Claude Code over HTTP and Claude Desktop over stdio, then ask for a verdict with a source quote.
+
+**Live demo (2026-12-01).** Claude Code with Haiku 4.5 called `check_claims` over Streamable HTTP for the open-access example. Local Ollama returned **Supported**. Claude fetched the cited paper with `get_paper` and matched the quote to *Open Access Increases Citation Rate*, SciFact paper `27768226`, zero-based sentence index `2`. Claude Code reported **$0.0171 USD** for the conversation. The local Ollama calls had no API cost.
+
 ### Using Claude instead of the local model
 
 Set these in `backend/.env` and restart the backend:

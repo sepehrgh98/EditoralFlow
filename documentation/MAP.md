@@ -13,6 +13,7 @@ Start here. Every documentation file is listed below with what it answers. Files
 
 | File | Answers | Status |
 | --- | --- | --- |
+| [mcp-client-setup.md](mcp-client-setup.md) | How do I connect Claude Code or Claude Desktop and check a cited verdict? | guide |
 | [Project README](../README.md) | What does EditoralFlow do today, how do I run it, and what do the benchmarks show? | current |
 | [product/vision.md](product/vision.md) | What is EditoralFlow, who is it for, what are the principles? | agreed |
 | [product/roadmap.md](product/roadmap.md) | What gets built in which phase, and when is a phase done? | agreed |
@@ -71,7 +72,7 @@ Start here. Every documentation file is listed below with what it answers. Files
 | 3 Smarter search and a confident checker | [phase-3-hybrid-retrieval.md](phases/phase-3-hybrid-retrieval.md) | merged, verdict comparison pending |
 | 4 Self-correcting verification | [phase-4-self-correcting-verification.md](phases/phase-4-self-correcting-verification.md) | implementation documented, measurement gate pending |
 | 5 Editorial desk | [phase-5-editorial-desk.md](phases/phase-5-editorial-desk.md) | done on `phase-5` |
-| 6 MCP server and editor's assistant | [phase-6-mcp-and-assistant.md](phases/phase-6-mcp-and-assistant.md) | agreed, MCP server with optional draft creation and input limits |
+| 6 MCP server and editor's assistant | [phase-6-mcp-and-assistant.md](phases/phase-6-mcp-and-assistant.md) | agreed, MCP setup guide and live demo verified |
 
 ## Status values
 
