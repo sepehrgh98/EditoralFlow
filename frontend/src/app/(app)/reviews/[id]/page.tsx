@@ -7,7 +7,9 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { ArticleView } from "@/components/review/article-view";
+import { AssistantChat } from "@/components/review/assistant-chat";
 import { DecisionBar, MAX_SEND_BACK_VERSION } from "@/components/review/decision-bar";
+import { HistoryTimeline } from "@/components/review/history-timeline";
 import { IssuesPanel, type DraftOverride } from "@/components/review/issues-panel";
 import { VersionCompare } from "@/components/review/version-compare";
 import { VersionMenu } from "@/components/review/version-menu";
@@ -15,17 +17,14 @@ import { StatusBadge } from "@/components/reviews/status-badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { collectFindings, locate } from "@/lib/findings";
+import { collectFindings, locate, type Finding } from "@/lib/findings";
 import { fullTime } from "@/lib/time";
 import { deriveTitle, splitHeadline } from "@/lib/title";
 
-import { AssistantPanel } from "../assistant-panel";
 import { reviewRequest, type Action, type Override, type ReviewDetail } from "../reviews-api";
-import { actionLabels, formattedDate, panel, verdictLabels } from "../review-ui";
 
 const activeStatuses = new Set(["queued", "running", "revising"]);
-// Panels that keep the pre-6.5 styling until commit 8 replaces them.
-const legacy = "bg-[#101215] p-3 text-zinc-100";
+const TONE_PHRASE = { supported: "marked supported", contradicted: "marked contradicted", review: "flagged for review" };
 
 export default function SavedReviewPage() {
   const { id } = useParams<{ id: string }>();
@@ -37,6 +36,8 @@ export default function SavedReviewPage() {
   const [selected, setSelected] = useState<string | null>(null);
   const [tab, setTab] = useState("issues");
   const [dialog, setDialog] = useState<Action | null>(null);
+  // A question for the assistant, placed by an issue card's Ask button.
+  const [askPrefill, setAskPrefill] = useState<{ text: string; nonce: number } | undefined>();
   // Send-back notes collected from issue cards and assistant answers (one review at a time).
   const [notesState, setNotesState] = useState({ key: "", text: "" });
   // Overrides belong to one draft version; a revision starts with none.
@@ -90,6 +91,18 @@ export default function SavedReviewPage() {
   function addToNotes(text: string) {
     setNotes(notes.trim() ? `${notes.trimEnd()}\n\n${text}` : text);
     toast("Added to send-back notes", { action: { label: "Review", onClick: () => setDialog("send_back") } });
+  }
+
+  const claimText = (claimId: string) =>
+    job?.results?.fact_check_result?.results.find((item) => item.claim.id === claimId)?.claim.text ?? claimId;
+
+  function ask(finding: Finding) {
+    const text =
+      finding.kind === "claim"
+        ? `Why is this claim ${TONE_PHRASE[finding.tone]}? "${finding.claim.claim.text}"`
+        : `How should I fix "${finding.issue.text}"?`;
+    setAskPrefill({ text, nonce: Date.now() });
+    setTab("assistant");
   }
 
   function select(findingId: string | null) {
@@ -148,7 +161,7 @@ export default function SavedReviewPage() {
                 version={job.current_version}
                 openCount={openCount}
                 overrides={overrideList}
-                claimText={(claimId) => job.results?.fact_check_result?.results.find((item) => item.claim.id === claimId)?.claim.text ?? claimId}
+                claimText={claimText}
                 notes={notes}
                 onNotesChange={setNotes}
                 dialog={dialog}
@@ -248,38 +261,32 @@ export default function SavedReviewPage() {
                     });
                   } : undefined}
                   onAddToNotes={canSendBack ? addToNotes : undefined}
+                  onAsk={ask}
                 />
               </TabsContent>
 
               {/* forceMount keeps the chat (and any question being typed) when switching tabs. */}
-              <TabsContent value="assistant" forceMount className={`min-h-0 flex-1 overflow-y-auto data-[state=inactive]:hidden ${legacy}`}>
-                <AssistantPanel
+              <TabsContent value="assistant" forceMount className="flex min-h-0 flex-1 flex-col data-[state=inactive]:hidden">
+                <AssistantChat
                   key={job.id}
                   reviewId={job.id}
+                  prefill={askPrefill}
                   onAddToNotes={canSendBack ? addToNotes : undefined}
                 />
               </TabsContent>
 
-              <TabsContent value="history" className={`min-h-0 flex-1 overflow-y-auto ${legacy}`}>
-                <section className={panel}>
-                  <h2 className="text-xl font-semibold">Decision history</h2>
-                  {job.decisions.length ? (
-                    <ol className="mt-3 divide-y divide-white/10">
-                      {job.decisions.map((decision) => (
-                        <li key={decision.id} className="space-y-2 py-3">
-                          <p className="font-medium">{actionLabels[decision.action]} · Version {decision.version}</p>
-                          <p className="text-sm text-zinc-400">{decision.editor_name} · {formattedDate(decision.created_at)}</p>
-                          {decision.notes && <p className="whitespace-pre-wrap text-sm break-words">{decision.notes}</p>}
-                          {decision.overrides.map((override) => (
-                            <p className="text-sm break-words" key={override.claim_id}>
-                              {override.claim_id} → <strong>{verdictLabels[override.label]}</strong> · {override.reason}
-                            </p>
-                          ))}
-                        </li>
-                      ))}
-                    </ol>
-                  ) : <p className="mt-2 text-zinc-400">No editor decisions yet.</p>}
-                </section>
+              <TabsContent value="history" className="min-h-0 flex-1 overflow-y-auto">
+                <HistoryTimeline
+                  versions={job.versions}
+                  decisions={job.decisions}
+                  current={job.current_version}
+                  viewed={viewed?.version ?? job.current_version}
+                  onView={(version) => {
+                    setSelectedVersion(version === job.current_version ? null : version);
+                    if (version === 1) setComparing(false);
+                  }}
+                  claimText={claimText}
+                />
               </TabsContent>
             </Tabs>
           </aside>

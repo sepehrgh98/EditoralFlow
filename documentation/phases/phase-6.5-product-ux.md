@@ -170,7 +170,7 @@ One commit at a time: explain before, explain module by module after, then stop 
 | 5 | **Article view.** Serif article, text matching, highlights, version switcher | Findings drawn in the draft | done |
 | 6 | **Issues panel.** Brief line, issue rows, selected card with evidence, Override, highlight sync, J/K | Click a highlight, see its evidence | done |
 | 7 | **Decisions.** Top bar buttons, open-items badge, modals, toasts, revising state | Approve, send back and reject work from the new UI | done |
-| 8 | **Assistant and History.** Chat tab, quote cards, tool chips, Ask from an issue, timeline, compare versions | Chat and history in the panel | planned |
+| 8 | **Assistant and History.** Chat tab, quote cards, tool chips, Ask from an issue, timeline, compare versions | Chat and history in the panel | done |
 | 9 | **New review, Quick check, Library.** Sample draft, Quick check reusing the article view with Save as review, Sources and style guide | All sidebar items complete | planned |
 | 10 | **Polish and docs.** Accessibility pass, both themes, screenshots, current-state, roadmap, MAP, Outcome | Light and dark screenshots of every screen | planned |
 

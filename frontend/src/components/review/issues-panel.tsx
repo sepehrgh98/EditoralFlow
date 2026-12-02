@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, Copy, MoreHorizontal, NotebookPen, Pencil, Sparkles, Undo2 } from "lucide-react";
+import { ChevronDown, Copy, MessageSquare, MoreHorizontal, NotebookPen, Pencil, Sparkles, Undo2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -50,6 +50,7 @@ export function IssuesPanel({
   overrides,
   onOverride,
   onAddToNotes,
+  onAsk,
   message,
 }: {
   results: SavedResults | null;
@@ -63,6 +64,8 @@ export function IssuesPanel({
   /** Present only while the editor can still decide; `null` removes an override. */
   onOverride?: (claimId: string, override: DraftOverride | null) => void;
   onAddToNotes?: (text: string) => void;
+  /** Open the assistant with a question about this finding. */
+  onAsk?: (finding: Finding) => void;
 }) {
   const [showSupported, setShowSupported] = useState(false);
   const open = findings.filter((finding) => finding.tone !== "supported");
@@ -97,6 +100,7 @@ export function IssuesPanel({
           override={finding.kind === "claim" ? overrides[finding.claim.claim.id] : undefined}
           onOverride={onOverride}
           onAddToNotes={onAddToNotes}
+          onAsk={onAsk}
         />
       ))}
 
@@ -122,6 +126,7 @@ export function IssuesPanel({
                 override={finding.kind === "claim" ? overrides[finding.claim.claim.id] : undefined}
                 onOverride={onOverride}
                 onAddToNotes={onAddToNotes}
+                onAsk={onAsk}
               />
             ))}
         </>
@@ -161,6 +166,7 @@ function IssueRow({
   override,
   onOverride,
   onAddToNotes,
+  onAsk,
 }: {
   finding: Finding;
   selected: boolean;
@@ -169,6 +175,7 @@ function IssueRow({
   override?: DraftOverride;
   onOverride?: (claimId: string, override: DraftOverride | null) => void;
   onAddToNotes?: (text: string) => void;
+  onAsk?: (finding: Finding) => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -216,7 +223,7 @@ function IssueRow({
         </p>
       )}
 
-      <Actions finding={finding} override={override} onOverride={onOverride} onAddToNotes={onAddToNotes} />
+      <Actions finding={finding} override={override} onOverride={onOverride} onAddToNotes={onAddToNotes} onAsk={onAsk} />
     </div>
   );
 }
@@ -270,11 +277,13 @@ function Actions({
   override,
   onOverride,
   onAddToNotes,
+  onAsk,
 }: {
   finding: Finding;
   override?: DraftOverride;
   onOverride?: (claimId: string, override: DraftOverride | null) => void;
   onAddToNotes?: (text: string) => void;
+  onAsk?: (finding: Finding) => void;
 }) {
   const [editing, setEditing] = useState(false);
   const canOverride = finding.kind === "claim" && !!onOverride;
@@ -303,6 +312,9 @@ function Actions({
           <Button size="sm" onClick={() => setEditing(true)}><Pencil />Edit override</Button>
           <Button size="sm" variant="ghost" onClick={() => onOverride!(finding.claim.claim.id, null)}><Undo2 />Undo</Button>
         </>
+      )}
+      {onAsk && (
+        <Button size="sm" onClick={() => onAsk(finding)}><MessageSquare />Ask</Button>
       )}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
