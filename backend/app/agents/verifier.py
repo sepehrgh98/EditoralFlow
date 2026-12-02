@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from pydantic import BaseModel, Field
 
 from app.agents.base import BaseAgent
-from app.agents.context import NumberedSources, number_sources
+from app.agents.context import NumberedSources, name_sources, number_sources
 from app.llm.base import Usage
 from app.models.fact_check import Citation, Claim, Label, Verdict
 from app.retrieval.base import Passage
@@ -76,16 +76,18 @@ class BaseVerifier[Answer: VerdictAnswer](BaseAgent[Answer]):
     def _guard(answer: VerdictAnswer, sources: NumberedSources) -> Verdict:
         """Proof or abstain: a verdict must rest on real sentences, or it becomes can't tell."""
         valid = list(dict.fromkeys(n for n in answer.sentence_numbers if n in sources.sentences))
+        # The prompt calls the papers "Source A", "Source B"; readers see their titles instead.
+        explanation = name_sources(answer.explanation, sources)
 
         if answer.label == "not_enough_info":
-            return Verdict(label="not_enough_info", explanation=answer.explanation)
+            return Verdict(label="not_enough_info", explanation=explanation)
 
         if not valid:
             return Verdict(
                 label="not_enough_info",
                 explanation=(
                     f"Downgraded from {answer.label}: no valid source sentence was cited. "
-                    f"Model's reason: {answer.explanation}"
+                    f"Model's reason: {explanation}"
                 ),
             )
 
@@ -98,7 +100,7 @@ class BaseVerifier[Answer: VerdictAnswer](BaseAgent[Answer]):
             )
             for document, index in (sources.sentences[n] for n in valid)
         ]
-        return Verdict(label=answer.label, explanation=answer.explanation, citations=citations)
+        return Verdict(label=answer.label, explanation=explanation, citations=citations)
 
 
 class Verifier(BaseVerifier[VerifierAnswer]):

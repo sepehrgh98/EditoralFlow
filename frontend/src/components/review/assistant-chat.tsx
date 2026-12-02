@@ -1,11 +1,12 @@
 "use client";
 
 import { ArrowUp, Loader2, NotebookPen, Sparkles } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 
 import { jsonPost, reviewRequest, type AssistantExchange } from "@/app/(app)/reviews/reviews-api";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { formatInline, stripInline } from "@/lib/inline-format";
 import { paperHref } from "@/lib/library-api";
 import { cn } from "@/lib/utils";
 
@@ -187,6 +188,15 @@ function Question({ text }: { text: string }) {
   );
 }
 
+/** An answer as plain text for the send-back notes: no emphasis marks, sources by title. */
+function notesText(answer: string, citations: AssistantExchange["response"]["citations"]) {
+  const titles = new Map(citations.map((citation) => [`[${citation.doc_id}:${citation.sentence_index}]`, citation.title]));
+  return stripInline(answer).replace(/\[[\w.-]+:[0-9]+\]/gu, (marker) => {
+    const title = titles.get(marker);
+    return title ? `(${title})` : marker;
+  });
+}
+
 function Answer({ entry, onAddToNotes }: { entry: AssistantExchange; onAddToNotes?: (text: string) => void }) {
   const { answer, citations, tools_used: tools } = entry.response;
   // Markers like [5678:5] become numbered references to the quote cards below.
@@ -203,7 +213,7 @@ function Answer({ entry, onAddToNotes }: { entry: AssistantExchange; onAddToNote
               {n}
             </a>
           ) : (
-            part
+            <Fragment key={index}>{formatInline(part)}</Fragment>
           );
         })}
       </p>
@@ -238,7 +248,7 @@ function Answer({ entry, onAddToNotes }: { entry: AssistantExchange; onAddToNote
         {onAddToNotes && (
           <button
             type="button"
-            onClick={() => onAddToNotes(answer)}
+            onClick={() => onAddToNotes(notesText(answer, citations))}
             className={cn("inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[12px] text-muted-foreground hover:bg-muted hover:text-foreground", tools.length && "ml-auto")}
           >
             <NotebookPen className="size-3.5" />

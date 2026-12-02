@@ -198,7 +198,15 @@ Done on `phase-6.5` in ten commits (2026-12-02). Every Phase 5 and 6 action work
 - Settings → MCP became **Integrations**, with an empty Connected apps section and a future Connectors entry on the roadmap.
 - The Evaluation panel moved onto the design tokens so it follows the theme; its behaviour and requests are unchanged.
 
-**Not verified here:** a full review with real models after the redesign (the paid and local-model runs stay separate), and the live "Revising…" state after a send back, which the mock cannot produce.
+**Live test (2026-12-02).** The owner ran the sample draft through the full loop on local Ollama models: check (about 1.5 minutes; 2 supported, 1 contradicted, 1 needs review, 4 style), evidence in the Library, Ask, Override, Send back, the AI revision to v2 (contradiction fixed), compare and Approve. It found five issues, fixed in a follow-up pull request:
+
+| Issue | Fix |
+| --- | --- |
+| Claim explanations and send-back notes said "Source A" / "Source B", the prompt's labels | The verifier replaces each label with the paper title after the model answers; prompt, verdicts and citations unchanged |
+| Assistant answers showed raw `**bold**` markers | Bold and italic are rendered; notes get plain text with sources by title |
+| Save override was disabled with no reason given | A line says "Choose a verdict different from the AI's" or "Add a reason" |
+| "J / K next and previous issue" was unclear | "Press J or K to move between issues" |
+| The Inbox progress stripe looked empty between sweeps | The track is tinted, so a running row reads as running at every moment |
 
 ### Screens
 

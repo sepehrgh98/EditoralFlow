@@ -224,7 +224,8 @@ export default function SavedReviewPage() {
           ))}
           {job && (
             <p className="mx-auto mt-10 max-w-[40rem] text-xs text-muted-foreground">
-              <kbd className="font-sans font-semibold">J</kbd> / <kbd className="font-sans font-semibold">K</kbd> next and previous issue
+              Press <kbd className="rounded border border-border px-1 font-sans font-semibold">J</kbd> or{" "}
+              <kbd className="rounded border border-border px-1 font-sans font-semibold">K</kbd> to move between issues
             </p>
           )}
         </div>

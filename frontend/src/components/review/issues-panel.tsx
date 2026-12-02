@@ -394,9 +394,14 @@ function OverrideForm({
         onChange={(event) => setReason(event.target.value)}
         placeholder="Why? This is saved with your decision."
       />
-      <div className="flex justify-end gap-1.5">
+      <div className="flex items-center justify-end gap-1.5">
+        {!valid && (
+          <p id="override-hint" className="mr-auto text-[12.5px] text-muted-foreground" aria-live="polite">
+            {label === aiLabel ? "Choose a verdict different from the AI\u2019s." : "Add a reason."}
+          </p>
+        )}
         <Button type="button" size="sm" variant="ghost" onClick={onCancel}>Cancel</Button>
-        <Button size="sm" variant="brand" disabled={!valid}>Save override</Button>
+        <Button size="sm" variant="brand" disabled={!valid} aria-describedby={valid ? undefined : "override-hint"}>Save override</Button>
       </div>
     </form>
   );

@@ -160,3 +160,26 @@ async def test_out_of_range_confidence_is_rejected(
 async def test_llm_errors_pass_through(passages: list[Passage]) -> None:
     with pytest.raises(LLMError, match="timed out"):
         await Verifier(FakeLLM([LLMError("Ollama call timed out")])).verify(CLAIM, passages)
+
+
+async def test_explanations_name_papers_by_title_not_prompt_label(passages: list[Passage]) -> None:
+    llm = FakeLLM([answer("supported", [2], "Source A shows it, unlike Source B.")])
+
+    result = await Verifier(llm).verify(CLAIM, passages)
+
+    assert result.verdict.explanation == (
+        '"Statin therapy and cardiovascular mortality in adults with heart disease" shows it, '
+        'unlike "Vitamin D supplementation does not prevent bone fractures in older women".'
+    )
+
+
+async def test_abstentions_and_downgrades_name_papers_too(passages: list[Passage]) -> None:
+    abstain = await Verifier(
+        FakeLLM([answer("not_enough_info", [], "Source B is off topic.")])
+    ).verify(CLAIM, passages)
+    downgraded = await Verifier(FakeLLM([answer("supported", [99], "Source A agrees.")])).verify(
+        CLAIM, passages
+    )
+
+    assert abstain.verdict.explanation.startswith('"Vitamin D supplementation does not prevent')
+    assert "Source" not in downgraded.verdict.explanation.split("Model's reason: ")[1]
