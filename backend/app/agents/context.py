@@ -1,8 +1,9 @@
 """Select source sentences and retain their original corpus coordinates."""
 
 import asyncio
+import re
 import string
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 
 from app.retrieval.base import Passage
 from app.retrieval.corpus import Document
@@ -16,20 +17,44 @@ class NumberedSources:
     text: str
     sentences: dict[int, tuple[Document, int]]  # number -> (document, sentence index)
     best_sentence_score: float | None = None
+    labels: dict[str, Document] = field(default_factory=dict)  # "A" -> the paper named Source A
 
 
 def _render_sources(groups: list[tuple[Document, list[int]]]) -> NumberedSources:
     blocks: list[str] = []
     sentences: dict[int, tuple[Document, int]] = {}
+    labels: dict[str, Document] = {}
     for position, (document, indices) in enumerate(groups):
         letter = string.ascii_uppercase[position] if position < 26 else str(position + 1)
+        labels[letter] = document
         lines = [f'Source {letter}: "{document.title}"']
         for index in indices:
             number = len(sentences) + 1
             sentences[number] = (document, index)
             lines.append(f"[{number}] {document.sentences[index]}")
         blocks.append("\n".join(lines))
-    return NumberedSources(text="\n\n".join(blocks), sentences=sentences)
+    return NumberedSources(text="\n\n".join(blocks), sentences=sentences, labels=labels)
+
+
+# "Source B", "Sources A and C", "Sources A, B, and D"
+_SOURCE_LABELS = re.compile(r"\bSources? ([A-Z](?:(?:,? and |,? or |, )[A-Z])*)\b")
+_LABEL = re.compile(r"\b[A-Z]\b")
+
+
+def name_sources(text: str, sources: NumberedSources) -> str:
+    """Replace the prompt's "Source B" labels with the paper titles they stand for.
+
+    The labels only mean something next to the prompt, so readers of a verdict see the
+    title instead. Unknown labels are left as they are.
+    """
+
+    def titled(match: re.Match[str]) -> str:
+        letters = _LABEL.findall(match.group(1))
+        if not letters or any(letter not in sources.labels for letter in letters):
+            return match.group(0)
+        return _LABEL.sub(lambda m: f'"{sources.labels[m.group(0)].title}"', match.group(1))
+
+    return _SOURCE_LABELS.sub(titled, text)
 
 
 def number_sources(passages: list[Passage]) -> NumberedSources:

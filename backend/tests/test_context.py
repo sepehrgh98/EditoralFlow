@@ -144,3 +144,20 @@ async def test_fact_check_traces_citation_and_critic_judgment(holds: bool) -> No
         "best_sentence_score": 1.0,
         "sentence_map": [{"number": 1, "doc_id": "4", "sentence_index": 2}],
     }
+
+
+def test_name_sources_replaces_known_labels_only() -> None:
+    from app.agents.context import name_sources, number_sources
+    from app.retrieval.base import Passage
+    from app.retrieval.corpus import Document
+
+    papers = [Document(doc_id=str(i), title=f"Paper {i}", sentences=["x"]) for i in (1, 2, 3)]
+    sources = number_sources([Passage(document=paper, score=1.0) for paper in papers])
+
+    assert name_sources("Sources A and C agree; Source B does not.", sources) == (
+        '"Paper 1" and "Paper 3" agree; "Paper 2" does not.'
+    )
+    assert name_sources("Sources A, B, and C.", sources) == '"Paper 1", "Paper 2", and "Paper 3".'
+    assert (
+        name_sources("Source D and Source code stay.", sources) == "Source D and Source code stay."
+    )

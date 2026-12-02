@@ -119,7 +119,7 @@ function Row({ job }: { job: ReviewJob }) {
       <span className="truncate font-semibold">{titleOf(job)}</span>
       <span className="hidden md:block">
         {ACTIVE.includes(job.status) ? (
-          <span className="block h-1 w-28 overflow-hidden rounded-full bg-muted" aria-hidden>
+          <span className="block h-1.5 w-28 overflow-hidden rounded-full bg-running-bg" aria-hidden>
             <span className="animate-indeterminate block h-full w-2/5 rounded-full bg-running" />
           </span>
         ) : job.findings ? (
