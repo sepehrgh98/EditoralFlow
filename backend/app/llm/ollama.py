@@ -2,7 +2,9 @@
 
 import logging
 import time
+from collections.abc import Sequence
 from typing import Any
+from uuid import uuid4
 
 import httpx
 import ollama
@@ -19,6 +21,14 @@ from app.llm.base import (
     ModelTier,
     Usage,
     log_usage,
+)
+from app.llm.tool_calls import (
+    AssistantMessage,
+    ToolCall,
+    ToolDefinition,
+    ToolMessage,
+    ToolResultMessage,
+    UserMessage,
 )
 
 logger = logging.getLogger(__name__)
@@ -97,6 +107,51 @@ class OllamaClient(LLMClient):
         log_usage(logger, _usage(model, responses, total_latency_ms))
         raise LLMOutputError(f"{model}'s answer did not match {schema.__name__} after 2 attempts")
 
+    async def generate_with_tools(
+        self,
+        messages: Sequence[ToolMessage],
+        tools: Sequence[ToolDefinition],
+        *,
+        system: str | None = None,
+        tier: ModelTier = "fast",
+    ) -> LLMResponse[AssistantMessage]:
+        model = self._models[tier]
+        turns = [{"role": "system", "content": system}] if system else []
+        turns.extend(_tool_messages(messages))
+        response, latency_ms = await self._request(
+            model,
+            turns,
+            tools=[
+                {
+                    "type": "function",
+                    "function": {
+                        "name": tool.name,
+                        "description": tool.description,
+                        "parameters": tool.input_schema,
+                    },
+                }
+                for tool in tools
+            ],
+        )
+        usage = _usage(model, [response], latency_ms)
+        log_usage(logger, usage)
+        _check_stop(model, response)
+        try:
+            calls = [
+                ToolCall.model_validate(
+                    {
+                        "id": uuid4().hex,
+                        "name": item.function.name,
+                        "arguments": item.function.arguments,
+                    }
+                )
+                for item in response.message.tool_calls or []
+            ]
+            answer = AssistantMessage(text=response.message.content or "", tool_calls=calls)
+        except ValidationError as exc:
+            raise LLMOutputError(f"{model} returned an invalid tool-calling reply.") from exc
+        return LLMResponse(content=answer, usage=usage)
+
     async def _call(
         self,
         model: str,
@@ -104,10 +159,20 @@ class OllamaClient(LLMClient):
         system: str | None,
         json_schema: dict[str, Any] | None,
     ) -> tuple[ChatResponse, float]:
-        """Send one request. Returns the response and its latency; raises LLMError on failure."""
         messages = [{"role": "system", "content": system}] if system else []
         messages.append({"role": "user", "content": prompt})
+        response, latency_ms = await self._request(model, messages, json_schema=json_schema)
+        _check_stop(model, response)
+        return response, latency_ms
 
+    async def _request(
+        self,
+        model: str,
+        messages: list[dict[str, Any]],
+        *,
+        json_schema: dict[str, Any] | None = None,
+        tools: list[dict[str, Any]] | None = None,
+    ) -> tuple[ChatResponse, float]:
         start = time.perf_counter()
         try:
             response = await self._sdk.chat(
@@ -116,7 +181,10 @@ class OllamaClient(LLMClient):
                 format=json_schema,
                 options=self._options,
                 think=self._think,
+                tools=tools,
             )
+        except ValidationError as exc:
+            raise LLMOutputError(f"{model} returned an invalid response.") from exc
         except ConnectionError as exc:
             raise LLMTransientError(
                 f"Ollama is not reachable at {self._host}. Is it running? (start the Ollama app "
@@ -135,11 +203,12 @@ class OllamaClient(LLMClient):
                 else LLMError
             )
             raise error(f"Ollama error {exc.status_code}: {exc.error}") from exc
-        latency_ms = (time.perf_counter() - start) * 1000
+        return response, (time.perf_counter() - start) * 1000
 
-        if response.done_reason == "length":
-            raise LLMOutputError(f"{model}'s answer was cut off (raise LLM_MAX_TOKENS)")
-        return response, latency_ms
+
+def _check_stop(model: str, response: ChatResponse) -> None:
+    if response.done_reason == "length":
+        raise LLMOutputError(f"{model}'s answer was cut off (raise LLM_MAX_TOKENS)")
 
 
 def _usage(model: str, responses: list[ChatResponse], latency_ms: float) -> Usage:
@@ -151,3 +220,22 @@ def _usage(model: str, responses: list[ChatResponse], latency_ms: float) -> Usag
         latency_ms=latency_ms,
         cost_usd=0.0,
     )
+
+
+def _tool_messages(messages: Sequence[ToolMessage]) -> list[dict[str, Any]]:
+    turns: list[dict[str, Any]] = []
+    for turn in messages:
+        if isinstance(turn, UserMessage):
+            turns.append({"role": "user", "content": turn.text})
+        elif isinstance(turn, ToolResultMessage):
+            content = f"Tool error: {turn.text}" if turn.is_error else turn.text
+            turns.append({"role": "tool", "tool_name": turn.name, "content": content})
+        else:
+            message: dict[str, Any] = {"role": "assistant", "content": turn.text}
+            if turn.tool_calls:
+                message["tool_calls"] = [
+                    {"function": {"name": call.name, "arguments": call.arguments}}
+                    for call in turn.tool_calls
+                ]
+            turns.append(message)
+    return turns

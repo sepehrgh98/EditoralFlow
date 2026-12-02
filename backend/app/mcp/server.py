@@ -1,0 +1,86 @@
+"""Expose the shared tool catalog through the official MCP SDK."""
+
+import logging
+from typing import Any
+
+from pydantic import ValidationError
+from starlette.types import Receive, Scope, Send
+
+from app.llm.base import LLMError
+from app.tools.registry import ToolError, ToolRegistry
+from mcp import types
+from mcp.server import Server
+from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
+from mcp.server.transport_security import TransportSecuritySettings
+
+logger = logging.getLogger(__name__)
+
+
+def create_server(registry: ToolRegistry, *, allow_write: bool = False) -> Server:
+    server = Server("EditoralFlow")
+
+    @server.list_tools()
+    async def list_tools() -> list[types.Tool]:
+        return [
+            types.Tool(
+                name=tool.name,
+                description=tool.description,
+                inputSchema=tool.input_model.model_json_schema(),
+                outputSchema=tool.output_model.model_json_schema(mode="serialization"),
+                annotations=types.ToolAnnotations(readOnlyHint=tool.access == "read"),
+            )
+            for tool in registry.list_tools(allow_write=allow_write)
+        ]
+
+    @server.call_tool()
+    async def call_tool(
+        name: str, arguments: dict[str, Any]
+    ) -> dict[str, Any] | types.CallToolResult:
+        try:
+            result = await registry.call(name, arguments, allow_write=allow_write)
+            return result.model_dump(mode="json")
+        except ToolError as exc:
+            message = str(exc)
+        except ValidationError:
+            message = "Invalid tool arguments or result."
+        except LLMError:
+            message = "The model could not complete the fact-check."
+        except Exception:
+            logger.exception("MCP tool %s failed", name)
+            message = "The tool could not complete the request."
+        return types.CallToolResult(
+            content=[types.TextContent(type="text", text=message)],
+            isError=True,
+        )
+
+    return server
+
+
+def create_http_manager(
+    registry: ToolRegistry, *, allow_write: bool = False
+) -> StreamableHTTPSessionManager:
+    return StreamableHTTPSessionManager(
+        create_server(registry, allow_write=allow_write),
+        stateless=True,
+        json_response=True,
+        security_settings=TransportSecuritySettings(
+            enable_dns_rebinding_protection=True,
+            allowed_hosts=[
+                "localhost",
+                "localhost:*",
+                "127.0.0.1",
+                "127.0.0.1:*",
+                "[::1]",
+                "[::1]:*",
+            ],
+            allowed_origins=["http://localhost:*", "http://127.0.0.1:*", "http://[::1]:*"],
+        ),
+    )
+
+
+class MCPHTTP:
+    """Use the session manager owned by the enclosing FastAPI lifespan."""
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        manager: StreamableHTTPSessionManager = scope["app"].state.mcp_http
+        await manager.handle_request(scope, receive, send)

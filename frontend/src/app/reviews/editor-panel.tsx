@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useImperativeHandle, useRef, useState, type FormEvent, type Ref } from "react";
 
 import { actionLabels, field, panel, primary, verdictLabels } from "./review-ui";
 import {
@@ -14,7 +14,12 @@ import {
   type Verdict,
 } from "./reviews-api";
 
-export function EditorPanel({ id, version, claims, onDecision, onConflict }: {
+export type EditorPanelHandle = {
+  appendRevisionNotes: (answer: string) => void;
+};
+
+export function EditorPanel({ ref, id, version, claims, onDecision, onConflict }: {
+  ref?: Ref<EditorPanelHandle>;
   id: string;
   version: number;
   claims: ClaimResult[];
@@ -23,13 +28,32 @@ export function EditorPanel({ id, version, claims, onDecision, onConflict }: {
 }) {
   const [action, setAction] = useState<Action>("approve");
   const [editor, setEditor] = useState("");
-  const [notes, setNotes] = useState("");
+  const [revisionNotes, setRevisionNotes] = useState("");
+  const [rejectionReason, setRejectionReason] = useState("");
+  const [focusRequest, setFocusRequest] = useState(0);
+  const revisionField = useRef<HTMLTextAreaElement>(null);
   const [draftOverrides, setDraftOverrides] = useState<
     Record<string, { label: Verdict | ""; reason: string }>
   >({});
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
+  useImperativeHandle(ref, () => ({
+    appendRevisionNotes(answer: string) {
+      if (saving || version >= 4) return;
+      setRevisionNotes((current) => current.trim() ? `${current.trimEnd()}
+
+${answer}` : answer);
+      setAction("send_back");
+      setFocusRequest((current) => current + 1);
+    },
+  }), [saving, version]);
+
+  useEffect(() => {
+    if (focusRequest > 0) revisionField.current?.focus();
+  }, [focusRequest]);
+
+  const notes = action === "reject" ? rejectionReason : revisionNotes;
   const overrides = claims.flatMap(({ claim }): Override[] => {
     const override = draftOverrides[claim.id];
     return override?.label ? [{ claim_id: claim.id, label: override.label, reason: override.reason }] : [];
@@ -84,7 +108,6 @@ export function EditorPanel({ id, version, claims, onDecision, onConflict }: {
             <span>Decision</span>
             <select className={field} value={action} onChange={(event) => {
               setAction(event.target.value as Action);
-              setNotes("");
             }}>
               {(Object.keys(actionLabels) as Action[]).map((value) => (
                 <option key={value} value={value} disabled={value === "send_back" && version >= 4}>
@@ -127,7 +150,17 @@ export function EditorPanel({ id, version, claims, onDecision, onConflict }: {
           {action !== "approve" && (
             <label className="block space-y-1 text-sm">
               <span>{action === "reject" ? "Rejection reason" : "Revision notes"}</span>
-              <textarea required className={field} value={notes} onChange={(event) => setNotes(event.target.value)} />
+              <textarea
+                ref={action === "send_back" ? revisionField : undefined}
+                required
+                className={field}
+                rows={4}
+                value={notes}
+                onChange={(event) => {
+                  const setNotes = action === "reject" ? setRejectionReason : setRevisionNotes;
+                  setNotes(event.target.value);
+                }}
+              />
             </label>
           )}
           {error && <p role="alert" className="text-sm text-rose-200">{error}</p>}

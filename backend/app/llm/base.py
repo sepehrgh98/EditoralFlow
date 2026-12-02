@@ -6,11 +6,13 @@ settings choice and lets tests swap in `FakeLLM`.
 
 import logging
 from abc import ABC, abstractmethod
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from contextvars import ContextVar
 from typing import Literal
 
 from pydantic import BaseModel, Field
+
+from app.llm.tool_calls import AssistantMessage, ToolDefinition, ToolMessage
 
 # Agents ask for a tier; each client maps it to a model name from settings.
 ModelTier = Literal["fast", "strong"]
@@ -97,3 +99,14 @@ class LLMClient(ABC):
 
         Raises `LLMOutputError` if the answer does not fit the schema.
         """
+
+    @abstractmethod
+    async def generate_with_tools(
+        self,
+        messages: Sequence[ToolMessage],
+        tools: Sequence[ToolDefinition],
+        *,
+        system: str | None = None,
+        tier: ModelTier = "fast",
+    ) -> LLMResponse[AssistantMessage]:
+        """Return an assistant turn. The caller decides how to handle tool requests."""

@@ -29,12 +29,14 @@ type Issue = {
   rule?: { rule_id: string; title: string; text: string };
 };
 export type AgentResult = { score: number; summary: string; issues: Issue[] };
+export type Citation = { doc_id: string; sentence_index: number; title: string; text: string };
+
 export type ClaimResult = {
   claim: { id: string; text: string };
   verdict: {
     label: Verdict;
     explanation: string;
-    citations: { doc_id: string; sentence_index: number; title: string; text: string }[];
+    citations: Citation[];
   };
   needs_review: boolean;
 };
@@ -69,6 +71,16 @@ export type ReviewDetail = ReviewJob & {
   versions: DraftVersion[];
   decisions: DecisionRecord[];
   results: SavedResults | null;
+};
+
+export type AssistantExchange = {
+  id: number;
+  question: string;
+  response: {
+    answer: string;
+    citations: Citation[];
+    tools_used: string[];
+  };
 };
 
 export type DecisionRequest = { editor_name: string } & (

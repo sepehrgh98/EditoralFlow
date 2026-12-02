@@ -81,6 +81,9 @@ class Settings(BaseSettings):
     database_url: SecretStr | None = None
     review_worker_concurrency: int = Field(default=2, gt=0)
 
+    # MCP exposes only read tools unless explicitly enabled.
+    mcp_allow_write: bool = False
+
     # App
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
     cors_origins: list[str] = ["http://localhost:3000"]

@@ -31,3 +31,14 @@ CREATE TABLE IF NOT EXISTS editor_decisions (
 
 CREATE INDEX IF NOT EXISTS reviews_status_idx ON reviews (status);
 CREATE INDEX IF NOT EXISTS editor_decisions_review_id_idx ON editor_decisions (review_id, id);
+
+
+CREATE TABLE IF NOT EXISTS assistant_messages (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    review_id uuid NOT NULL REFERENCES reviews (id),
+    question text NOT NULL CHECK (question ~ '[^[:space:]]'),
+    response jsonb NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS assistant_messages_review_id_idx ON assistant_messages (review_id, id);

@@ -101,6 +101,12 @@ Open http://localhost:8000/docs and try `POST /fact-check` with `{"article":"You
 
 If the corpus is missing, `POST /fact-check` returns 503 with setup instructions and grammar and style review remain available. To include fact-checking in `POST /review`, set `REVIEW_INCLUDE_FACT_CHECK=true` and restart. The review then shows highlighted claims and citations alongside grammar and style. With that flag enabled the server requires a loadable corpus at startup.
 
+### Connect Claude using MCP
+
+The [MCP setup guide](documentation/mcp-client-setup.md) shows how to connect Claude Code over HTTP and Claude Desktop over stdio, then ask for a verdict with a source quote.
+
+**Live demo (2026-12-01).** Claude Code with Haiku 4.5 called `check_claims` over Streamable HTTP for the open-access example. Local Ollama returned **Supported**. Claude fetched the cited paper with `get_paper` and matched the quote to *Open Access Increases Citation Rate*, SciFact paper `27768226`, zero-based sentence index `2`. Claude Code reported **$0.0171 USD** for the conversation. The local Ollama calls had no API cost.
+
 ### Using Claude instead of the local model
 
 Set these in `backend/.env` and restart the backend:
@@ -171,6 +177,8 @@ The latest local smoke test retrieved document `27768226` at rank 1 and returned
 ## Evaluation
 
 Install SciFact with `make data` before running the evaluations. Model-based stages use the provider set by `LLM_PROVIDER` (local Ollama by default; the committed baseline used `anthropic`). Each run records its estimated cost.
+
+Run the standalone assistant evaluation from `backend/` with `LLM_PROVIDER=ollama uv run python -m evals run assistant`. It uses 20 questions on fixture reviews and papers. Each scorecard includes tool choice, citations, refusal and instruction-injection checks, plus cost per answer. The [first Ollama scorecard summary](documentation/phases/phase-6-mcp-and-assistant.md#assistant-evaluation) records the citation formatting failures.
 
 ```sh
 make eval-retrieval          # Full SciFact dev retrieval, no model needed

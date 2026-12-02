@@ -1,0 +1,68 @@
+---
+title: Connect Claude Code and Claude Desktop to EditoralFlow
+summary: Set up the local MCP server over Streamable HTTP or stdio and verify a cited verdict.
+status: guide
+updated: 2026-12-01
+---
+
+# Connect a Claude client to EditoralFlow
+
+From the repository root, run `make data` once to install the SciFact paper library. Install and start Ollama and pull the models listed in the [README](../README.md#quick-start). EditoralFlow can use Ollama for the fact-check itself. The Claude client uses its own account and may bill the conversation separately.
+
+## Claude Code over HTTP
+
+1. From the repository root, start the backend on loopback:
+
+   ```sh
+   cd backend
+   LLM_PROVIDER=ollama MCP_ALLOW_WRITE=false uv run --extra embeddings uvicorn \
+     --factory app.main:create_app --host 127.0.0.1 --port 8000
+   ```
+
+2. In a second terminal, from the repository root, register the server for this project and check the connection:
+
+   ```sh
+   claude mcp add --transport http editoralflow http://127.0.0.1:8000/mcp
+   claude mcp list
+   ```
+
+3. Open `claude` in the same directory and enter `/mcp` to see the server and tools. See [Claude Code's MCP documentation](https://code.claude.com/docs/en/mcp).
+
+## Claude Desktop over stdio
+
+1. Open **Settings → Developer → Edit Config** in Claude Desktop. Add the `editoralflow` entry to `mcpServers` and keep any existing entries. Replace both absolute paths with your own. Run `command -v uv` to find the first one.
+
+   ```json
+   {
+     "mcpServers": {
+       "editoralflow": {
+         "command": "/absolute/path/to/uv",
+         "args": [
+           "--directory", "/absolute/path/to/EditoralFlow/backend",
+           "run", "--extra", "embeddings", "python", "-m", "app.mcp"
+         ],
+         "env": {
+           "LLM_PROVIDER": "ollama",
+           "MCP_ALLOW_WRITE": "false"
+         }
+       }
+     }
+   }
+   ```
+
+2. Quit Claude Desktop completely and reopen it. Check the tools menu for EditoralFlow. Desktop starts a separate server process through stdio. Keep Ollama running. See [the MCP SDK's Claude Desktop setup](https://py.sdk.modelcontextprotocol.io/get-started/real-host/).
+
+## Try a cited verdict
+
+Ask the client:
+
+> Use EditoralFlow's check_claims tool to check this sentence: “Articles published in open access format are more likely to be cited than traditional journals.” Report the verdict, fetch the first cited paper with get_paper, and give the paper ID and zero-based sentence index of the supporting quote.
+
+The client and server exchange JSON-RPC 2.0 messages. The client first calls `initialize` to negotiate the protocol, then `tools/list` to obtain the schemas. `tools/call` returns structured JSON. Compare the fact-check citation's `doc_id`, `sentence_index`, and `text` with the matching sentence from `get_paper`.
+
+## If a tool is unavailable
+
+- **HTTP connection fails.** Check the backend is running, then check the URL ends in `/mcp`.
+- **Paper lookup or fact-check is unavailable.** Run `make data` and restart the backend or Claude Desktop. HTTP users can check `http://127.0.0.1:8000/health` for `fact_check: ready`.
+- **Fact-check reaches the server but the model call fails.** Check that `ollama list` shows the configured models and that Ollama is running.
+- **Saved review reads are unavailable.** Set `DATABASE_URL` in `backend/.env` to a reachable Postgres database and restart the server. Stdio can read from the same database. The HTTP backend's worker processes queued reviews.
