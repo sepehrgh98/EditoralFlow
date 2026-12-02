@@ -81,6 +81,14 @@ The MVP ends at Phase 2. Each later stage starts only when the previous one pass
 - **Done when:** Claude can get a cited verdict through MCP, editors can ask the assistant for checked quotes, and the evaluation records quality and cost.
 - **Status:** planned implementation and documentation complete on `phase-6` (2026-12-01). The live Claude Code MCP demo verified its quote. Scripted assistant tests verified citations end to end. The [citation follow-up](../phases/phase-6-mcp-and-assistant.md#citation-label-follow-up) improved the local Ollama score from 0 of 8 expected citations to 7 of 8. One answer chose the wrong sentence index.
 
+## Phase 6.5: Product UI and UX
+
+- **Goal:** make EditoralFlow look and feel like a real product without changing what it does.
+- **Scope:** sidebar app shell, Inbox, document-centric review workspace with findings drawn in the text, decisions in the top bar, assistant as a chat, Library, Settings with a Developer section, shadcn/ui design system with light and dark themes; read-only `title`, `findings` and library endpoints.
+- **Design:** [Phase 6.5 design](../phases/phase-6.5-product-ux.md) and ADRs 0033–0035.
+- **Done when:** every Phase 5 and 6 action works from the new screens in both themes, and existing backend tests pass unchanged.
+- **Status:** agreed (2026-12-01), in progress on `phase-6.5`.
+
 ## Phase 7: Production hardening
 
 - **Goal:** behave like a real service.

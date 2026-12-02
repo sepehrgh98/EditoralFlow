@@ -1,0 +1,20 @@
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Inter,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;color:#1c1f24;background:#f7f7f5;font-size:14px;width:1440px;height:900px;display:flex;overflow:hidden}
+.side{width:220px;background:#fbfbfa;border-right:1px solid #ebe9e4;padding:18px 12px;display:flex;flex-direction:column;gap:2px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:650;font-size:15px;padding:4px 8px 20px}
+.mark{width:26px;height:26px;border-radius:7px;background:#1f3a5f;color:#fff;display:grid;place-items:center;font-family:Georgia,serif;font-weight:700;font-size:14px}
+.newbtn{background:#1f3a5f;color:#fff;border-radius:8px;padding:9px 12px;font-weight:600;display:flex;align-items:center;gap:8px;margin-bottom:14px}
+.nav{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:7px;color:#4a4f57}
+.nav.on{background:#efeee9;color:#111;font-weight:600}
+.nav .cnt{margin-left:auto;background:#1f3a5f;color:#fff;font-size:11px;font-weight:700;border-radius:10px;padding:1px 7px}
+svg.i{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.bottom{margin-top:auto;display:flex;flex-direction:column;gap:2px}
+.me{display:flex;align-items:center;gap:10px;padding:10px;border-top:1px solid #ebe9e4;margin-top:8px}
+.av{width:28px;height:28px;border-radius:50%;background:#d5e0ee;color:#1f3a5f;display:grid;place-items:center;font-weight:700;font-size:11.5px}
+.main{flex:1;display:flex;flex-direction:column;min-width:0}
+.btn{border:1px solid #dcd9d2;background:#fff;border-radius:8px;padding:7px 14px;font-weight:600;color:#2a2e35;font-size:13.5px;display:inline-flex;align-items:center;gap:6px}
+.btn.pri{background:#1f6f4a;border-color:#1f6f4a;color:#fff}
+.btn.ghost{border-color:transparent;background:transparent;color:#6b6f76}
+.pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:600;white-space:nowrap}
+.p-wait{background:#fbecc9;color:#7a5208}.p-run{background:#e2ecf8;color:#1f4e85}.p-ok{background:#dfefe5;color:#1d6a42}.p-no{background:#f7e1e0;color:#992c28}.p-fail{background:#efeee9;color:#55595f}
+.dot{width:7px;height:7px;border-radius:50%;background:currentColor;display:inline-block}

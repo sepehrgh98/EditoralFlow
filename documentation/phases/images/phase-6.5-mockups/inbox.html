@@ -1,0 +1,50 @@
+<html><head><link rel=stylesheet href=base.css><style>
+.wrap{padding:40px 56px;overflow:hidden}
+h1{font-size:24px;font-weight:650;letter-spacing:-.01em}
+.sub{color:#6b6f76;margin-top:6px}
+.bar{display:flex;align-items:center;gap:4px;margin:28px 0 12px}
+.t{padding:6px 12px;border-radius:7px;color:#6b6f76;font-weight:600;font-size:13px}.t.on{background:#fff;border:1px solid #e3e0d9;color:#111}
+.search{margin-left:auto;display:flex;align-items:center;gap:8px;border:1px solid #e3e0d9;background:#fff;border-radius:8px;padding:7px 12px;width:240px;color:#9a9da3}
+.rows{background:#fff;border:1px solid #ebe9e4;border-radius:12px}
+.r{display:grid;grid-template-columns:1fr 200px 150px 90px;align-items:center;padding:16px 20px;border-bottom:1px solid #f2f0eb}
+.r:last-child{border-bottom:0}
+.ti{font-weight:600}
+.mut{color:#8a8d93;font-size:13px}
+.f{display:flex;gap:12px;font-size:13px;color:#4a4f57;align-items:center}
+.f span{display:flex;align-items:center;gap:5px}
+.sw{width:8px;height:8px;border-radius:50%}
+.prog{height:4px;background:#ebe9e4;border-radius:4px;width:120px}.prog i{display:block;height:4px;width:60%;background:#3b78c4;border-radius:4px}
+</style></head><body>
+<svg style="display:none"><symbol id=inbox viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13L22 12v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6z"/></symbol>
+<symbol id=file viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></symbol>
+<symbol id=zap viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9z"/></symbol>
+<symbol id=book viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V2H6.5A2.5 2.5 0 0 0 4 4.5z"/><path d="M6.5 17H20v5H6.5A2.5 2.5 0 0 1 4 19.5"/></symbol>
+<symbol id=gear viewBox="0 0 24 24"><circle cx=12 cy=12 r=3 /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+<symbol id=plus viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id=search viewBox="0 0 24 24"><circle cx=11 cy=11 r=7 /><path d="m21 21-4.3-4.3"/></symbol>
+<symbol id=down viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+<symbol id=chat viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol>
+<symbol id=more viewBox="0 0 24 24"><circle cx=5 cy=12 r=1 /><circle cx=12 cy=12 r=1 /><circle cx=19 cy=12 r=1 /></symbol>
+<symbol id=spark viewBox="0 0 24 24"><path d="M12 3l1.9 5.8L20 10l-6.1 1.2L12 17l-1.9-5.8L4 10l6.1-1.2z"/></symbol>
+</svg>
+<aside class=side>
+<div class=logo><div class=mark>E</div>EditoralFlow</div>
+<div class=newbtn><svg class=i><use href="#plus"/></svg>New review</div>
+<div class="nav on"><svg class=i><use href="#inbox"/></svg>Inbox<span class=cnt>1</span></div>
+<div class=nav><svg class=i><use href="#file"/></svg>All reviews</div>
+<div class=nav><svg class=i><use href="#zap"/></svg>Quick check</div>
+<div class=nav><svg class=i><use href="#book"/></svg>Library</div>
+<div class=bottom><div class=nav><svg class=i><use href="#gear"/></svg>Settings</div>
+<div class=me><div class=av>SG</div>Sepehr</div></div>
+</aside>
+<div class=main><div class=wrap>
+<h1>Inbox</h1><div class=sub>1 review needs your decision.</div>
+<div class=bar><span class="t on">Needs you</span><span class=t>In progress</span><span class=t>Done</span><span class=t>All</span>
+<span class=search><svg class=i><use href="#search"/></svg>Search</span></div>
+<div class=rows>
+<div class=r style="background:#fffcf4;border-radius:12px 12px 0 0"><div class=ti>Vitamin D and respiratory infections</div><div class=f><span><i class=sw style="background:#d2554c"></i>1</span><span><i class=sw style="background:#e0b04c"></i>1</span><span><i class=sw style="background:#9b80d6"></i>2</span></div><div><span class="pill p-wait"><i class=dot></i>Needs you</span></div><div class=mut>2 h ago</div></div>
+<div class=r><div class=ti>Sleep and memory in adolescents</div><div><div class=prog><i></i></div></div><div><span class="pill p-run"><i class=dot></i>Checking</span></div><div class=mut>now</div></div>
+<div class=r><div class=ti>Coffee and all-cause mortality</div><div class=f><span><i class=sw style="background:#5fae80"></i>4</span></div><div><span class="pill p-ok"><i class=dot></i>Approved</span></div><div class=mut>Yesterday</div></div>
+<div class=r><div class=ti>Antibiotics and viral infections</div><div class=f><span><i class=sw style="background:#d2554c"></i>2</span></div><div><span class="pill p-no"><i class=dot></i>Rejected</span></div><div class=mut>Nov 29</div></div>
+<div class=r><div class=ti>Statins and cardiovascular events</div><div class=mut>—</div><div><span class="pill p-fail"><i class=dot></i>Failed</span></div><div class=mut>Nov 28</div></div>
+</div></div></div></body></html>
