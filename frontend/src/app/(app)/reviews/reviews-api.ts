@@ -33,7 +33,7 @@ export type DraftVersion = {
   created_at: string;
 };
 
-type Issue = {
+export type Issue = {
   type: string;
   text: string;
   issue: string;
@@ -44,7 +44,7 @@ export type AgentResult = { score: number; summary: string; issues: Issue[] };
 export type Citation = { doc_id: string; sentence_index: number; title: string; text: string };
 
 export type ClaimResult = {
-  claim: { id: string; text: string };
+  claim: { id: string; text: string; source_sentence?: string };
   verdict: {
     label: Verdict;
     explanation: string;

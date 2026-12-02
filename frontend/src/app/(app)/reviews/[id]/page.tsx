@@ -1,14 +1,24 @@
 "use client";
 
+import { ArrowLeft, GitCompare, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
-import ReviewsWorkspace from "../workspace";
+import { ArticleView } from "@/components/review/article-view";
+import { VersionCompare } from "@/components/review/version-compare";
+import { VersionMenu } from "@/components/review/version-menu";
+import { StatusBadge } from "@/components/reviews/status-badge";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { collectFindings } from "@/lib/findings";
+import { fullTime } from "@/lib/time";
+import { deriveTitle } from "@/lib/title";
+
 import { AssistantPanel } from "../assistant-panel";
 import { EditorPanel, type EditorPanelHandle } from "../editor-panel";
-import { reviewRequest, type DraftVersion, type ReviewDetail } from "../reviews-api";
-import { actionLabels, field, formattedDate, link, panel, StatusChip, verdictLabels } from "../review-ui";
+import { reviewRequest, type ReviewDetail } from "../reviews-api";
+import { actionLabels, formattedDate, panel, verdictLabels } from "../review-ui";
 import { SavedReviewResults } from "../saved-results";
 
 const activeStatuses = new Set(["queued", "running", "revising"]);
@@ -46,48 +56,108 @@ export default function SavedReviewPage() {
   const viewed = job?.versions.find((version) => version.version === selectedVersion) ?? job?.version;
   const previous = job?.versions.find((version) => version.version === (viewed?.version ?? 1) - 1);
 
-  return (
-    <ReviewsWorkspace>
-      <header className="space-y-3 border-b border-white/10 pb-5">
-        <Link href="/" className={`text-sm ${link}`}>Back to saved reviews</Link>
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 className="min-w-0 max-w-full truncate text-3xl font-semibold tracking-tight sm:text-4xl">
-            {job?.versions[0]?.text.trim().split(/(?<=[.!?])\s+|\n/, 1)[0]?.slice(0, 100) || `Review ${id.slice(0, 8)}`}
-          </h1>
-          {job && <span role="status"><StatusChip status={job.status} /></span>}
-        </div>
-        {job && <p className="text-sm text-zinc-400">Current version {job.current_version} · Updated {formattedDate(job.updated_at)}</p>}
-      </header>
-      {error && (
-        <div role="alert" className="rounded-md border border-rose-300/20 bg-rose-400/10 p-4 text-rose-200">
-          {error} <button type="button" className={`ml-2 ${link}`} onClick={() => setRefresh((n) => n + 1)}>Retry</button>
-        </div>
-      )}
-      {!job && !error && <p role="status" className="text-zinc-400">Loading review…</p>}
-      {job && viewed && (
-        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
-          <div className="space-y-5">
-            <section className={panel}>
-              <div className="flex flex-wrap items-end justify-between gap-4">
-                <h2 className="text-xl font-semibold">Draft</h2>
-                <label className="space-y-1 text-sm">
-                  <span className="block text-zinc-300">Draft history</span>
-                  <select className={field} value={viewed.version} onChange={(event) => {
-                    const version = Number(event.target.value);
-                    setSelectedVersion(version === job.current_version ? null : version);
-                  }}>
-                    {[...job.versions].reverse().map((version) => (
-                      <option key={version.version} value={version.version}>
-                        Version {version.version}{version.version === job.current_version ? " (current)" : ""}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </div>
-              <p className="mt-3 text-sm text-zinc-400">{viewed.created_by === "writer" ? "Writer draft" : "AI revision"} · {formattedDate(viewed.created_at)}</p>
-              <DraftComparison current={viewed} previous={previous} />
-            </section>
+  const [comparing, setComparing] = useState(false);
+  const [selected, setSelected] = useState<string | null>(null);
+  const findings = useMemo(() => collectFindings(job?.results), [job?.results]);
+  const isCurrent = !!job && viewed?.version === job.current_version;
 
+  return (
+    <div className="flex h-screen min-h-0 flex-col">
+      <header className="flex h-14 shrink-0 items-center gap-3 border-b border-border bg-surface px-5">
+        <Button asChild variant="ghost" size="icon" aria-label="Back to Inbox">
+          <Link href="/"><ArrowLeft /></Link>
+        </Button>
+        {job && viewed ? (
+          <>
+            <span className="min-w-0 truncate font-semibold">{deriveTitle(job.versions[0]?.text ?? viewed.text)}</span>
+            <VersionMenu
+              versions={job.versions}
+              current={job.current_version}
+              viewed={viewed.version}
+              onChange={(version) => {
+                setSelectedVersion(version === job.current_version ? null : version);
+                if (version === 1) setComparing(false);
+              }}
+            />
+            <span role="status"><StatusBadge status={job.status} /></span>
+            {previous && (
+              <Button variant="ghost" size="sm" aria-pressed={comparing} onClick={() => setComparing((value) => !value)} className="ml-auto">
+                <GitCompare />
+                {comparing ? "Hide changes" : `Compare with v${previous.version}`}
+              </Button>
+            )}
+          </>
+        ) : (
+          <Skeleton className="h-4 w-72" />
+        )}
+      </header>
+
+      <div className="flex min-h-0 flex-1">
+        <div className="min-w-0 flex-1 overflow-y-auto px-10 py-12" onClick={() => setSelected(null)}>
+          {error && (
+            <div role="alert" className="mx-auto flex max-w-[40rem] items-center justify-between rounded-xl border border-border bg-surface px-5 py-4">
+              <span className="text-sm">Couldn&apos;t load this review. {error}</span>
+              <Button size="sm" onClick={() => setRefresh((n) => n + 1)}>Try again</Button>
+            </div>
+          )}
+          {!job && !error && (
+            <div className="mx-auto flex max-w-[40rem] flex-col gap-4" role="status" aria-label="Loading review">
+              <Skeleton className="h-9 w-3/4" />
+              <Skeleton className="h-4 w-full" />
+              <Skeleton className="h-4 w-full" />
+              <Skeleton className="h-4 w-2/3" />
+            </div>
+          )}
+          {job && viewed && (comparing && previous ? (
+            <div className="mx-auto max-w-5xl">
+              <VersionCompare current={viewed} previous={previous} />
+            </div>
+          ) : (
+            <ArticleView
+              text={viewed.text}
+              findings={isCurrent ? findings : []}
+              selected={selected}
+              onSelect={setSelected}
+              note={
+                activeStatuses.has(job.status) && isCurrent ? (
+                  <span className="inline-flex items-center gap-1.5 text-running">
+                    <Loader2 className="size-3.5 animate-spin" />
+                    {job.status === "revising" ? "Revising the flagged sentences…" : "Checking claims, grammar and house style…"}
+                  </span>
+                ) : (
+                  <>
+                    {viewed.created_by === "writer" ? "Writer draft" : "AI revision"} · {fullTime(viewed.created_at)}
+                    {!isCurrent && " · findings are shown on the current version"}
+                  </>
+                )
+              }
+            />
+          ))}
+        </div>
+
+        {/* Existing panels, unchanged until commits 6 to 8 move them into the new side panel. */}
+        {job && (
+          <aside className="w-[26rem] shrink-0 space-y-5 overflow-y-auto border-l border-border bg-[#101215] p-4 text-zinc-100">
+            {job.status === "waiting_for_editor" && (
+              <EditorPanel ref={editorPanel} key={`${job.id}:${job.current_version}`} id={job.id} version={job.current_version}
+                claims={job.results?.fact_check_result?.results ?? []}
+                onDecision={(action) => {
+                  setReview({ ...job, status: action === "send_back" ? "revising" : "running" });
+                  setSelectedVersion(null);
+                  setRefresh((n) => n + 1);
+                }}
+                onConflict={() => setRefresh((n) => n + 1)}
+              />
+            )}
+            {job.status === "failed" && <p role="alert" className={panel}>The background review failed.</p>}
+            <AssistantPanel
+              key={job.id}
+              reviewId={job.id}
+              onAddToNotes={job.status === "waiting_for_editor" && job.current_version < 4
+                ? (answer) => editorPanel.current?.appendRevisionNotes(answer)
+                : undefined}
+            />
+            {job.results && <SavedReviewResults results={job.results} />}
             <section className={panel}>
               <h2 className="text-xl font-semibold">Decision history</h2>
               {job.decisions.length ? (
@@ -107,70 +177,9 @@ export default function SavedReviewPage() {
                 </ol>
               ) : <p className="mt-2 text-zinc-400">No editor decisions yet.</p>}
             </section>
-          </div>
-
-          <div className="space-y-5">
-            {job.status === "waiting_for_editor" && (
-              <EditorPanel ref={editorPanel} key={`${job.id}:${job.current_version}`} id={job.id} version={job.current_version}
-                claims={job.results?.fact_check_result?.results ?? []}
-                onDecision={(action) => {
-                  setReview({ ...job, status: action === "send_back" ? "revising" : "running" });
-                  setSelectedVersion(null);
-                  setRefresh((n) => n + 1);
-                }}
-                onConflict={() => setRefresh((n) => n + 1)}
-              />
-            )}
-            {activeStatuses.has(job.status) && (
-              <p role="status" className={panel}>
-                {job.status === "revising" ? "Revising the draft…" : "Waiting for review results…"}
-              </p>
-            )}
-            {job.status === "failed" && <p role="alert" className={panel}>The background review failed.</p>}
-            <AssistantPanel
-              key={job.id}
-              reviewId={job.id}
-              onAddToNotes={job.status === "waiting_for_editor" && job.current_version < 4
-                ? (answer) => editorPanel.current?.appendRevisionNotes(answer)
-                : undefined}
-            />
-            {job.results && <SavedReviewResults results={job.results} />}
-          </div>
-        </div>
-      )}
-    </ReviewsWorkspace>
-  );
-}
-
-function DraftComparison({ current, previous }: { current: DraftVersion; previous?: DraftVersion }) {
-  const textStyle = "whitespace-pre-wrap break-words text-sm leading-7";
-  if (!previous) return <p className={`mt-4 ${textStyle}`}>{current.text}</p>;
-
-  // Preserve shared text on both sides and emphasize the differing passage.
-  const before = Array.from(previous.text);
-  const after = Array.from(current.text);
-  const shared = Math.min(before.length, after.length);
-  let start = 0;
-  while (start < shared && before[start] === after[start]) start++;
-  let suffix = 0;
-  while (suffix < shared - start && before[before.length - 1 - suffix] === after[after.length - 1 - suffix]) {
-    suffix++;
-  }
-
-  return (
-    <div className="mt-4 grid gap-4 sm:grid-cols-2">
-      {[{ version: previous, text: before, color: "bg-rose-300/20 text-rose-100" }, {
-        version: current, text: after, color: "bg-emerald-300/20 text-emerald-100",
-      }].map(({ version, text, color }) => (
-        <div key={version.version} className="min-w-0 rounded-md border border-white/10 p-3">
-          <h3 className="mb-2 text-sm font-semibold">Version {version.version}</h3>
-          <p className={textStyle}>
-            {text.slice(0, start).join("")}
-            <mark className={color}>{text.slice(start, text.length - suffix).join("")}</mark>
-            {text.slice(text.length - suffix).join("")}
-          </p>
-        </div>
-      ))}
+          </aside>
+        )}
+      </div>
     </div>
   );
 }

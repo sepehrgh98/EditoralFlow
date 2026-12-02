@@ -167,7 +167,7 @@ One commit at a time: explain before, explain module by module after, then stop 
 | 2 | **App shell.** Sidebar, new routes, redirects, Settings page with name and theme | Every existing screen reachable from the sidebar | done |
 | 3 | **API additions.** `title`, `findings`, library endpoints, tests | Tests show titles, counts and library reads | done |
 | 4 | **Inbox and All reviews.** Tabs, search, finding dots, status pills, skeletons, empty state | Inbox matches the mockup | done |
-| 5 | **Article view.** Serif article, text matching, highlights, version switcher | Findings drawn in the draft | planned |
+| 5 | **Article view.** Serif article, text matching, highlights, version switcher | Findings drawn in the draft | done |
 | 6 | **Issues panel.** Brief line, issue rows, selected card with evidence, Override, highlight sync, J/K | Click a highlight, see its evidence | planned |
 | 7 | **Decisions.** Top bar buttons, open-items badge, modals, toasts, revising state | Approve, send back and reject work from the new UI | planned |
 | 8 | **Assistant and History.** Chat tab, quote cards, tool chips, Ask from an issue, timeline, compare versions | Chat and history in the panel | planned |
