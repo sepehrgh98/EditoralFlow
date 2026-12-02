@@ -94,6 +94,7 @@ The MVP ends at Phase 2. Each later stage starts only when the previous one pass
 - **Goal:** behave like a real service.
 - **Scope:** job queue and workers with job states; dashboard; observability (tokens, latency, cost per agent); model routing and retrieval caching; untrusted-document handling (prompt injection), PII masking in logs, audit log; lean deployment.
 - **Done when:** a public demo URL works and the dashboard shows cost per article.
+- **Design:** [phases/phase-7-production-hardening.md](../phases/phase-7-production-hardening.md) (proposed). Split into 7a (run like a service: separate workers, progress, call records, cost dashboard, routing and caching) and 7b (go public: prompt-injection handling, masking, audit log, sign-in, limits, deployment). The answer-quality follow-ups come first (owner's choice, 2026-12-02).
 
 ## Answer quality follow-ups (next, not yet designed)
 
