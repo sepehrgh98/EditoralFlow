@@ -139,3 +139,15 @@
 ::selection {
   background: color-mix(in srgb, var(--ring) 30%, transparent);
 }
+
+/* Indeterminate progress bar for reviews still being checked. */
+@keyframes indeterminate {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(250%); }
+}
+.animate-indeterminate {
+  animation: indeterminate 1.4s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-indeterminate { animation: none; transform: none; width: 100%; opacity: 0.5; }
+}

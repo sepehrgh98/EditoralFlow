@@ -166,7 +166,7 @@ One commit at a time: explain before, explain module by module after, then stop 
 | 1 | **Design system.** shadcn/ui setup, tokens for light and dark, fonts, base components, theme provider | A token preview page at `/dev/ui` in both themes | done |
 | 2 | **App shell.** Sidebar, new routes, redirects, Settings page with name and theme | Every existing screen reachable from the sidebar | done |
 | 3 | **API additions.** `title`, `findings`, library endpoints, tests | Tests show titles, counts and library reads | done |
-| 4 | **Inbox and All reviews.** Tabs, search, finding dots, status pills, skeletons, empty state | Inbox matches the mockup | planned |
+| 4 | **Inbox and All reviews.** Tabs, search, finding dots, status pills, skeletons, empty state | Inbox matches the mockup | done |
 | 5 | **Article view.** Serif article, text matching, highlights, version switcher | Findings drawn in the draft | planned |
 | 6 | **Issues panel.** Brief line, issue rows, selected card with evidence, Override, highlight sync, J/K | Click a highlight, see its evidence | planned |
 | 7 | **Decisions.** Top bar buttons, open-items badge, modals, toasts, revising state | Approve, send back and reject work from the new UI | planned |

@@ -12,6 +12,18 @@ export type ReviewJob = {
   created_at: string;
   updated_at: string;
   preview?: string;
+  /** Derived by the list endpoint (ADR 0035); absent on single-review responses. */
+  title?: string;
+  /** Finding counts once results exist, otherwise null (ADR 0035). */
+  findings?: Findings | null;
+};
+
+export type Findings = {
+  supported: number;
+  contradicted: number;
+  needs_review: number;
+  style: number;
+  grammar: number;
 };
 
 export type DraftVersion = {
