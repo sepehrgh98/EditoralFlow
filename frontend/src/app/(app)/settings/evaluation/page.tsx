@@ -1,6 +1,10 @@
 "use client";
 
+import { ArrowLeft } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useState } from "react";
+
+import { Button } from "@/components/ui/button";
 
 const API = "http://localhost:8000/evaluations";
 const stages = [
@@ -41,9 +45,9 @@ const statusText: Record<Status, string> = {
   failed: "Failed",
   interrupted: "Interrupted",
 };
-const frame = "rounded-xl border border-white/10 bg-[#171a1f]";
-const focus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300";
-const button = `rounded-md border border-white/15 px-4 py-2.5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-45 ${focus}`;
+const frame = "rounded-xl border border-border bg-surface";
+const focus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+const button = `rounded-lg border border-border px-3.5 py-2 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-45 ${focus}`;
 
 function money(run: Summary, value: number | null | undefined) {
   if (run.provider === "ollama") return "$0 (local)";
@@ -143,20 +147,23 @@ export default function EvaluationPage() {
     : undefined;
 
   return (
-    <main className="flex-1 bg-[#101215] text-zinc-100">
-      <div className="mx-auto max-w-7xl px-5 py-6 sm:px-8 lg:px-10">
-        <header className="mt-8 flex flex-wrap items-end justify-between gap-5 border-b border-white/10 pb-6">
+    <main className="flex-1">
+      <div className="mx-auto max-w-7xl px-5 py-10 sm:px-8 lg:px-10">
+        <Button asChild variant="ghost" size="sm" className="-ml-2.5">
+          <Link href="/settings"><ArrowLeft />Settings</Link>
+        </Button>
+        <header className="mt-3 flex flex-wrap items-end justify-between gap-5 border-b border-border pb-6">
           <div>
-            <h1 className="text-4xl font-semibold text-white sm:text-5xl">Evaluation</h1>
-            <p className="mt-2 text-zinc-300">Run the benchmark and review how each stage performed.</p>
+            <h1 className="text-2xl font-semibold tracking-tight">Evaluation</h1>
+            <p className="mt-1.5 text-muted-foreground">Run the benchmark and review how each stage performed.</p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <button className={`${button} bg-sky-300 text-slate-950 hover:bg-sky-200`} disabled={!!active || busy || !ready || !!connectionError} onClick={() => void mutate("smoke")}>Run smoke test</button>
-            <button className={`${button} hover:bg-white/10`} disabled={!!active || busy || !ready || !!connectionError} onClick={() => void mutate("full")}>Run full evaluation</button>
-            <button className={`${button} text-rose-200 hover:bg-rose-300/10`} disabled={!active || busy || !!connectionError} onClick={() => void mutate("stop")}>Stop active run</button>
+            <button className={`${button} border-transparent bg-primary text-primary-foreground hover:bg-primary/90`} disabled={!!active || busy || !ready || !!connectionError} onClick={() => void mutate("smoke")}>Run smoke test</button>
+            <button className={`${button} bg-surface hover:bg-muted`} disabled={!!active || busy || !ready || !!connectionError} onClick={() => void mutate("full")}>Run full evaluation</button>
+            <button className={`${button} bg-surface text-danger hover:bg-contradicted-bg`} disabled={!active || busy || !!connectionError} onClick={() => void mutate("stop")}>Stop active run</button>
           </div>
         </header>
-        {(actionError || connectionError) && <p role="alert" className="mt-5 rounded-lg border border-rose-300/30 bg-rose-400/10 p-4 text-rose-100">{actionError || connectionError}</p>}
+        {(actionError || connectionError) && <p role="alert" className="mt-5 rounded-lg bg-contradicted-bg p-4 text-contradicted">{actionError || connectionError}</p>}
         <div className="mt-6 grid items-start gap-5 lg:grid-cols-[280px_minmax(0,1fr)]">
           <aside className={`${frame} p-4`} aria-labelledby="run-history">
             <h2 id="run-history" className="px-2 text-lg font-semibold">Run history</h2>
@@ -164,9 +171,9 @@ export default function EvaluationPage() {
               <ul className="mt-3 max-h-[32rem] space-y-2 overflow-y-auto">
                 {history.map((item) => (
                   <li key={item.id}>
-                    <button type="button" aria-pressed={run?.id === item.id} onClick={() => setSelected(item.id)} className={`w-full rounded-md border px-3 py-2.5 text-left ${focus} ${run?.id === item.id ? "border-sky-300/55 bg-sky-300/10" : "border-transparent bg-black/20 hover:border-white/15"}`}>
-                      <span className="flex items-center justify-between gap-2 text-sm"><strong>{item.mode === "smoke" ? "Smoke test" : "Full evaluation"}</strong><span className="text-zinc-300">{statusText[item.status]}</span></span>
-                      <span className="mt-1 flex flex-wrap items-center justify-between gap-x-2 text-xs text-zinc-400">
+                    <button type="button" aria-pressed={run?.id === item.id} onClick={() => setSelected(item.id)} className={`w-full rounded-md border px-3 py-2.5 text-left ${focus} ${run?.id === item.id ? "border-running bg-running-bg" : "border-transparent bg-muted hover:border-border"}`}>
+                      <span className="flex items-center justify-between gap-2 text-sm"><strong>{item.mode === "smoke" ? "Smoke test" : "Full evaluation"}</strong><span className="text-muted-foreground">{statusText[item.status]}</span></span>
+                      <span className="mt-1 flex flex-wrap items-center justify-between gap-x-2 text-xs text-muted-foreground">
                         <time dateTime={new Date(item.started_at * 1000).toISOString()}>{new Date(item.started_at * 1000).toLocaleString()}</time>
                         <span>{duration((item.finished_at ?? now) - item.started_at)} · {money(item, item.cost_usd)}</span>
                       </span>
@@ -174,38 +181,38 @@ export default function EvaluationPage() {
                   </li>
                 ))}
               </ul>
-            ) : <p className="px-2 pt-3 text-sm text-zinc-400">{ready ? "No runs yet." : "Loading history…"}</p>}
+            ) : <p className="px-2 pt-3 text-sm text-muted-foreground">{ready ? "No runs yet." : "Loading history…"}</p>}
           </aside>
           {!run ? (
-            <section className={`${frame} p-6`}><h2 className="text-lg font-semibold">Run details</h2><p className="mt-2 text-zinc-300">{selected ? "Loading selected run…" : "Start an evaluation or select a past run."}</p></section>
+            <section className={`${frame} p-6`}><h2 className="text-lg font-semibold">Run details</h2><p className="mt-2 text-muted-foreground">{selected ? "Loading selected run…" : "Start an evaluation or select a past run."}</p></section>
           ) : (
             <div className="space-y-5">
               <section className={`${frame} p-5 sm:p-6`} aria-labelledby="progress-title">
                 <div className="flex flex-wrap items-baseline justify-between gap-3">
                   <h2 id="progress-title" className="text-xl font-semibold">Run progress</h2>
-                  <span className="text-sm text-zinc-300">{duration((run.finished_at ?? now) - run.started_at)} elapsed</span>
+                  <span className="text-sm text-muted-foreground">{duration((run.finished_at ?? now) - run.started_at)} elapsed</span>
                 </div>
-                <p role="status" aria-atomic="true" className="mt-3 font-medium text-sky-200">
+                <p role="status" aria-atomic="true" className="mt-3 font-medium text-running">
                   {statusText[run.status]}{run.status === "running" && stage ? ` · ${stage.title}` : ""}
                 </p>
-                <p className="mt-1 text-sm text-zinc-300">
-                  {run.status === "running" ? "Spent so far" : "Total spent"}: <strong className="tabular-nums text-white">{money(run, run.cost_usd)}</strong>
-                  {run.provider && run.provider !== "ollama" && run.cost_usd != null && <span className="text-zinc-400"> · estimated from list prices</span>}
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {run.status === "running" ? "Spent so far" : "Total spent"}: <strong className="tabular-nums text-foreground">{money(run, run.cost_usd)}</strong>
+                  {run.provider && run.provider !== "ollama" && run.cost_usd != null && <span className="text-muted-foreground"> · estimated from list prices</span>}
                 </p>
-                {run.status !== "running" && run.status !== "completed" && <p className="mt-1 text-sm text-zinc-300">Incomplete run. Completed stages are saved.</p>}
-                {run.error && <p className="mt-2 text-rose-200">{run.error}</p>}
+                {run.status !== "running" && run.status !== "completed" && <p className="mt-1 text-sm text-muted-foreground">Incomplete run. Completed stages are saved.</p>}
+                {run.error && <p className="mt-2 text-danger">{run.error}</p>}
                 {stage && progress && run.status !== "completed" && (
                   <div className="mt-4">
-                    <label htmlFor="stage-progress" className="text-sm text-zinc-300">{stage.title} · {progress.completed} of {progress.total} {stage.unit} finished</label>
-                    <progress id="stage-progress" className="mt-2 block h-2 w-full accent-sky-300" value={progress.completed} max={progress.total || 1} />
-                    {run.status === "running" && eta !== undefined && <p className="mt-2 text-sm text-zinc-400">About {duration(eta)} left in this stage</p>}
+                    <label htmlFor="stage-progress" className="text-sm text-muted-foreground">{stage.title} · {progress.completed} of {progress.total} {stage.unit} finished</label>
+                    <progress id="stage-progress" className="mt-2 block h-2 w-full accent-[var(--color-running)]" value={progress.completed} max={progress.total || 1} />
+                    {run.status === "running" && eta !== undefined && <p className="mt-2 text-sm text-muted-foreground">About {duration(eta)} left in this stage</p>}
                   </div>
                 )}
                 <ol className="mt-5 grid gap-2 sm:grid-cols-2">
                   {stages.map((item) => (
-                    <li key={item.id} className="flex justify-between gap-2 rounded-md bg-black/20 px-3 py-2 text-sm">
-                      <span>{item.title}{run.spend?.[item.id] && <span className="ml-2 tabular-nums text-zinc-400">{money(run, run.spend[item.id].cost_usd)}</span>}</span>
-                      <span className={run.stages[item.id] ? "text-emerald-200" : "text-zinc-400"}>
+                    <li key={item.id} className="flex justify-between gap-2 rounded-md bg-muted px-3 py-2 text-sm">
+                      <span>{item.title}{run.spend?.[item.id] && <span className="ml-2 tabular-nums text-muted-foreground">{money(run, run.spend[item.id].cost_usd)}</span>}</span>
+                      <span className={run.stages[item.id] ? "text-supported" : "text-muted-foreground"}>
                         {run.stages[item.id] ? "Complete" : stage?.id === item.id ? statusText[run.status] : "Waiting"}
                       </span>
                     </li>
@@ -215,13 +222,13 @@ export default function EvaluationPage() {
               <section aria-labelledby="results-title">
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
                   <h2 id="results-title" className="text-xl font-semibold">Results</h2>
-                  {!!Object.keys(run.stages).length && <div className="flex flex-wrap gap-3 text-sm text-sky-200">
+                  {!!Object.keys(run.stages).length && <div className="flex flex-wrap gap-3 text-sm text-running">
                     {["json", "md"].map((format) => <a className={`underline underline-offset-4 ${focus}`} key={format} href={`${API}/${run.id}/scorecard/${format}`}>Download {format === "md" ? "Markdown" : "JSON"}</a>)}
                   </div>}
                 </div>
                 <div className="space-y-3">
                   {stages.filter((item) => run.stages[item.id]).map((item) => <StageResult key={item.id} item={item} run={run} />)}
-                  {!Object.keys(run.stages).length && <p className={`${frame} p-5 text-zinc-300`}>Scores appear here as stages finish.</p>}
+                  {!Object.keys(run.stages).length && <p className={`${frame} p-5 text-muted-foreground`}>Scores appear here as stages finish.</p>}
                 </div>
               </section>
             </div>
@@ -258,16 +265,16 @@ function StageResult({ item, run }: { item: (typeof stages)[number]; run: Detail
   };
   return (
     <article className={`${frame} p-5`}>
-      <h3 className="font-semibold text-white">{item.title}</h3>
+      <h3 className="font-semibold">{item.title}</h3>
       {item.id === "verifier" ? (
         <div className="mt-3 overflow-x-auto">
-          <p className="mb-3 text-sm text-zinc-300">All-claim verdict accuracy with retrieved sources: <strong>{percent(run.metrics["verifier.normal_all.accuracy"])}</strong></p>
+          <p className="mb-3 text-sm text-muted-foreground">All-claim verdict accuracy with retrieved sources: <strong>{percent(run.metrics["verifier.normal_all.accuracy"])}</strong></p>
           <table className="w-full min-w-64 text-left text-sm">
-            <caption className="pb-2 text-left text-zinc-300">Paired comparison on claims with gold evidence</caption>
-            <thead className="border-b border-white/10"><tr><th scope="col" className="py-2">Metric</th><th scope="col">Retrieved abstracts</th><th scope="col">Gold abstracts</th></tr></thead>
+            <caption className="pb-2 text-left text-muted-foreground">Paired comparison on claims with gold evidence</caption>
+            <thead className="border-b border-border"><tr><th scope="col" className="py-2">Metric</th><th scope="col">Retrieved abstracts</th><th scope="col">Gold abstracts</th></tr></thead>
             <tbody>
               {["accuracy", "macro_f1", "flip_rate", "abstention_rate", "citations.precision", "citations.recall"].map((key) => (
-                <tr key={key} className="border-b border-white/5"><th scope="row" className="py-2 pr-2 font-normal text-zinc-300">{labels[key]}</th><td>{percent(run.metrics[`verifier.paired.normal.${key}`])}</td><td>{percent(run.metrics[`verifier.paired.oracle.${key}`])}</td></tr>
+                <tr key={key} className="border-b border-border"><th scope="row" className="py-2 pr-2 font-normal text-muted-foreground">{labels[key]}</th><td>{percent(run.metrics[`verifier.paired.normal.${key}`])}</td><td>{percent(run.metrics[`verifier.paired.oracle.${key}`])}</td></tr>
               ))}
             </tbody>
           </table>
@@ -275,16 +282,16 @@ function StageResult({ item, run }: { item: (typeof stages)[number]; run: Detail
       ) : <dl className="mt-3 flex flex-wrap gap-x-8 gap-y-3">
         {values.map(([key, value]) => {
           const name = key.slice(item.id.length + 1);
-          return <div key={key}><dt className="text-sm text-zinc-300">{labels[name] ?? name}</dt><dd className="mt-1 text-lg font-semibold tabular-nums text-sky-200">{formatMetric(name, value)}</dd></div>;
+          return <div key={key}><dt className="text-sm text-muted-foreground">{labels[name] ?? name}</dt><dd className="mt-1 text-lg font-semibold tabular-nums text-running">{formatMetric(name, value)}</dd></div>;
         })}
       </dl>}
-      <details className="mt-4 rounded-md border border-white/10 p-3">
+      <details className="mt-4 rounded-md border border-border p-3">
         <summary className={`cursor-pointer text-sm font-medium ${focus}`}>Case details ({count})</summary>
-        {!count && <p className="mt-2 text-sm text-zinc-300">No errors recorded.</p>}
+        {!count && <p className="mt-2 text-sm text-muted-foreground">No errors recorded.</p>}
         {groups.map(([group, rows]) => rows.length > 0 && <div key={group} className="mt-3">
           {group && <h4 className="mb-2 text-sm font-medium capitalize">{group}</h4>}
-          <ul className="space-y-2">{rows.map((row: Record<string, unknown>, index: number) => <li key={index} className="rounded bg-black/20 p-3">
-            <dl className="grid gap-1 text-sm">{Object.entries(row).map(([key, value]) => <div className="break-words" key={key}><dt className="inline capitalize text-zinc-400">{key.replaceAll("_", " ")} </dt><dd className="inline text-zinc-100">{value === null ? "—" : typeof value === "object" ? JSON.stringify(value) : String(value)}</dd></div>)}</dl>
+          <ul className="space-y-2">{rows.map((row: Record<string, unknown>, index: number) => <li key={index} className="rounded bg-muted p-3">
+            <dl className="grid gap-1 text-sm">{Object.entries(row).map(([key, value]) => <div className="break-words" key={key}><dt className="inline capitalize text-muted-foreground">{key.replaceAll("_", " ")} </dt><dd className="inline text-foreground">{value === null ? "—" : typeof value === "object" ? JSON.stringify(value) : String(value)}</dd></div>)}</dl>
           </li>)}</ul>
         </div>)}
       </details>

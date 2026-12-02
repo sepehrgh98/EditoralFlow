@@ -76,7 +76,7 @@ Start here. Every documentation file is listed below with what it answers. Files
 | 4 Self-correcting verification | [phase-4-self-correcting-verification.md](phases/phase-4-self-correcting-verification.md) | implementation documented, measurement gate pending |
 | 5 Editorial desk | [phase-5-editorial-desk.md](phases/phase-5-editorial-desk.md) | merged |
 | 6 MCP server and editor's assistant | [phase-6-mcp-and-assistant.md](phases/phase-6-mcp-and-assistant.md) | merged |
-| 6.5 Product UI and UX | [phase-6.5-product-ux.md](phases/phase-6.5-product-ux.md) | agreed, in progress on `phase-6.5` |
+| 6.5 Product UI and UX | [phase-6.5-product-ux.md](phases/phase-6.5-product-ux.md) | done on `phase-6.5` |
 
 ## Status values
 

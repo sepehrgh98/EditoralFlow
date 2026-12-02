@@ -1,8 +1,8 @@
 ---
 title: Phase 6.5 design - Product UI and UX
 summary: Redesign the frontend so EditoralFlow feels like a real product (app shell, inbox, document-centric review workspace, light and dark design system) without changing what the system does.
-status: agreed
-updated: 2026-12-01
+status: done
+updated: 2026-12-02
 ---
 
 # Phase 6.5: Product UI and UX
@@ -172,8 +172,48 @@ One commit at a time: explain before, explain module by module after, then stop 
 | 7 | **Decisions.** Top bar buttons, open-items badge, modals, toasts, revising state | Approve, send back and reject work from the new UI | done |
 | 8 | **Assistant and History.** Chat tab, quote cards, tool chips, Ask from an issue, timeline, compare versions | Chat and history in the panel | done |
 | 9 | **New review, Quick check, Library.** Sample draft, Quick check reusing the article view with Save as review, Sources and style guide, Settings → Integrations | All sidebar items complete | done |
-| 10 | **Polish and docs.** Accessibility pass, both themes, screenshots, current-state, roadmap, MAP, Outcome | Light and dark screenshots of every screen | planned |
+| 10 | **Polish and docs.** Accessibility pass, both themes, screenshots, current-state, roadmap, MAP, Outcome | Light and dark screenshots of every screen | done |
 
 ## Outcome
 
-To be filled in at the end of the phase.
+Done on `phase-6.5` in ten commits (2026-12-02). Every Phase 5 and 6 action works from the new screens, and nothing the system does changed.
+
+**Built**
+
+- A sidebar app shell (Inbox, All reviews, Quick check, Library, Settings) on a shadcn/ui design system with light and dark themes (ADR 0033, ADR 0034).
+- The review workspace: the draft as a serif article with findings drawn in the text, an Issues panel linked to the highlights both ways with J / K, decisions from the top bar, the assistant as a chat, and a history timeline.
+- New review with a sample draft, Quick check on the same article view with Save as review, the Library (sources, papers, house style guide) and Settings → Integrations with live MCP server status.
+- Backend: only the read-only additions of ADR 0035 (`title` and `findings` on the review list, three `/library` routes).
+
+**Checked**
+
+- Backend: 289 unit tests and 11 Postgres integration tests pass; existing tests are unchanged apart from the list response gaining fields. ruff and pyright are clean.
+- Frontend: `npm run build` and `npm run lint` pass.
+- Accessibility: an axe-core WCAG 2 A and AA scan of 14 screens and dialogs in both themes reports no violations, after two contrast fixes in this commit (secondary text in light theme, the "N open" badge). The review page works by keyboard alone: a skip link, every control in tab order with a visible focus ring, J / K through findings, and Radix dialogs that trap and return focus. Verdicts always carry a label or icon as well as colour.
+- Decision, assistant, Quick check and submit requests were compared with the earlier request bodies through a mock backend; the Library and MCP status ran against the real routes over the SciFact corpus.
+
+**Changed from the design**
+
+- Library search results show paper titles only, because `search_sources` returns titles and scores; a "best sentence" would need new backend logic.
+- Settings → MCP became **Integrations**, with an empty Connected apps section and a future Connectors entry on the roadmap.
+- The Evaluation panel moved onto the design tokens so it follows the theme; its behaviour and requests are unchanged.
+
+**Not verified here:** a full review with real models after the redesign (the paid and local-model runs stay separate), and the live "Revising…" state after a send back, which the mock cannot produce.
+
+### Screens
+
+| Screen | Light | Dark |
+| --- | --- | --- |
+| Inbox | ![Inbox, light](images/phase-6.5-screens/inbox-light.png) | ![Inbox, dark](images/phase-6.5-screens/inbox-dark.png) |
+| Review workspace, Issues | ![Review workspace, Issues, light](images/phase-6.5-screens/review-light.png) | ![Review workspace, Issues, dark](images/phase-6.5-screens/review-dark.png) |
+| Assistant | ![Assistant, light](images/phase-6.5-screens/assistant-light.png) | ![Assistant, dark](images/phase-6.5-screens/assistant-dark.png) |
+| History | ![History, light](images/phase-6.5-screens/history-light.png) | ![History, dark](images/phase-6.5-screens/history-dark.png) |
+| Approve dialog | ![Approve dialog, light](images/phase-6.5-screens/approve-light.png) | ![Approve dialog, dark](images/phase-6.5-screens/approve-dark.png) |
+| New review with the sample draft | ![New review with the sample draft, light](images/phase-6.5-screens/new-review-light.png) | ![New review with the sample draft, dark](images/phase-6.5-screens/new-review-dark.png) |
+| Quick check | ![Quick check, light](images/phase-6.5-screens/quick-check-light.png) | ![Quick check, dark](images/phase-6.5-screens/quick-check-dark.png) |
+| Library, Sources | ![Library, Sources, light](images/phase-6.5-screens/library-light.png) | ![Library, Sources, dark](images/phase-6.5-screens/library-dark.png) |
+| Paper view | ![Paper view, light](images/phase-6.5-screens/paper-light.png) | ![Paper view, dark](images/phase-6.5-screens/paper-dark.png) |
+| House style guide | ![House style guide, light](images/phase-6.5-screens/style-guide-light.png) | ![House style guide, dark](images/phase-6.5-screens/style-guide-dark.png) |
+| Settings | ![Settings, light](images/phase-6.5-screens/settings-light.png) | ![Settings, dark](images/phase-6.5-screens/settings-dark.png) |
+| Integrations | ![Integrations, light](images/phase-6.5-screens/integrations-light.png) | ![Integrations, dark](images/phase-6.5-screens/integrations-dark.png) |
+| Evaluation | ![Evaluation, light](images/phase-6.5-screens/evaluation-light.png) | ![Evaluation, dark](images/phase-6.5-screens/evaluation-dark.png) |

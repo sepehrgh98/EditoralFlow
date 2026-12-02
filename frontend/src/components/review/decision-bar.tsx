@@ -73,7 +73,7 @@ export function DecisionBar({
         <Button variant="primary" size="sm" onClick={() => onDialogChange("approve")}>
           Approve
           {openCount > 0 && (
-            <span className="rounded-full bg-primary-foreground/25 px-1.5 text-[11.5px]">{openCount} open</span>
+            <span className="rounded-full bg-primary-foreground px-1.5 text-[11.5px] font-semibold text-primary">{openCount} open</span>
           )}
         </Button>
       </div>

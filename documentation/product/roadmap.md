@@ -87,7 +87,7 @@ The MVP ends at Phase 2. Each later stage starts only when the previous one pass
 - **Scope:** sidebar app shell, Inbox, document-centric review workspace with findings drawn in the text, decisions in the top bar, assistant as a chat, Library, Settings with a Developer section, shadcn/ui design system with light and dark themes; read-only `title`, `findings` and library endpoints.
 - **Design:** [Phase 6.5 design](../phases/phase-6.5-product-ux.md) and ADRs 0033–0035.
 - **Done when:** every Phase 5 and 6 action works from the new screens in both themes, and existing backend tests pass unchanged.
-- **Status:** agreed (2026-12-01), in progress on `phase-6.5`.
+- **Status:** done on `phase-6.5` (2026-12-02); see the [Outcome](../phases/phase-6.5-product-ux.md#outcome). Both themes pass an axe-core WCAG AA scan and backend tests pass.
 
 ## Phase 7: Production hardening
 
