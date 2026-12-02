@@ -2,6 +2,8 @@
 
 import { useEffect, useImperativeHandle, useRef, useState, type FormEvent, type Ref } from "react";
 
+import { useEditorName } from "@/lib/editor-name";
+
 import { actionLabels, field, panel, primary, verdictLabels } from "./review-ui";
 import {
   jsonPost,
@@ -27,7 +29,10 @@ export function EditorPanel({ ref, id, version, claims, onDecision, onConflict }
   onConflict: () => void;
 }) {
   const [action, setAction] = useState<Action>("approve");
-  const [editor, setEditor] = useState("");
+  // Pre-filled from Settings; the form still lets the editor change it for this decision.
+  const savedName = useEditorName();
+  const [editorDraft, setEditor] = useState<string | null>(null);
+  const editor = editorDraft ?? savedName;
   const [revisionNotes, setRevisionNotes] = useState("");
   const [rejectionReason, setRejectionReason] = useState("");
   const [focusRequest, setFocusRequest] = useState(0);

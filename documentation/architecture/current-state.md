@@ -232,7 +232,7 @@ The frontend uses `http://localhost:8000` for saved jobs by default and accepts 
 | `backend/app/retrieval/factory.py` | Builds and manages the configured retriever for API startup and evals. Reuses the paper reranker for sentence scoring or loads the configured cross-encoder for modes without paper reranking. Vector modes validate their index before loading the embedding model. |
 | `backend/scripts/embed_corpus.py` | `make embed` embeds each title and abstract in batches and publishes the completed model-specific Qdrant index. An index rebuild switches the search alias after upload. |
 | `backend/evals/web.py`, `progress.py`, `spend.py` | Local evaluation API, progress and spend callbacks, cancellation and persisted run history. `spend.py` adds up each stage's LLM usage through the `usage_listener` hook in `app/llm/base.py`, so the panel shows live and per-run estimated cost. The development app wraps the product app |
-| `frontend/src/app/evaluation/page.tsx` | Evaluation controls, run history, live stage progress, scores and case details |
+| `frontend/src/app/(app)/settings/evaluation/page.tsx` | Evaluation controls (Settings, Developer; `/evaluation` redirects here), run history, live stage progress, scores and case details |
 | `backend/scripts/make_grammar_cases.py` | Regenerates the committed grammar cases from reviewed SciFact source sentences with seed 42 |
 | `backend/scripts/download_scifact.py` | `make data`: downloads the official SciFact release once into `backend/data/scifact/` (gitignored), keeps `corpus.jsonl` (5,183 abstracts) and the claim files, extracting only those named files |
 | `backend/app/models/review.py` | `Issue`, `AgentResult` (score 0-100), `ReviewResponse` (with optional `fact_check_result`, left out of the JSON when absent), with field descriptions the model reads |
@@ -250,9 +250,12 @@ The frontend uses `http://localhost:8000` for saved jobs by default and accepts 
 | `.github/workflows/ci.yml` | GitHub Actions: on every push and pull request, ruff, pyright and pytest for the backend. On PRs targeting `main`, a separate job runs the default BM25 + MiniLM mode on a fixed 50-claim sample, caches the MiniLM weights and checks the sample baseline. A manual run checks all 300 claims |
 | `.pre-commit-config.yaml` | ruff check and format on changed backend files at each commit |
 | `backend/tests/test_live.py` | Live tests against the model in settings; marker `live`, skipped unless `make test-live` |
-| `frontend/src/app/reviews/` | Saved job submission, status polling, editor decisions, draft comparisons, decision history, and assistant chat |
-| `frontend/src/app/quick-review/page.tsx` | Sends the draft to the quick review API and displays scores, issues, and optional fact-check evidence |
-| `frontend/src/app/fact-check.tsx` | Matches claim source sentences against the draft, highlights verdicts, shows evidence for matched and unmatched claims, and displays a Needs review badge when the API flags a claim |
+| `frontend/src/app/(app)/layout.tsx`, `frontend/src/components/app-shell/sidebar.tsx` | Phase 6.5 app shell: sidebar with New review, Inbox (waiting count), All reviews, Quick check, Library and Settings |
+| `frontend/src/app/(app)/settings/` | Settings: editor name (stored in the browser by `src/lib/editor-name.ts` and pre-filled in decisions), theme, and the Developer section (Evaluation, MCP) |
+| `frontend/src/components/ui/`, `src/app/globals.css` | Phase 6.5 design system: shadcn/ui components and light and dark colour tokens (ADR 0033); preview at `/dev/ui` |
+| `frontend/src/app/(app)/reviews/` | Saved job submission (`/reviews/new`), status polling, editor decisions, draft comparisons, decision history, and assistant chat |
+| `frontend/src/app/(app)/quick-check/page.tsx` | Quick check (`/quick-review` redirects here). Sends the draft to the quick review API and displays scores, issues, and optional fact-check evidence |
+| `frontend/src/app/(app)/fact-check.tsx` | Matches claim source sentences against the draft, highlights verdicts, shows evidence for matched and unmatched claims, and displays a Needs review badge when the API flags a claim |
 
 ## Known weaknesses
 

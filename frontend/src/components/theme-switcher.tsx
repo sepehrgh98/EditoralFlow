@@ -23,7 +23,7 @@ export function ThemeSwitcher() {
   );
 
   return (
-    <div role="radiogroup" aria-label="Theme" className="inline-flex rounded-lg border border-border bg-surface p-0.5">
+    <div role="radiogroup" aria-label="Theme" className="inline-flex w-fit rounded-lg border border-border bg-surface p-0.5">
       {OPTIONS.map(({ value, label, icon: Icon }) => {
         const active = mounted && theme === value;
         return (

@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Navigation } from "../navigation";
 
 const API = "http://localhost:8000/evaluations";
 const stages = [
@@ -144,9 +143,8 @@ export default function EvaluationPage() {
     : undefined;
 
   return (
-    <main className="min-h-screen bg-[#101215] text-zinc-100">
+    <main className="flex-1 bg-[#101215] text-zinc-100">
       <div className="mx-auto max-w-7xl px-5 py-6 sm:px-8 lg:px-10">
-        <Navigation current="evaluation" />
         <header className="mt-8 flex flex-wrap items-end justify-between gap-5 border-b border-white/10 pb-6">
           <div>
             <h1 className="text-4xl font-semibold text-white sm:text-5xl">Evaluation</h1>
