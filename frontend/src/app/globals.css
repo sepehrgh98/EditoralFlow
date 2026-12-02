@@ -1,24 +1,141 @@
 @import "tailwindcss";
 
+/* Dark mode follows the `dark` class that next-themes puts on <html> (ADR 0033). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Design tokens. Components use these names, never raw colours, so both themes stay
+ * correct. Light is the default; .dark overrides every value.
+ */
 :root {
-  --background: #101215;
-  --foreground: #f4f4f5;
+  --background: #f7f7f5;
+  --foreground: #1c1f24;
+  --surface: #ffffff;          /* cards, panels, the top bar */
+  --sidebar: #fbfbfa;
+  --muted: #efeee9;            /* quiet fills: selected nav item, chips */
+  --muted-foreground: #6b6f76; /* secondary text */
+  --border: #ebe9e4;
+  --input: #dcd9d2;
+  --ring: #3b78c4;
+  --brand: #1f3a5f;            /* logo, New review, active tab */
+  --brand-foreground: #ffffff;
+  --primary: #1f6f4a;          /* the one main action: Approve, Submit */
+  --primary-foreground: #ffffff;
+  --danger: #a1302b;
+  --article: #24272c;          /* serif article text */
+
+  /* Verdict and finding colours: `-fg` for text and dots, `-bg` for tints, `-line` for underlines. */
+  --verdict-supported-fg: #1d6a42;
+  --verdict-supported-bg: #dfefe5;
+  --verdict-supported-line: #8cc7a3;
+  --verdict-contradicted-fg: #992c28;
+  --verdict-contradicted-bg: #fbe3e1;
+  --verdict-contradicted-line: #d2554c;
+  --verdict-review-fg: #7a5208;
+  --verdict-review-bg: #fbecc9;
+  --verdict-review-line: #e0b04c;
+  --finding-style-fg: #5a3d9a;
+  --finding-style-bg: #ece6f8;
+  --finding-style-line: #9b80d6;
+  --finding-grammar-fg: #55595f;
+  --finding-grammar-bg: #efeee9;
+  --finding-grammar-line: #9a9da3;
+  --status-running-fg: #1f4e85;
+  --status-running-bg: #e2ecf8;
+}
+
+.dark {
+  --background: #141619;
+  --foreground: #e8e9eb;
+  --surface: #1b1e22;
+  --sidebar: #17191c;
+  --muted: #25282d;
+  --muted-foreground: #9a9ea6;
+  --border: #2a2d32;
+  --input: #3a3e45;
+  --ring: #6aa1e6;
+  --brand: #8fb3e0;
+  --brand-foreground: #10141a;
+  --primary: #3fa774;
+  --primary-foreground: #0d1a13;
+  --danger: #f08a83;
+  --article: #dcdee2;
+
+  --verdict-supported-fg: #7fd3a3;
+  --verdict-supported-bg: #183326;
+  --verdict-supported-line: #3f8f63;
+  --verdict-contradicted-fg: #f4a19b;
+  --verdict-contradicted-bg: #3a1d1c;
+  --verdict-contradicted-line: #d7645b;
+  --verdict-review-fg: #f0c871;
+  --verdict-review-bg: #3a2e12;
+  --verdict-review-line: #c99a35;
+  --finding-style-fg: #c6b2f2;
+  --finding-style-bg: #2b2342;
+  --finding-style-line: #9b80d6;
+  --finding-grammar-fg: #b4b7bd;
+  --finding-grammar-bg: #2a2d32;
+  --finding-grammar-line: #7d8188;
+  --status-running-fg: #9cc2f0;
+  --status-running-bg: #1c2b3f;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --color-surface: var(--surface);
+  --color-sidebar: var(--sidebar);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-danger: var(--danger);
+  --color-article: var(--article);
+
+  --color-supported: var(--verdict-supported-fg);
+  --color-supported-bg: var(--verdict-supported-bg);
+  --color-supported-line: var(--verdict-supported-line);
+  --color-contradicted: var(--verdict-contradicted-fg);
+  --color-contradicted-bg: var(--verdict-contradicted-bg);
+  --color-contradicted-line: var(--verdict-contradicted-line);
+  --color-review: var(--verdict-review-fg);
+  --color-review-bg: var(--verdict-review-bg);
+  --color-review-line: var(--verdict-review-line);
+  --color-style: var(--finding-style-fg);
+  --color-style-bg: var(--finding-style-bg);
+  --color-style-line: var(--finding-style-line);
+  --color-grammar: var(--finding-grammar-fg);
+  --color-grammar-bg: var(--finding-grammar-bg);
+  --color-grammar-line: var(--finding-grammar-line);
+  --color-running: var(--status-running-fg);
+  --color-running-bg: var(--status-running-bg);
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-serif: var(--font-source-serif), Georgia, "Times New Roman", serif;
   --font-mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    font-size: 14px;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
 }
 
 ::selection {
-  background: #38bdf8;
-  color: #0f172a;
+  background: color-mix(in srgb, var(--ring) 30%, transparent);
 }
