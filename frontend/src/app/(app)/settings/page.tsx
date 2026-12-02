@@ -42,7 +42,7 @@ export default function SettingsPage() {
       <Section title="Developer" hint="Tools for measuring and connecting EditoralFlow.">
         <div className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface">
           <DevLink href="/settings/evaluation" icon={<BarChart3 />} title="Evaluation" text="Run the benchmark suites and compare results." />
-          <DevLink href="/settings/mcp" icon={<Plug />} title="MCP and integrations" text="Use EditoralFlow's tools from Claude and other MCP clients." />
+          <DevLink href="/settings/integrations" icon={<Plug />} title="Integrations" text="Use EditoralFlow's tools from Claude and other MCP clients." />
         </div>
       </Section>
     </main>

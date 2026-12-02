@@ -95,6 +95,13 @@ The MVP ends at Phase 2. Each later stage starts only when the previous one pass
 - **Scope:** job queue and workers with job states; dashboard; observability (tokens, latency, cost per agent); model routing and retrieval caching; untrusted-document handling (prompt injection), PII masking in logs, audit log; lean deployment.
 - **Done when:** a public demo URL works and the dashboard shows cost per article.
 
+## Connectors: EditoralFlow as an MCP client (future)
+
+- **Goal:** let the assistant use outside apps the editor connects, such as email, so it can find a writer's sources or draft a reply.
+- **Scope:** connect external MCP servers from Settings → Integrations → Connected apps (an empty section in Phase 6.5). EditoralFlow already serves MCP (Phase 6); here it also becomes a client.
+- **Rules:** a write action in a connected app (sending an email, for example) runs only after the editor clicks it, as with review decisions ([ADR 0030](../decisions/0030-shared-tools-layer-and-human-only-approval.md)). Content from a connected app, such as an email body, is untrusted input, so this phase waits for Phase 7's prompt-injection handling.
+- **Status:** idea, not yet designed.
+
 ## Phase 8: Write-up
 
 - **Goal:** make it all readable in 10 minutes.

@@ -1,4 +1,4 @@
-const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+export const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
 export type Status = "queued" | "running" | "waiting_for_editor" | "revising" | "approved" | "rejected" | "failed";
 export type Verdict = "supported" | "contradicted" | "not_enough_info";
@@ -101,13 +101,18 @@ export type DecisionRequest = { editor_name: string } & (
   | { action: "reject"; reason: string }
 );
 
-export async function reviewRequest<T>(path: string, options?: RequestInit): Promise<T> {
-  const response = await fetch(`${API}/reviews${path}`, { ...options, cache: "no-store" });
+/** Any backend request; a failure throws the API's `detail` message when it has one. */
+export async function apiRequest<T>(path: string, options?: RequestInit, failure = "The request failed."): Promise<T> {
+  const response = await fetch(`${API}${path}`, { ...options, cache: "no-store" });
   if (!response.ok) {
     const data = await response.json().catch(() => null);
-    throw new Error(typeof data?.detail === "string" ? data.detail : "The review request failed.");
+    throw new Error(typeof data?.detail === "string" ? data.detail : failure);
   }
   return response.json();
+}
+
+export function reviewRequest<T>(path: string, options?: RequestInit): Promise<T> {
+  return apiRequest<T>(`/reviews${path}`, options, "The review request failed.");
 }
 
 export function jsonPost(body: object): RequestInit {

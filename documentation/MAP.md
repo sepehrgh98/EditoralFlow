@@ -16,10 +16,10 @@ Start here. Every documentation file is listed below with what it answers. Files
 | [mcp-client-setup.md](mcp-client-setup.md) | How do I connect Claude Code or Claude Desktop and check a cited verdict? | guide |
 | [Project README](../README.md) | What does EditoralFlow do today, how do I run it, and what do the benchmarks show? | current |
 | [product/vision.md](product/vision.md) | What is EditoralFlow, who is it for, what are the principles? | agreed |
-| [product/roadmap.md](product/roadmap.md) | What gets built in which phase, and when is a phase done? | agreed |
+| [product/roadmap.md](product/roadmap.md) | What gets built in which phase, and when is a phase done? Includes the future Connectors idea (EditoralFlow as an MCP client). | agreed |
 | [product/concept-priorities.md](product/concept-priorities.md) | Which AI engineering concepts matter, and where does each appear? | agreed |
 | [architecture/target-architecture.md](architecture/target-architecture.md) | What will the finished system look like, and with which stack? | agreed |
-| [architecture/current-state.md](architecture/current-state.md) | How do draft review, fact-checking, evaluation, and saved editorial review jobs work today? Includes the Inbox home screen, Quick Review, the shared tools and MCP transports, and the saved-review assistant, and how its citations are linked and scored. | current |
+| [architecture/current-state.md](architecture/current-state.md) | How do draft review, fact-checking, evaluation, and saved editorial review jobs work today? Includes the Inbox home screen, Quick check, the Library, Settings → Integrations, the shared tools and MCP transports, and the saved-review assistant, and how its citations are linked and scored. | current |
 | [House style guide](../backend/app/data/house_style.json) | Which numbered writing rules does Style check in saved reviews? | current |
 | [decisions/](decisions/) | Why was each significant choice made? (ADRs, numbered) | ongoing |
 | [phases/](phases/) | Detailed design and outcome of each phase | ongoing |

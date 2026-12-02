@@ -8,6 +8,7 @@ const nextConfig: NextConfig = {
     return [
       { source: "/quick-review", destination: "/quick-check", permanent: true },
       { source: "/evaluation", destination: "/settings/evaluation", permanent: true },
+      { source: "/settings/mcp", destination: "/settings/integrations", permanent: true },
     ];
   },
 };

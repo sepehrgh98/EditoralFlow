@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Textarea } from "@/components/ui/textarea";
 import type { Finding, Tone } from "@/lib/findings";
+import { paperHref } from "@/lib/library-api";
 import { cn } from "@/lib/utils";
 
 export type DraftOverride = { label: Verdict; reason: string };
@@ -239,8 +240,16 @@ function ClaimDetail({ finding }: { finding: Extract<Finding, { kind: "claim" }>
           <blockquote className="border-l-2 border-current pl-3 font-serif text-[14px] leading-relaxed text-article">
             &ldquo;{citation.text}&rdquo;
           </blockquote>
-          <figcaption className="mt-1.5 pl-3.5 text-[12.5px] text-running" title={`Paper ${citation.doc_id}, sentence ${citation.sentence_index}`}>
-            {citation.title}
+          <figcaption className="mt-1.5 pl-3.5 text-[12.5px]">
+            <a
+              href={paperHref(citation.doc_id, citation.sentence_index)}
+              target="_blank"
+              rel="noreferrer"
+              title={`Open the paper at sentence ${citation.sentence_index}`}
+              className="text-running hover:underline"
+            >
+              {citation.title}
+            </a>
           </figcaption>
         </figure>
       ))}

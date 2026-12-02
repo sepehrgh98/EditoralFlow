@@ -46,7 +46,7 @@ A left sidebar replaces the top navigation.
 | **All reviews** | `/reviews` | Full list with search |
 | **Quick check** | `/quick-check` | Today's Quick Review: instant, not saved |
 | **Library** | `/library` | Sources (search the paper library, open a paper) and House style guide |
-| **Settings** (bottom) | `/settings` | Your name, theme, and a **Developer** section: Evaluation, MCP and integrations |
+| **Settings** (bottom) | `/settings` | Your name, theme, and a **Developer** section: Evaluation, Integrations |
 
 Old routes keep working: `/quick-review` redirects to `/quick-check`, `/evaluation` to `/settings/evaluation`.
 
@@ -97,11 +97,11 @@ Same article view and highlights as the workspace, but nothing is saved. A **Sav
 
 ### Library (`/library`)
 
-Two tabs. **Sources:** search box over the paper library, results with title and best sentence, open a paper to read its numbered sentences. **House style guide:** the rules with their IDs, searchable. Both read through the existing tools layer (section 6).
+Two tabs. **Sources:** search box over the paper library, results by title (the search tool returns titles and scores, not sentences), open a paper to read its numbered sentences; evidence quotes elsewhere link to the paper at the quoted sentence. **House style guide:** the rules with their IDs, searchable. Both read through the existing tools layer (section 6).
 
 ### Settings (`/settings`)
 
-Your name (stored in `localStorage`, used for decisions), theme (System, Light, Dark). **Developer:** Evaluation (today's panel, unchanged) and MCP and integrations (a short page that points to the MCP setup guide and shows the `/mcp` URL).
+Your name (stored in `localStorage`, used for decisions), theme (System, Light, Dark). **Developer:** Evaluation (today's panel, unchanged) and **Integrations** (`/settings/integrations`, renamed from MCP during commit 9). "Use EditoralFlow from other apps" shows whether the MCP server answers a `tools/list` request, its tools and read or write mode, the `/mcp` URL and the Claude Code command, with a link to the setup guide. "Connected apps" is an empty section for the future Connectors phase on the roadmap.
 
 ## 4. Design system
 
@@ -171,7 +171,7 @@ One commit at a time: explain before, explain module by module after, then stop 
 | 6 | **Issues panel.** Brief line, issue rows, selected card with evidence, Override, highlight sync, J/K | Click a highlight, see its evidence | done |
 | 7 | **Decisions.** Top bar buttons, open-items badge, modals, toasts, revising state | Approve, send back and reject work from the new UI | done |
 | 8 | **Assistant and History.** Chat tab, quote cards, tool chips, Ask from an issue, timeline, compare versions | Chat and history in the panel | done |
-| 9 | **New review, Quick check, Library.** Sample draft, Quick check reusing the article view with Save as review, Sources and style guide | All sidebar items complete | planned |
+| 9 | **New review, Quick check, Library.** Sample draft, Quick check reusing the article view with Save as review, Sources and style guide, Settings → Integrations | All sidebar items complete | done |
 | 10 | **Polish and docs.** Accessibility pass, both themes, screenshots, current-state, roadmap, MAP, Outcome | Light and dark screenshots of every screen | planned |
 
 ## Outcome

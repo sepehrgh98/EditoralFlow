@@ -1,333 +1,185 @@
 "use client";
 
-import { useState } from "react";
-import { FactCheckResults, type FactCheckResult } from "../fact-check";
+import { Loader2, PenLine, Save, Sparkles, Zap } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
 
-type Issue = {
-  type: string;
-  text: string;
-  issue: string;
-  suggestion: string;
-};
+import { ArticleView } from "@/components/review/article-view";
+import { IssuesPanel } from "@/components/review/issues-panel";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Textarea } from "@/components/ui/textarea";
+import { collectFindings, locate } from "@/lib/findings";
+import { SAMPLE_DRAFT } from "@/lib/sample-draft";
+import { splitHeadline } from "@/lib/title";
 
-type AgentResult = {
-  score: number;
-  issues: Issue[];
-  summary: string;
-};
+import { apiRequest, jsonPost, reviewRequest, type SavedResults } from "../reviews/reviews-api";
 
-type ReviewResult = {
-  grammar_result?: AgentResult;
-  style_result?: AgentResult;
-  fact_check_result?: FactCheckResult;
-};
-
-const agents = [
-  {
-    key: "grammar_result",
-    label: "Grammar",
-    accent: "text-sky-300",
-    ring: "ring-sky-400/30",
-  },
-  {
-    key: "style_result",
-    label: "Style",
-    accent: "text-emerald-300",
-    ring: "ring-emerald-400/30",
-  },
-] as const;
-
-export default function Home() {
-  const [article, setArticle] = useState("");
-  const [result, setResult] = useState<ReviewResult | null>(null);
-  const [loading, setLoading] = useState(false);
+/**
+ * Quick check (Phase 6.5): the same instant `POST /review` as the old Quick Review, shown
+ * with the review workspace's article view and Issues panel. Nothing is saved unless the
+ * editor presses Save as review, which submits the same text as a new saved review.
+ */
+export default function QuickCheck() {
+  const router = useRouter();
+  const [draft, setDraft] = useState("");
+  // The text that was checked; results always describe this, not later edits.
+  const [checked, setChecked] = useState<string | null>(null);
+  const [result, setResult] = useState<SavedResults | null>(null);
   const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [selected, setSelected] = useState<string | null>(null);
+  const pending = useRef<AbortController | null>(null);
+  const words = draft.trim().split(/\s+/).filter(Boolean).length;
 
-  const wordCount = article
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean).length;
+  const findings = useMemo(() => collectFindings(result), [result]);
+  const unlocated = useMemo(
+    () => new Set(checked ? locate(splitHeadline(checked).body, findings).unlocated.map((finding) => finding.id) : []),
+    [checked, findings],
+  );
 
-  const issueCount = agents.reduce((total, agent) => {
-    return total + (result?.[agent.key]?.issues.length ?? 0);
-  }, 0);
+  useEffect(() => () => pending.current?.abort(), []);
 
-  const averageScore = result
-    ? Math.round(
-        agents.reduce((total, agent) => {
-          return total + (result[agent.key]?.score ?? 0);
-        }, 0) / agents.length
-      )
-    : null;
-
-  const submitArticle = async () => {
-    if (!article.trim() || loading) {
-      return;
-    }
-
-    setLoading(true);
+  async function check() {
+    const text = draft.trim();
+    if (!text || pending.current) return;
+    const controller = new AbortController();
+    pending.current = controller;
+    setChecked(text);
+    setResult(null);
+    setSelected(null);
     setError("");
-
     try {
-      const response = await fetch(
-        "http://localhost:8000/review",
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            article,
-          }),
-        }
-      );
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error("Review request failed.");
-      }
-
-      setResult(data);
-    } catch (error) {
-      console.error(error);
-      setError("Could not complete the review. Check the backend and try again.");
+      const data = await apiRequest<SavedResults>("/review", { ...jsonPost({ article: text }), signal: controller.signal }, "The check failed.");
+      if (!controller.signal.aborted) setResult(data);
+    } catch (err) {
+      if (controller.signal.aborted) return;
+      setError((err as Error).message);
+      setChecked(null);
     } finally {
-      setLoading(false);
+      if (pending.current === controller) pending.current = null;
     }
-  };
+  }
+
+  function edit() {
+    pending.current?.abort();
+    pending.current = null;
+    setChecked(null);
+    setResult(null);
+    setSelected(null);
+  }
+
+  async function save() {
+    if (!checked || saving) return;
+    setSaving(true);
+    try {
+      const job = await reviewRequest<{ id: string }>("", jsonPost({ article: checked }));
+      router.push(`/reviews/${job.id}`);
+    } catch (err) {
+      setError((err as Error).message);
+      setSaving(false);
+    }
+  }
+
+  function select(findingId: string | null) {
+    setSelected(findingId);
+    if (findingId) document.querySelector(`[data-finding="${CSS.escape(findingId)}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" });
+  }
+
+  const running = checked !== null && result === null;
 
   return (
-    <main className="flex-1 bg-[#101215] text-zinc-100">
-      <div className="mx-auto flex w-full max-w-7xl flex-col gap-8 px-5 py-6 sm:px-8 lg:px-10">
-        <header className="flex flex-col gap-4 border-b border-white/10 pb-6 md:flex-row md:items-end md:justify-between">
-          <div>
-            <p className="text-sm font-medium uppercase tracking-[0.18em] text-sky-300">
-              Editorial desk
-            </p>
-            <h1 className="mt-2 text-4xl font-semibold tracking-normal text-white sm:text-5xl">
-              Quick Review
-            </h1>
+    <div className="flex h-screen min-h-0 flex-col">
+      <header className="flex h-14 shrink-0 items-center gap-3 border-b border-border bg-surface px-5">
+        <Zap className="size-4 text-muted-foreground" />
+        <span className="font-semibold">Quick check</span>
+        <span className="text-sm text-muted-foreground">Instant and not saved</span>
+        {checked !== null && (
+          <div className="ml-auto flex items-center gap-2">
+            <Button variant="ghost" size="sm" onClick={edit}>
+              <PenLine />
+              Edit draft
+            </Button>
+            <Button variant="primary" size="sm" disabled={running || saving} onClick={save}>
+              <Save />
+              {saving ? "Saving…" : "Save as review"}
+            </Button>
           </div>
-
-          <div className="flex flex-wrap gap-3 text-sm">
-            <Metric label="Words" value={wordCount} />
-            <Metric label="Issues" value={result ? issueCount : "-"} />
-            <Metric label="Score" value={averageScore ?? "-"} />
-          </div>
-        </header>
-
-        {result?.fact_check_result ? (
-          <section className="grid flex-1 gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(360px,0.9fr)]">
-            <FactCheckResults
-              article={article}
-              result={result.fact_check_result}
-              onEdit={() => setResult(null)}
-            >
-              <ReviewResults result={result} issueCount={issueCount} averageScore={averageScore} />
-            </FactCheckResults>
-          </section>
-        ) : (
-          <section className="grid flex-1 gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(360px,0.9fr)]">
-            <div className="flex min-h-[560px] flex-col rounded-lg border border-white/10 bg-[#171a1f] shadow-2xl shadow-black/20">
-              <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
-                <div>
-                  <h2 className="text-base font-semibold text-white">
-                    Article
-                  </h2>
-                  <p className="mt-1 text-sm text-zinc-400">
-                    {wordCount} words queued
-                  </p>
-                </div>
-
-                <button
-                  onClick={submitArticle}
-                  disabled={!article.trim() || loading}
-                  className="inline-flex min-h-11 items-center justify-center rounded-md bg-sky-400 px-5 text-sm font-semibold text-slate-950 transition hover:bg-sky-300 disabled:cursor-not-allowed disabled:bg-zinc-700 disabled:text-zinc-400"
-                >
-                  {loading ? "Reviewing" : "Review"}
-                </button>
-              </div>
-
-              <textarea
-                className="min-h-[480px] flex-1 resize-none bg-transparent px-5 py-5 text-base leading-7 text-zinc-100 outline-none placeholder:text-zinc-600"
-                aria-label="Article"
-                disabled={loading}
-                placeholder="Paste article here..."
-                value={article}
-                onChange={(event) => {
-                  setArticle(event.target.value);
-                  setResult(null);
-                  setError("");
-                }}
-              />
-            </div>
-
-            <aside className="flex min-h-[560px] flex-col gap-4">
-              {error && (
-                <div role="alert" className="rounded-lg border border-rose-400/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-100">
-                  {error}
-                </div>
-              )}
-
-              {!result && !loading && (
-                <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed border-white/15 bg-[#171a1f] px-8 text-center">
-                  <div>
-                    <div className="mx-auto mb-5 h-2 w-24 rounded-full bg-gradient-to-r from-sky-300 via-emerald-300 to-amber-300" />
-                    <h2 className="text-xl font-semibold text-white">
-                      Ready for review
-                    </h2>
-                    <p className="mt-3 max-w-sm text-sm leading-6 text-zinc-400">
-                      Results will appear here when the review finishes.
-                    </p>
-                  </div>
-                </div>
-              )}
-
-              {loading && (
-                <div role="status" className="flex flex-1 items-center justify-center rounded-lg border border-white/10 bg-[#171a1f]">
-                  <div className="text-center">
-                    <div className="mx-auto h-10 w-10 animate-spin rounded-full border-2 border-zinc-700 border-t-sky-300" />
-                    <p className="mt-4 text-sm font-medium text-zinc-300">
-                      Reviewing article
-                    </p>
-                  </div>
-                </div>
-              )}
-
-              {result && !loading && (
-                <ReviewResults result={result} issueCount={issueCount} averageScore={averageScore} />
-              )}
-            </aside>
-          </section>
         )}
-      </div>
-    </main>
-  );
-}
+      </header>
 
-function ReviewResults({
-  result,
-  issueCount,
-  averageScore,
-}: {
-  result: ReviewResult;
-  issueCount: number;
-  averageScore: number | null;
-}) {
-  return (
-    <>
-      <div className="rounded-lg border border-white/10 bg-[#171a1f] p-5">
-        <div className="flex items-center justify-between gap-4">
-          <div>
-            <h2 className="text-lg font-semibold text-white">
-              Review summary
-            </h2>
-            <p className="mt-1 text-sm text-zinc-400">
-              {issueCount} total issues found
-            </p>
-          </div>
-
-          <div className="rounded-md border border-white/10 bg-black/20 px-4 py-3 text-center">
-            <p className="text-2xl font-semibold text-white">
-              {averageScore}
-            </p>
-            <p className="text-xs uppercase tracking-[0.14em] text-zinc-500">
-              Avg score
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {agents.map((agent) => {
-        const agentResult = result[agent.key];
-
-        return (
-          <section
-            key={agent.key}
-            className={`rounded-lg border border-white/10 bg-[#171a1f] p-5 ring-1 ${agent.ring}`}
+      {checked === null ? (
+        <main className="mx-auto w-full max-w-3xl overflow-y-auto px-10 py-10">
+          <p className="text-muted-foreground">Check grammar, house style and claims right away. Save it as a review when you want an editor&apos;s decision.</p>
+          <form
+            className="mt-6 flex flex-col gap-3"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void check();
+            }}
           >
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <h3 className={`text-lg font-semibold ${agent.accent}`}>
-                  {agent.label}
-                </h3>
-                <p className="mt-2 text-sm leading-6 text-zinc-300">
-                  {agentResult?.summary || "No summary returned."}
-                </p>
-              </div>
-
-              <div className="rounded-md bg-black/25 px-3 py-2 text-right">
-                <p className="text-xl font-semibold text-white">
-                  {agentResult?.score ?? "-"}
-                </p>
-                <p className="text-xs text-zinc-500">
-                  score
-                </p>
-              </div>
+            <label htmlFor="quick-draft" className="sr-only">Draft</label>
+            <Textarea
+              id="quick-draft"
+              autoFocus
+              value={draft}
+              onChange={(event) => setDraft(event.target.value)}
+              placeholder="Paste or write the article here…"
+              className="min-h-80 resize-y p-4 font-serif text-[17px] leading-relaxed"
+            />
+            {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+            <div className="flex items-center gap-3">
+              <span className="text-sm text-muted-foreground">{words} {words === 1 ? "word" : "words"}</span>
+              <Button type="button" variant="ghost" size="sm" className="ml-auto" onClick={() => setDraft(SAMPLE_DRAFT)}>
+                <Sparkles />
+                Try a sample draft
+              </Button>
+              <Button variant="primary" disabled={!draft.trim()}>Check</Button>
             </div>
-
-            <div className="mt-5 space-y-3">
-              {(agentResult?.issues.length ?? 0) === 0 && (
-                <p className="rounded-md border border-white/10 bg-black/15 px-3 py-3 text-sm text-zinc-400">
-                  No issues reported.
-                </p>
-              )}
-
-              {agentResult?.issues.map((issue, index) => (
-                <article
-                  key={`${agent.key}-${index}`}
-                  className="rounded-md border border-white/10 bg-black/15 p-4"
-                >
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="rounded-sm bg-white/10 px-2 py-1 text-xs font-medium uppercase tracking-[0.12em] text-zinc-300">
-                      {issue.type}
-                    </span>
-                    <span className="text-xs text-zinc-500">
-                      #{index + 1}
-                    </span>
-                  </div>
-
-                  {issue.text && (
-                    <p className="mt-3 border-l-2 border-amber-300/70 pl-3 text-sm text-zinc-200">
-                      {issue.text}
-                    </p>
-                  )}
-
-                  <p className="mt-3 text-sm leading-6 text-zinc-300">
-                    {issue.issue}
-                  </p>
-
-                  {issue.suggestion && (
-                    <p className="mt-2 text-sm leading-6 text-emerald-200">
-                      {issue.suggestion}
-                    </p>
-                  )}
-                </article>
-              ))}
-            </div>
-          </section>
-        );
-      })}
-    </>
-  );
-}
-
-function Metric({
-  label,
-  value,
-}: {
-  label: string;
-  value: number | string;
-}) {
-  return (
-    <div className="min-w-20 rounded-md border border-white/10 bg-white/[0.04] px-4 py-3 text-right">
-      <p className="text-lg font-semibold text-white">
-        {value}
-      </p>
-      <p className="text-xs uppercase tracking-[0.14em] text-zinc-500">
-        {label}
-      </p>
+          </form>
+        </main>
+      ) : (
+        <div className="flex min-h-0 flex-1">
+          <div className="min-w-0 flex-1 overflow-y-auto px-10 py-12" onClick={() => setSelected(null)}>
+            {error && <p role="alert" className="mx-auto mb-6 max-w-[40rem] text-sm text-danger">{error}</p>}
+            <ArticleView
+              text={checked}
+              findings={findings}
+              selected={selected}
+              onSelect={select}
+              note={
+                running ? (
+                  <span role="status" className="inline-flex items-center gap-1.5 text-running">
+                    <Loader2 className="size-3.5 animate-spin" />
+                    Checking claims, grammar and house style…
+                  </span>
+                ) : (
+                  "Quick check · not saved"
+                )
+              }
+            />
+          </div>
+          <aside className="flex w-[26rem] shrink-0 flex-col overflow-y-auto border-l border-border bg-surface">
+            <h2 className="border-b border-border px-5 py-3.5 text-sm font-semibold">Issues</h2>
+            {running ? (
+              <div className="flex flex-col gap-3 px-5 py-5" aria-hidden>
+                <Skeleton className="h-4 w-3/4" />
+                <Skeleton className="h-4 w-full" />
+                <Skeleton className="h-4 w-2/3" />
+              </div>
+            ) : (
+              <IssuesPanel
+                results={result}
+                findings={findings}
+                unlocated={unlocated}
+                selected={selected}
+                onSelect={select}
+                overrides={{}}
+              />
+            )}
+          </aside>
+        </div>
+      )}
     </div>
   );
 }

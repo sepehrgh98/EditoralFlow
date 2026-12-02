@@ -1,17 +1,28 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { Sparkles } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useState, type FormEvent } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { SAMPLE_DRAFT } from "@/lib/sample-draft";
 
 import { jsonPost, reviewRequest } from "../reviews-api";
 
-/** Submit a draft as a saved review (same request as before). */
-export default function NewReview() {
+export default function NewReviewPage() {
+  return (
+    <Suspense>
+      <NewReview />
+    </Suspense>
+  );
+}
+
+/** Submit a draft as a saved review (same request as before). `?sample=1` starts with the sample. */
+function NewReview() {
   const router = useRouter();
-  const [article, setArticle] = useState("");
+  const sample = useSearchParams().has("sample");
+  const [article, setArticle] = useState(sample ? SAMPLE_DRAFT : "");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const words = article.trim().split(/\s+/).filter(Boolean).length;
@@ -46,8 +57,12 @@ export default function NewReview() {
           className="min-h-80 resize-y p-4 font-serif text-[17px] leading-relaxed"
         />
         {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-        <div className="flex items-center justify-between">
+        <div className="flex items-center gap-3">
           <span className="text-sm text-muted-foreground">{words} {words === 1 ? "word" : "words"}</span>
+          <Button type="button" variant="ghost" size="sm" className="ml-auto" onClick={() => setArticle(SAMPLE_DRAFT)}>
+            <Sparkles />
+            Try a sample draft
+          </Button>
           <Button variant="primary" disabled={submitting || !article.trim()}>
             {submitting ? "Submitting…" : "Submit for review"}
           </Button>

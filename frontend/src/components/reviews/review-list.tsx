@@ -1,6 +1,6 @@
 "use client";
 
-import { FileText, Inbox, Plus, Search } from "lucide-react";
+import { FileText, Inbox, Plus, Search, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
@@ -159,9 +159,14 @@ function EmptyState({ hasAny, searching, tab }: { hasAny: boolean; searching: bo
       <p className="mt-1 font-medium">{title}</p>
       <p className="text-sm text-muted-foreground">{text}</p>
       {!hasAny && !searching && (
-        <Button asChild variant="brand" className="mt-3">
-          <Link href="/reviews/new"><Plus />New review</Link>
-        </Button>
+        <div className="mt-3 flex gap-2">
+          <Button asChild variant="outline">
+            <Link href="/reviews/new?sample=1"><Sparkles />Try a sample draft</Link>
+          </Button>
+          <Button asChild variant="brand">
+            <Link href="/reviews/new"><Plus />New review</Link>
+          </Button>
+        </div>
       )}
     </div>
   );

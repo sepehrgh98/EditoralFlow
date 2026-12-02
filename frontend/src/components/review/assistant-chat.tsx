@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { jsonPost, reviewRequest, type AssistantExchange } from "@/app/(app)/reviews/reviews-api";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { paperHref } from "@/lib/library-api";
 import { cn } from "@/lib/utils";
 
 const TOOL_LABEL: Record<string, string> = {
@@ -214,8 +215,17 @@ function Answer({ entry, onAddToNotes }: { entry: AssistantExchange; onAddToNote
           className="scroll-mt-4 rounded-lg border border-border bg-background/60 px-3 py-2.5 target:border-running"
         >
           <blockquote className="font-serif text-[13.5px] leading-relaxed text-article">&ldquo;{citation.text}&rdquo;</blockquote>
-          <figcaption className="mt-1.5 text-[12px] text-running" title={`Paper ${citation.doc_id}, sentence ${citation.sentence_index}`}>
-            <span className="font-semibold">{index + 1}</span> · {citation.title}
+          <figcaption className="mt-1.5 text-[12px] text-running">
+            <span className="font-semibold">{index + 1}</span> ·{" "}
+            <a
+              href={paperHref(citation.doc_id, citation.sentence_index)}
+              target="_blank"
+              rel="noreferrer"
+              title={`Open the paper at sentence ${citation.sentence_index}`}
+              className="hover:underline"
+            >
+              {citation.title}
+            </a>
           </figcaption>
         </figure>
       ))}
