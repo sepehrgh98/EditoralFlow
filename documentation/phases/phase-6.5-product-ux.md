@@ -208,7 +208,7 @@ Done on `phase-6.5` in ten commits (2026-12-02). Every Phase 5 and 6 action work
 | "J / K next and previous issue" was unclear | "Press J or K to move between issues" |
 | The Inbox progress stripe looked empty between sweeps | The track is tinted, so a running row reads as running at every moment |
 
-**Retest (2026-12-02).** A second draft ("Exercise, alcohol and weight") confirmed paper titles in explanations, the override hint, the J / K wording and the tinted stripe live. Bold rendering passed the automated check but no live answer used bold. The retest also found answer-quality issues outside this phase's scope, listed under [Answer quality follow-ups](../product/roadmap.md#answer-quality-follow-ups-next-not-yet-designed) on the roadmap.
+**Retest (2026-12-02).** A second draft ("Exercise, alcohol and weight") confirmed paper titles in explanations, the override hint, the J / K wording and the tinted stripe live. Bold rendering passed the automated check but no live answer used bold. The retest also found answer-quality issues outside this phase's scope, listed under [Answer quality follow-ups](../product/roadmap.md#answer-quality-follow-ups-phase-66-next) on the roadmap.
 
 ### Screens
 
