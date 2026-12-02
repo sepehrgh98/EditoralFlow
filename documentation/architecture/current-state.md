@@ -145,7 +145,7 @@ After the parallel saved-review checks finish, code counts contradicted claims, 
 
 - `POST /reviews` accepts the same article body as quick mode, saves version 1, and returns `202 Accepted` with the job ID and a `Location` header.
 - `GET /reviews/{id}` returns job status, timestamps, and the current draft version. Results become available from the saved checkpoint at `waiting_for_editor` and after approval or rejection, including any `failed_sections`. The response includes draft version history and versioned editor decisions. An unknown ID returns `404`.
-- `GET /reviews` lists job metadata newest first. Job routes return `503` when `DATABASE_URL` is unset, and `POST /review` remains available for synchronous quick mode.
+- `GET /reviews` lists job metadata newest first. Each item also has a `title` (the first line when it is a short headline, otherwise the first sentence, at most 80 characters) and `findings` counts (`supported`, `contradicted`, `needs_review`, `style`, `grammar`; each claim counted once, contradicted first) once results exist, otherwise `null` (ADR 0035). Job routes return `503` when `DATABASE_URL` is unset, and `POST /review` remains available for synchronous quick mode.
 
 ### Editor decisions
 
@@ -195,6 +195,8 @@ The frontend uses `http://localhost:8000` for saved jobs by default and accepts 
 | `backend/app/workflows/review_retries.py` | Applies the saved-review retry policy and records model failures by section |
 | `backend/app/workflows/review_worker.py` | Picks up queued jobs and resumes running jobs with bounded concurrency |
 | `backend/app/api/reviews.py` | Creates, lists, and reads saved review jobs and records editor decisions |
+| `backend/app/services/review_titles.py`, `review_reads.py` | Derived list titles, finding counts and list summaries for `GET /reviews` |
+| `backend/app/api/library.py` | Read-only Library routes over the shared tools: `GET /library/sources?q=&k=` (`search_sources`), `GET /library/papers/{doc_id}` (`get_paper`), `GET /library/style-rules?q=` (all rules, or `lookup_style_rule` matches) |
 | `backend/app/tools/`, `backend/app/services/review_reads.py` | Registers shared tool schemas and access tags, and shares saved-review reads with the API |
 | `backend/app/mcp/` | Official SDK adapter, Streamable HTTP at /mcp, and stdio entry point |
 | `backend/app/agents/assistant.py`, `backend/app/workflows/assistant_graph.py` | Prompts the assistant, restricts tools and review scope, and verifies each citation against the corpus |

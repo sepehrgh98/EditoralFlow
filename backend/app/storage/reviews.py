@@ -44,6 +44,13 @@ class ReviewListItem(ReviewJob):
 
 
 @dataclass(frozen=True)
+class ReviewListHead(ReviewListItem):
+    """A list row plus the start of the current draft, unflattened, for deriving a title."""
+
+    head: str
+
+
+@dataclass(frozen=True)
 class ReviewVersion:
     review_id: UUID
     version: int
@@ -165,6 +172,24 @@ class ReviewRepository:
                 """
                 SELECT r.id, r.status, r.current_version, r.created_at, r.updated_at,
                        left(trim(regexp_replace(v.text, '[[:space:]]+', ' ', 'g')), 160) AS preview
+                FROM reviews r
+                JOIN review_versions v ON v.review_id = r.id AND v.version = r.current_version
+                ORDER BY r.created_at DESC, r.id DESC
+                """
+            )
+            return await cursor.fetchall()
+
+    async def list_review_heads(self) -> list[ReviewListHead]:
+        """Same rows and order as `list_reviews`, with the draft's first 400 characters."""
+        async with (
+            await AsyncConnection.connect(self._database_url, connect_timeout=5) as conn,
+            conn.cursor(row_factory=class_row(ReviewListHead)) as cursor,
+        ):
+            await cursor.execute(
+                """
+                SELECT r.id, r.status, r.current_version, r.created_at, r.updated_at,
+                       left(trim(regexp_replace(v.text, '[[:space:]]+', ' ', 'g')), 160) AS preview,
+                       left(v.text, 400) AS head
                 FROM reviews r
                 JOIN review_versions v ON v.review_id = r.id AND v.version = r.current_version
                 ORDER BY r.created_at DESC, r.id DESC
