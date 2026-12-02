@@ -2,7 +2,7 @@
 title: Roadmap
 summary: The phased plan from MVP to production, with goals, scope, gates and deferred items.
 status: agreed
-updated: 2026-12-01
+updated: 2026-12-02
 ---
 
 # Roadmap
@@ -94,6 +94,15 @@ The MVP ends at Phase 2. Each later stage starts only when the previous one pass
 - **Goal:** behave like a real service.
 - **Scope:** job queue and workers with job states; dashboard; observability (tokens, latency, cost per agent); model routing and retrieval caching; untrusted-document handling (prompt injection), PII masking in logs, audit log; lean deployment.
 - **Done when:** a public demo URL works and the dashboard shows cost per article.
+
+## Answer quality follow-ups (next, not yet designed)
+
+Found in the second Phase 6.5 live test on local Ollama models. These change agent behaviour, so they wait for their own design and an evaluation run instead of going into a UI phase.
+
+- **The assistant re-checks instead of reading the review.** Asked "why is this claim marked contradicted?", it called `check_claims`, got a different result from a fresh check and gave an answer that contradicted the saved verdict, with no quotes. It should read the review first (`get_review`), re-check only when asked, and say plainly when a fresh check disagrees with the saved one.
+- **Weak extra citations.** The verifier cited two type 1 diabetes sentences for an obesity claim, one of which did not contradict it. It should cite only sentences that bear directly on the claim.
+- **Style and grammar false positives.** "Avoid all capitals" on text with no capitals, "missing preposition" on correct English, and a grammar finding that says the sentence is correct. Findings that admit there is no error, or whose rule does not apply to the text, should be dropped.
+- **Status:** idea, not yet designed. Measure on the eval with both the local and the hosted model.
 
 ## Connectors: EditoralFlow as an MCP client (future)
 
