@@ -6,7 +6,8 @@ from uuid import UUID
 
 from app.models.editor_decision import RecordedDecision
 from app.models.review import EditorialReviewResponse, ReviewResponse
-from app.storage.reviews import ReviewJob, ReviewListItem, ReviewVersion
+from app.services.review_titles import derive_title
+from app.storage.reviews import ReviewJob, ReviewListHead, ReviewListItem, ReviewVersion
 from app.workflows.review_graph import ReviewGraph
 
 
@@ -17,12 +18,88 @@ class ReviewReader(Protocol):
     async def list_reviews(self) -> list[ReviewListItem]: ...
 
 
+class ReviewSummaryReader(Protocol):
+    async def list_review_heads(self) -> list[ReviewListHead]: ...
+
+
 class ReviewReadError(Exception):
     """Saved review data is incomplete."""
 
 
 class ReviewNotFound(ReviewReadError):
     """The requested review does not exist."""
+
+
+# Statuses whose checkpoint holds finished results (the same rule `read_review` uses).
+_RESULTS_READY = ("waiting_for_editor", "approved", "rejected")
+
+
+@dataclass(frozen=True)
+class ReviewFindings:
+    """Finding counts for list views. Each claim counts once: contradicted first, then
+    needs review (flagged by the final gate, or not enough info), otherwise supported."""
+
+    supported: int
+    contradicted: int
+    needs_review: int
+    style: int
+    grammar: int
+
+
+@dataclass(frozen=True)
+class ReviewSummary(ReviewListItem):
+    title: str
+    findings: ReviewFindings | None
+
+
+def count_findings(
+    results: EditorialReviewResponse | ReviewResponse | None,
+) -> ReviewFindings | None:
+    if results is None:
+        return None
+    supported = contradicted = needs_review = 0
+    facts = results.fact_check_result
+    for item in facts.results if facts is not None else []:
+        if item.verdict.label == "contradicted":
+            contradicted += 1
+        elif item.needs_review or item.verdict.label == "not_enough_info":
+            needs_review += 1
+        else:
+            supported += 1
+    style = results.style_result
+    grammar = results.grammar_result
+    return ReviewFindings(
+        supported=supported,
+        contradicted=contradicted,
+        needs_review=needs_review,
+        style=len(style.issues) if style is not None else 0,
+        grammar=len(grammar.issues) if grammar is not None else 0,
+    )
+
+
+async def list_review_summaries(
+    repository: ReviewSummaryReader, graph: ReviewGraph
+) -> list[ReviewSummary]:
+    """List rows with a derived title and, once results exist, their finding counts."""
+    summaries: list[ReviewSummary] = []
+    for row in await repository.list_review_heads():
+        results = None
+        if row.status in _RESULTS_READY:
+            snapshot = await graph.aget_state({"configurable": {"thread_id": str(row.id)}})
+            results = snapshot.values.get("response")
+        summaries.append(
+            ReviewSummary(
+                id=row.id,
+                status=row.status,
+                current_version=row.current_version,
+                created_at=row.created_at,
+                updated_at=row.updated_at,
+                preview=row.preview,
+                title=derive_title(row.head),
+                findings=count_findings(results),
+            )
+        )
+    return summaries
 
 
 @dataclass(frozen=True)
@@ -46,7 +123,7 @@ async def read_review(
         raise ReviewReadError("Review is missing its current draft.")
 
     results = None
-    if job.status in ("waiting_for_editor", "approved", "rejected"):
+    if job.status in _RESULTS_READY:
         snapshot = await graph.aget_state({"configurable": {"thread_id": str(job.id)}})
         results = snapshot.values.get("response")
 

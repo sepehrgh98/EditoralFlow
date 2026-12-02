@@ -81,11 +81,26 @@ The MVP ends at Phase 2. Each later stage starts only when the previous one pass
 - **Done when:** Claude can get a cited verdict through MCP, editors can ask the assistant for checked quotes, and the evaluation records quality and cost.
 - **Status:** planned implementation and documentation complete on `phase-6` (2026-12-01). The live Claude Code MCP demo verified its quote. Scripted assistant tests verified citations end to end. The [citation follow-up](../phases/phase-6-mcp-and-assistant.md#citation-label-follow-up) improved the local Ollama score from 0 of 8 expected citations to 7 of 8. One answer chose the wrong sentence index.
 
+## Phase 6.5: Product UI and UX
+
+- **Goal:** make EditoralFlow look and feel like a real product without changing what it does.
+- **Scope:** sidebar app shell, Inbox, document-centric review workspace with findings drawn in the text, decisions in the top bar, assistant as a chat, Library, Settings with a Developer section, shadcn/ui design system with light and dark themes; read-only `title`, `findings` and library endpoints.
+- **Design:** [Phase 6.5 design](../phases/phase-6.5-product-ux.md) and ADRs 0033–0035.
+- **Done when:** every Phase 5 and 6 action works from the new screens in both themes, and existing backend tests pass unchanged.
+- **Status:** done on `phase-6.5` (2026-12-02); see the [Outcome](../phases/phase-6.5-product-ux.md#outcome). Both themes pass an axe-core WCAG AA scan and backend tests pass.
+
 ## Phase 7: Production hardening
 
 - **Goal:** behave like a real service.
 - **Scope:** job queue and workers with job states; dashboard; observability (tokens, latency, cost per agent); model routing and retrieval caching; untrusted-document handling (prompt injection), PII masking in logs, audit log; lean deployment.
 - **Done when:** a public demo URL works and the dashboard shows cost per article.
+
+## Connectors: EditoralFlow as an MCP client (future)
+
+- **Goal:** let the assistant use outside apps the editor connects, such as email, so it can find a writer's sources or draft a reply.
+- **Scope:** connect external MCP servers from Settings → Integrations → Connected apps (an empty section in Phase 6.5). EditoralFlow already serves MCP (Phase 6); here it also becomes a client.
+- **Rules:** a write action in a connected app (sending an email, for example) runs only after the editor clicks it, as with review decisions ([ADR 0030](../decisions/0030-shared-tools-layer-and-human-only-approval.md)). Content from a connected app, such as an email body, is untrusted input, so this phase waits for Phase 7's prompt-injection handling.
+- **Status:** idea, not yet designed.
 
 ## Phase 8: Write-up
 

@@ -15,8 +15,15 @@ from app.models.editor_decision import (
     RecordedDecision,
     SendBackDecision,
 )
-from app.services.review_reads import ReviewDetails, ReviewNotFound, ReviewReadError, read_review
-from app.storage.reviews import ReviewListItem, ReviewRepository
+from app.services.review_reads import (
+    ReviewDetails,
+    ReviewNotFound,
+    ReviewReadError,
+    ReviewSummary,
+    list_review_summaries,
+    read_review,
+)
+from app.storage.reviews import ReviewRepository
 from app.workflows.review_graph import ReviewGraph
 from app.workflows.review_revisions import revision_targets
 
@@ -42,8 +49,10 @@ async def create_review_job(
 @router.get("")
 async def list_review_jobs(
     repository: Annotated[ReviewRepository, Depends(get_review_repository)],
-) -> list[ReviewListItem]:
-    return await repository.list_reviews()
+    graph: Annotated[ReviewGraph, Depends(get_editorial_graph)],
+) -> list[ReviewSummary]:
+    """Saved reviews, newest first, each with a derived title and finding counts (ADR 0035)."""
+    return await list_review_summaries(repository, graph)
 
 
 @router.get("/{review_id}")

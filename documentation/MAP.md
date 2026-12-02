@@ -16,10 +16,10 @@ Start here. Every documentation file is listed below with what it answers. Files
 | [mcp-client-setup.md](mcp-client-setup.md) | How do I connect Claude Code or Claude Desktop and check a cited verdict? | guide |
 | [Project README](../README.md) | What does EditoralFlow do today, how do I run it, and what do the benchmarks show? | current |
 | [product/vision.md](product/vision.md) | What is EditoralFlow, who is it for, what are the principles? | agreed |
-| [product/roadmap.md](product/roadmap.md) | What gets built in which phase, and when is a phase done? | agreed |
+| [product/roadmap.md](product/roadmap.md) | What gets built in which phase, and when is a phase done? Includes the future Connectors idea (EditoralFlow as an MCP client). | agreed |
 | [product/concept-priorities.md](product/concept-priorities.md) | Which AI engineering concepts matter, and where does each appear? | agreed |
 | [architecture/target-architecture.md](architecture/target-architecture.md) | What will the finished system look like, and with which stack? | agreed |
-| [architecture/current-state.md](architecture/current-state.md) | How do draft review, fact-checking, evaluation, and saved editorial review jobs work today? Includes the Saved Reviews home screen, Quick Review, the shared tools and MCP transports, and the saved-review assistant, and how its citations are linked and scored. | current |
+| [architecture/current-state.md](architecture/current-state.md) | How do draft review, fact-checking, evaluation, and saved editorial review jobs work today? Includes the Inbox home screen, Quick check, the Library, Settings → Integrations, the shared tools and MCP transports, and the saved-review assistant, and how its citations are linked and scored. | current |
 | [House style guide](../backend/app/data/house_style.json) | Which numbered writing rules does Style check in saved reviews? | current |
 | [decisions/](decisions/) | Why was each significant choice made? (ADRs, numbered) | ongoing |
 | [phases/](phases/) | Detailed design and outcome of each phase | ongoing |
@@ -60,6 +60,9 @@ Start here. Every documentation file is listed below with what it answers. Files
 | [0030](decisions/0030-shared-tools-layer-and-human-only-approval.md) | Shared tools layer and human-only approval | accepted |
 | [0031](decisions/0031-mcp-server-with-official-sdk.md) | MCP server with the official SDK | accepted |
 | [0032](decisions/0032-tool-using-editor-assistant.md) | Tool-using editor's assistant | accepted |
+| [0033](decisions/0033-design-system-shadcn-light-dark.md) | Design system with shadcn/ui, light and dark themes | accepted |
+| [0034](decisions/0034-app-shell-and-document-centric-review.md) | Sidebar app shell and document-centric review workspace | accepted |
+| [0035](decisions/0035-read-only-api-additions-for-ux.md) | Read-only API additions for the product UI | accepted |
 
 ### Phases
 
@@ -72,7 +75,8 @@ Start here. Every documentation file is listed below with what it answers. Files
 | 3 Smarter search and a confident checker | [phase-3-hybrid-retrieval.md](phases/phase-3-hybrid-retrieval.md) | merged, verdict comparison pending |
 | 4 Self-correcting verification | [phase-4-self-correcting-verification.md](phases/phase-4-self-correcting-verification.md) | implementation documented, measurement gate pending |
 | 5 Editorial desk | [phase-5-editorial-desk.md](phases/phase-5-editorial-desk.md) | merged |
-| 6 MCP server and editor's assistant | [phase-6-mcp-and-assistant.md](phases/phase-6-mcp-and-assistant.md) | done on `phase-6`, citation follow-up evaluated |
+| 6 MCP server and editor's assistant | [phase-6-mcp-and-assistant.md](phases/phase-6-mcp-and-assistant.md) | merged |
+| 6.5 Product UI and UX | [phase-6.5-product-ux.md](phases/phase-6.5-product-ux.md) | done on `phase-6.5` |
 
 ## Status values
 

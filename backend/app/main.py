@@ -17,7 +17,7 @@ from starlette.routing import Route
 from app.agents.assistant import EditorAssistant
 from app.agents.context import ContextAssembler
 from app.agents.style_guide import load_style_guide
-from app.api import assistant, fact_check, health, review, reviews
+from app.api import assistant, fact_check, health, library, review, reviews
 from app.core.config import Settings, get_settings
 from app.core.logging import setup_logging
 from app.llm.base import LLMClient
@@ -79,6 +79,7 @@ class BackendServices:
     editorial_graph: ReviewGraph | None
     tools: ToolRegistry
     corpus: Corpus | None
+    style_guide: Corpus
 
 
 @asynccontextmanager
@@ -143,7 +144,7 @@ async def open_services(settings: Settings, client: LLMClient) -> AsyncIterator[
             style_retriever=BM25Retriever(guide),
         )
         yield BackendServices(
-            repository, fact_check_graph, fact_check_error, editorial_graph, tools, corpus
+            repository, fact_check_graph, fact_check_error, editorial_graph, tools, corpus, guide
         )
 
 
@@ -168,6 +169,8 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None) -
                 fact_check_max_concurrency=settings.fact_check_max_concurrency,
             )
             app.state.editorial_graph = services.editorial_graph
+            app.state.tools = services.tools
+            app.state.style_guide = services.style_guide
             app.state.assistant_repository = None
             app.state.assistant_graph = None
             if settings.database_url is not None and services.repository is not None:
@@ -199,6 +202,7 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None) -
         allow_headers=["*"],
     )
     app.include_router(assistant.router)
+    app.include_router(library.router)
     app.include_router(review.router)
     app.include_router(reviews.router)
     app.include_router(fact_check.router)

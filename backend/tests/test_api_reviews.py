@@ -20,7 +20,7 @@ from app.models.editor_decision import (
     RejectDecision,
     SendBackDecision,
 )
-from app.storage.reviews import ReviewJob, ReviewListItem, ReviewVersion
+from app.storage.reviews import ReviewJob, ReviewListHead, ReviewListItem, ReviewVersion
 from app.workflows.review_graph import build_review_graph
 from app.workflows.review_worker import ReviewWorker
 from tests.fakes import FakeAnswer, FakeCall, FakeLLM
@@ -46,6 +46,15 @@ class JobRepository(MemoryRepository):
                 **asdict(job), preview=self.versions[job.id][job.current_version - 1].text[:160]
             )
             for job in reversed(self.jobs.values())
+        ]
+
+    async def list_review_heads(self) -> list[ReviewListHead]:
+        return [
+            ReviewListHead(
+                **asdict(item),
+                head=self.versions[item.id][item.current_version - 1].text[:400],
+            )
+            for item in await self.list_reviews()
         ]
 
     async def list_versions(self, review_id: UUID) -> list[ReviewVersion]:
@@ -115,6 +124,8 @@ async def test_create_list_and_poll_jobs_with_in_memory_checkpoint() -> None:
         summary = (await client.get("/reviews")).json()
         assert [job["id"] for job in summary] == [review_id, first.json()["id"]]
         assert summary[0]["status"] == "queued"
+        assert summary[0]["title"] == "Second draft."
+        assert summary[0]["findings"] is None
         assert summary[0]["created_at"]
         assert summary[0]["updated_at"]
 
@@ -135,6 +146,17 @@ async def test_create_list_and_poll_jobs_with_in_memory_checkpoint() -> None:
 
         assert prepared["results"]["grammar_result"]["score"] == 85
         assert prepared["results"]["style_result"]["score"] == 70
+
+        # The list adds a derived title and, once results exist, finding counts (ADR 0035).
+        listed = {job["id"]: job for job in (await client.get("/reviews")).json()}
+        assert listed[review_id]["title"] == "Second draft."
+        assert listed[review_id]["findings"] == {
+            "supported": 0,
+            "contradicted": 0,
+            "needs_review": 0,
+            "style": len(prepared["results"]["style_result"]["issues"]),
+            "grammar": len(prepared["results"]["grammar_result"]["issues"]),
+        }
 
 
 def test_job_endpoints_require_database_but_quick_mode_stays_available() -> None:

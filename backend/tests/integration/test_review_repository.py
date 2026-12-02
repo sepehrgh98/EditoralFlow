@@ -79,3 +79,18 @@ async def test_decision_must_reference_an_existing_version(database_url: str) ->
                 """,
                 (job.id,),
             )
+
+
+async def test_list_heads_match_list_rows_and_keep_line_breaks(database_url: str) -> None:
+    repository = ReviewRepository(database_url)
+    await repository.initialize()
+    first = await repository.create_review("Plain first draft.")
+    second = await repository.create_review("Headline here\n\n" + "Body text. " * 60)
+
+    rows = await repository.list_reviews()
+    heads = await repository.list_review_heads()
+    assert [head.id for head in heads] == [row.id for row in rows] == [second.id, first.id]
+    assert [head.preview for head in heads] == [row.preview for row in rows]
+    assert heads[0].head.startswith("Headline here\n\nBody text.")
+    assert len(heads[0].head) == 400
+    assert heads[1].head == "Plain first draft."
