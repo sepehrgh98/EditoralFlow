@@ -3,9 +3,11 @@
 import { ArrowLeft, GitCompare, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
 
 import { ArticleView } from "@/components/review/article-view";
+import { DecisionBar, MAX_SEND_BACK_VERSION } from "@/components/review/decision-bar";
 import { IssuesPanel, type DraftOverride } from "@/components/review/issues-panel";
 import { VersionCompare } from "@/components/review/version-compare";
 import { VersionMenu } from "@/components/review/version-menu";
@@ -18,12 +20,11 @@ import { fullTime } from "@/lib/time";
 import { deriveTitle, splitHeadline } from "@/lib/title";
 
 import { AssistantPanel } from "../assistant-panel";
-import { EditorPanel, type EditorPanelHandle } from "../editor-panel";
-import { reviewRequest, type Override, type ReviewDetail } from "../reviews-api";
+import { reviewRequest, type Action, type Override, type ReviewDetail } from "../reviews-api";
 import { actionLabels, formattedDate, panel, verdictLabels } from "../review-ui";
 
 const activeStatuses = new Set(["queued", "running", "revising"]);
-// Panels that keep the pre-6.5 styling until commits 7 and 8 replace them.
+// Panels that keep the pre-6.5 styling until commit 8 replaces them.
 const legacy = "bg-[#101215] p-3 text-zinc-100";
 
 export default function SavedReviewPage() {
@@ -31,11 +32,13 @@ export default function SavedReviewPage() {
   const [review, setReview] = useState<ReviewDetail | null>(null);
   const [error, setError] = useState("");
   const [refresh, setRefresh] = useState(0);
-  const editorPanel = useRef<EditorPanelHandle>(null);
   const [selectedVersion, setSelectedVersion] = useState<number | null>(null);
   const [comparing, setComparing] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [tab, setTab] = useState("issues");
+  const [dialog, setDialog] = useState<Action | null>(null);
+  // Send-back notes collected from issue cards and assistant answers (one review at a time).
+  const [notesState, setNotesState] = useState({ key: "", text: "" });
   // Overrides belong to one draft version; a revision starts with none.
   const [overrideState, setOverrideState] = useState<{ version: number; map: Record<string, DraftOverride> }>({
     version: 0,
@@ -77,6 +80,17 @@ export default function SavedReviewPage() {
   );
   const overrides = job && overrideState.version === job.current_version ? overrideState.map : {};
   const overrideList: Override[] = Object.entries(overrides).map(([claim_id, value]) => ({ claim_id, ...value }));
+  const openCount = shownFindings.filter(
+    (finding) => finding.kind === "claim" && finding.tone !== "supported" && !overrides[finding.claim.claim.id],
+  ).length;
+  const notesKey = job ? `${job.id}:${job.current_version}` : "";
+  const notes = notesState.key === notesKey ? notesState.text : "";
+  const setNotes = (text: string) => setNotesState({ key: notesKey, text });
+  const canSendBack = waiting && !!job && job.current_version <= MAX_SEND_BACK_VERSION;
+  function addToNotes(text: string) {
+    setNotes(notes.trim() ? `${notes.trimEnd()}\n\n${text}` : text);
+    toast("Added to send-back notes", { action: { label: "Review", onClick: () => setDialog("send_back") } });
+  }
 
   function select(findingId: string | null) {
     setSelected(findingId);
@@ -123,10 +137,30 @@ export default function SavedReviewPage() {
             />
             <span role="status"><StatusBadge status={job.status} /></span>
             {previous && (
-              <Button variant="ghost" size="sm" aria-pressed={comparing} onClick={() => setComparing((value) => !value)} className="ml-auto">
+              <Button variant="ghost" size="sm" aria-pressed={comparing} onClick={() => setComparing((value) => !value)} className={waiting ? "" : "ml-auto"}>
                 <GitCompare />
                 {comparing ? "Hide changes" : `Compare with v${previous.version}`}
               </Button>
+            )}
+            {waiting && (
+              <DecisionBar
+                reviewId={job.id}
+                version={job.current_version}
+                openCount={openCount}
+                overrides={overrideList}
+                claimText={(claimId) => job.results?.fact_check_result?.results.find((item) => item.claim.id === claimId)?.claim.text ?? claimId}
+                notes={notes}
+                onNotesChange={setNotes}
+                dialog={dialog}
+                onDialogChange={setDialog}
+                onDecided={(action) => {
+                  setReview({ ...job, status: action === "send_back" ? "revising" : "running" });
+                  setSelectedVersion(null);
+                  setSelected(null);
+                  setRefresh((n) => n + 1);
+                }}
+                onConflict={() => setRefresh((n) => n + 1)}
+              />
             )}
           </>
         ) : (
@@ -213,22 +247,8 @@ export default function SavedReviewPage() {
                       return { version: job.current_version, map };
                     });
                   } : undefined}
-                  onAddToNotes={waiting && job.current_version < 4 ? (text) => editorPanel.current?.appendRevisionNotes(text) : undefined}
+                  onAddToNotes={canSendBack ? addToNotes : undefined}
                 />
-                {waiting && (
-                  <div className={legacy}>
-                    <EditorPanel ref={editorPanel} key={`${job.id}:${job.current_version}`} id={job.id} version={job.current_version}
-                      overrides={overrideList}
-                      onDecision={(action) => {
-                        setReview({ ...job, status: action === "send_back" ? "revising" : "running" });
-                        setSelectedVersion(null);
-                        setSelected(null);
-                        setRefresh((n) => n + 1);
-                      }}
-                      onConflict={() => setRefresh((n) => n + 1)}
-                    />
-                  </div>
-                )}
               </TabsContent>
 
               {/* forceMount keeps the chat (and any question being typed) when switching tabs. */}
@@ -236,12 +256,7 @@ export default function SavedReviewPage() {
                 <AssistantPanel
                   key={job.id}
                   reviewId={job.id}
-                  onAddToNotes={waiting && job.current_version < 4
-                    ? (answer) => {
-                        editorPanel.current?.appendRevisionNotes(answer);
-                        setTab("issues");
-                      }
-                    : undefined}
+                  onAddToNotes={canSendBack ? addToNotes : undefined}
                 />
               </TabsContent>
 
