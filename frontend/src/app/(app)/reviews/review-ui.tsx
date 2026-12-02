@@ -27,7 +27,7 @@ const statusColors: Record<Status, string> = {
 export const verdictLabels: Record<Verdict, string> = {
   supported: "Supported",
   contradicted: "Contradicted",
-  not_enough_info: "Can’t tell",
+  not_enough_info: "Not enough info",
 };
 
 export const actionLabels: Record<Action, string> = {

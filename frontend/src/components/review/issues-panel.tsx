@@ -1,0 +1,399 @@
+"use client";
+
+import { ChevronDown, Copy, MoreHorizontal, NotebookPen, Pencil, Sparkles, Undo2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
+
+import type { SavedResults, Verdict } from "@/app/(app)/reviews/reviews-api";
+import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Textarea } from "@/components/ui/textarea";
+import type { Finding, Tone } from "@/lib/findings";
+import { cn } from "@/lib/utils";
+
+export type DraftOverride = { label: Verdict; reason: string };
+
+export const VERDICT_LABEL: Record<Verdict, string> = {
+  supported: "Supported",
+  contradicted: "Contradicted",
+  not_enough_info: "Not enough info",
+};
+
+const DOT: Record<Tone, string> = {
+  supported: "bg-supported-line",
+  contradicted: "bg-contradicted-line",
+  review: "bg-review-line",
+  style: "bg-style-line",
+  grammar: "bg-grammar-line",
+};
+
+const HEADING: Record<Tone, string> = {
+  supported: "Supported by source",
+  contradicted: "Contradicted by source",
+  review: "Needs review",
+  style: "House style",
+  grammar: "Grammar",
+};
+
+const SECTION_NAMES = { grammar: "Grammar", style: "Style", fact_check: "Fact-check", editor_in_chief: "Summary" } as const;
+
+/**
+ * The Issues tab: a one-line brief, open findings as one-line rows, and the selected one
+ * expanded with its evidence and actions (Phase 6.5, ADR 0034).
+ */
+export function IssuesPanel({
+  results,
+  findings,
+  unlocated,
+  selected,
+  onSelect,
+  overrides,
+  onOverride,
+  onAddToNotes,
+  message,
+}: {
+  results: SavedResults | null;
+  /** Shown instead of findings when there are none to show yet. */
+  message?: string;
+  findings: Finding[];
+  unlocated: Set<string>;
+  selected: string | null;
+  onSelect: (id: string | null) => void;
+  overrides: Record<string, DraftOverride>;
+  /** Present only while the editor can still decide; `null` removes an override. */
+  onOverride?: (claimId: string, override: DraftOverride | null) => void;
+  onAddToNotes?: (text: string) => void;
+}) {
+  const [showSupported, setShowSupported] = useState(false);
+  const open = findings.filter((finding) => finding.tone !== "supported");
+  const supported = findings.filter((finding) => finding.tone === "supported");
+  const supportedOpen = showSupported || supported.some((finding) => finding.id === selected);
+
+  if (!results) {
+    return <p className="px-5 py-6 text-sm text-muted-foreground">{message ?? "Findings appear here when the checks finish."}</p>;
+  }
+
+  const failed = Object.entries(results.failed_sections ?? {}) as [keyof typeof SECTION_NAMES, string][];
+
+  return (
+    <div className="flex flex-col gap-1.5 px-4 py-4">
+      <Brief results={results} />
+      {failed.map(([section, reason]) => (
+        <p key={section} className="mx-1 mb-1 rounded-lg bg-review-bg px-3 py-2 text-[13px] text-review">
+          {SECTION_NAMES[section]} didn&apos;t finish. {reason}
+        </p>
+      ))}
+
+      {open.length === 0 && (
+        <p className="px-1 py-3 text-sm text-muted-foreground">Nothing to resolve. Every check passed.</p>
+      )}
+      {open.map((finding) => (
+        <IssueRow
+          key={finding.id}
+          finding={finding}
+          selected={selected === finding.id}
+          unlocated={unlocated.has(finding.id)}
+          onSelect={onSelect}
+          override={finding.kind === "claim" ? overrides[finding.claim.claim.id] : undefined}
+          onOverride={onOverride}
+          onAddToNotes={onAddToNotes}
+        />
+      ))}
+
+      {supported.length > 0 && (
+        <>
+          <button
+            type="button"
+            aria-expanded={supportedOpen}
+            onClick={() => setShowSupported((value) => !value)}
+            className="mt-2 flex items-center gap-1.5 px-1 py-1.5 text-[13px] text-muted-foreground hover:text-foreground"
+          >
+            <ChevronDown className={cn("size-3.5 transition-transform", !supportedOpen && "-rotate-90")} />
+            {supported.length} {supported.length === 1 ? "claim" : "claims"} supported
+          </button>
+          {supportedOpen &&
+            supported.map((finding) => (
+              <IssueRow
+                key={finding.id}
+                finding={finding}
+                selected={selected === finding.id}
+                unlocated={unlocated.has(finding.id)}
+                onSelect={onSelect}
+                override={finding.kind === "claim" ? overrides[finding.claim.claim.id] : undefined}
+                onOverride={onOverride}
+                onAddToNotes={onAddToNotes}
+              />
+            ))}
+        </>
+      )}
+    </div>
+  );
+}
+
+function Brief({ results }: { results: SavedResults }) {
+  const [expanded, setExpanded] = useState(false);
+  const scores = [
+    results.grammar_result && `Grammar ${results.grammar_result.score}`,
+    results.style_result && `Style ${results.style_result.score}`,
+  ].filter(Boolean);
+  if (!results.summary && scores.length === 0) return null;
+  return (
+    <button
+      type="button"
+      aria-expanded={expanded}
+      onClick={() => setExpanded((value) => !value)}
+      className="mb-2 flex gap-2.5 rounded-lg px-1 py-1 text-left text-[13.5px] leading-relaxed text-muted-foreground hover:text-foreground"
+    >
+      <Sparkles className="mt-0.5 size-4 shrink-0 text-brand" aria-hidden />
+      <span>
+        <span className={cn(!expanded && "line-clamp-2")}>{results.summary ?? "Checks complete."}</span>
+        {expanded && scores.length > 0 && <span className="mt-1.5 block text-xs">{scores.join(" · ")} out of 100</span>}
+      </span>
+    </button>
+  );
+}
+
+function IssueRow({
+  finding,
+  selected,
+  unlocated,
+  onSelect,
+  override,
+  onOverride,
+  onAddToNotes,
+}: {
+  finding: Finding;
+  selected: boolean;
+  unlocated: boolean;
+  onSelect: (id: string | null) => void;
+  override?: DraftOverride;
+  onOverride?: (claimId: string, override: DraftOverride | null) => void;
+  onAddToNotes?: (text: string) => void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (selected) ref.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [selected]);
+
+  if (!selected) {
+    return (
+      <div ref={ref}>
+        <button
+          type="button"
+          onClick={() => onSelect(finding.id)}
+          className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-[13.5px] text-foreground/85 hover:bg-muted"
+        >
+          <span aria-hidden className={cn("size-2 shrink-0 rounded-full", DOT[finding.tone])} />
+          <span className="sr-only">{HEADING[finding.tone]}: </span>
+          <span className="truncate">{rowText(finding)}</span>
+          {override && <span className="ml-auto shrink-0 text-xs text-muted-foreground">Overridden</span>}
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      ref={ref}
+      className={cn(
+        "rounded-xl border p-4",
+        finding.tone === "contradicted" ? "border-contradicted-line/40 bg-contradicted-bg/40" : "border-border bg-background/60",
+      )}
+    >
+      <button type="button" onClick={() => onSelect(null)} className="flex w-full items-center gap-2 text-left text-[12.5px] font-semibold">
+        <span aria-hidden className={cn("size-2 rounded-full", DOT[finding.tone])} />
+        <span className={finding.tone === "contradicted" ? "text-contradicted" : "text-foreground/80"}>
+          {finding.kind === "style" && finding.issue.rule ? `${HEADING.style} · ${finding.issue.rule.title}` : HEADING[finding.tone]}
+        </span>
+        {unlocated && <span className="ml-auto font-normal text-muted-foreground">Not located in the text</span>}
+      </button>
+
+      {finding.kind === "claim" ? <ClaimDetail finding={finding} /> : <IssueDetail finding={finding} />}
+
+      {finding.kind === "claim" && override && (
+        <p className="mt-3 rounded-lg bg-muted px-3 py-2 text-[13px]">
+          You marked this <strong>{VERDICT_LABEL[override.label]}</strong>: {override.reason}
+        </p>
+      )}
+
+      <Actions finding={finding} override={override} onOverride={onOverride} onAddToNotes={onAddToNotes} />
+    </div>
+  );
+}
+
+function ClaimDetail({ finding }: { finding: Extract<Finding, { kind: "claim" }> }) {
+  const { verdict, claim } = finding.claim;
+  return (
+    <>
+      <p className="mb-2 mt-2.5 text-[14px] font-semibold leading-snug">{claim.text}</p>
+      {verdict.explanation && <p className="text-[13px] leading-relaxed text-muted-foreground">{verdict.explanation}</p>}
+      {verdict.citations.map((citation) => (
+        <figure key={`${citation.doc_id}:${citation.sentence_index}`} className="mt-3">
+          <blockquote className="border-l-2 border-current pl-3 font-serif text-[14px] leading-relaxed text-article">
+            &ldquo;{citation.text}&rdquo;
+          </blockquote>
+          <figcaption className="mt-1.5 pl-3.5 text-[12.5px] text-running" title={`Paper ${citation.doc_id}, sentence ${citation.sentence_index}`}>
+            {citation.title}
+          </figcaption>
+        </figure>
+      ))}
+      {verdict.citations.length === 0 && (
+        <p className="mt-2 text-[13px] italic text-muted-foreground">No supporting source was found in the library.</p>
+      )}
+    </>
+  );
+}
+
+function IssueDetail({ finding }: { finding: Extract<Finding, { kind: "style" | "grammar" }> }) {
+  const { issue } = finding;
+  return (
+    <>
+      <p className="mb-2 mt-2.5 font-serif text-[14.5px] text-article">&ldquo;{issue.text}&rdquo;</p>
+      <p className="text-[13px] leading-relaxed text-muted-foreground">{issue.issue}</p>
+      {issue.suggestion && (
+        <p className="mt-2 text-[13px]">
+          <span className="text-muted-foreground">Suggestion: </span>
+          <span className="text-supported">{issue.suggestion}</span>
+        </p>
+      )}
+      {issue.rule && (
+        <p className="mt-2 text-[12.5px] text-muted-foreground">
+          {issue.rule.rule_id}: {issue.rule.text}
+        </p>
+      )}
+    </>
+  );
+}
+
+function Actions({
+  finding,
+  override,
+  onOverride,
+  onAddToNotes,
+}: {
+  finding: Finding;
+  override?: DraftOverride;
+  onOverride?: (claimId: string, override: DraftOverride | null) => void;
+  onAddToNotes?: (text: string) => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const canOverride = finding.kind === "claim" && !!onOverride;
+
+  if (editing && finding.kind === "claim" && onOverride) {
+    return (
+      <OverrideForm
+        initial={override ?? { label: finding.claim.verdict.label, reason: "" }}
+        aiLabel={finding.claim.verdict.label}
+        onCancel={() => setEditing(false)}
+        onSave={(value) => {
+          onOverride(finding.claim.claim.id, value);
+          setEditing(false);
+        }}
+      />
+    );
+  }
+
+  return (
+    <div className="mt-4 flex items-center gap-1.5">
+      {canOverride && !override && (
+        <Button size="sm" onClick={() => setEditing(true)}><Pencil />Override</Button>
+      )}
+      {canOverride && override && (
+        <>
+          <Button size="sm" onClick={() => setEditing(true)}><Pencil />Edit override</Button>
+          <Button size="sm" variant="ghost" onClick={() => onOverride!(finding.claim.claim.id, null)}><Undo2 />Undo</Button>
+        </>
+      )}
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button size="icon" variant="ghost" aria-label="More actions"><MoreHorizontal /></Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start">
+          {onAddToNotes && (
+            <DropdownMenuItem onSelect={() => onAddToNotes(noteFor(finding))}>
+              <NotebookPen />Add to send-back notes
+            </DropdownMenuItem>
+          )}
+          <DropdownMenuItem
+            onSelect={() => {
+              void navigator.clipboard?.writeText(noteFor(finding)).then(() => toast.success("Copied"));
+            }}
+          >
+            <Copy />Copy
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
+  );
+}
+
+function OverrideForm({
+  initial,
+  aiLabel,
+  onSave,
+  onCancel,
+}: {
+  initial: DraftOverride;
+  aiLabel: Verdict;
+  onSave: (value: DraftOverride) => void;
+  onCancel: () => void;
+}) {
+  const [label, setLabel] = useState<Verdict>(initial.label);
+  const [reason, setReason] = useState(initial.reason);
+  const valid = label !== aiLabel && reason.trim().length > 0;
+  return (
+    <form
+      className="mt-4 flex flex-col gap-2.5 border-t border-border pt-3"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (valid) onSave({ label, reason: reason.trim() });
+      }}
+    >
+      <fieldset className="flex flex-wrap gap-1.5">
+        <legend className="mb-1.5 text-[12.5px] font-medium text-muted-foreground">Your verdict</legend>
+        {(Object.keys(VERDICT_LABEL) as Verdict[]).map((value) => (
+          <label
+            key={value}
+            className={cn(
+              "cursor-pointer rounded-lg border border-input px-2.5 py-1 text-[13px] has-[:checked]:border-brand has-[:checked]:bg-muted has-[:checked]:font-semibold",
+              value === aiLabel && "text-muted-foreground",
+            )}
+          >
+            <input type="radio" name="verdict" value={value} checked={label === value} onChange={() => setLabel(value)} className="sr-only" />
+            {VERDICT_LABEL[value]}
+            {value === aiLabel && " (AI)"}
+          </label>
+        ))}
+      </fieldset>
+      <label className="sr-only" htmlFor="override-reason">Reason</label>
+      <Textarea
+        id="override-reason"
+        rows={2}
+        value={reason}
+        onChange={(event) => setReason(event.target.value)}
+        placeholder="Why? This is saved with your decision."
+      />
+      <div className="flex justify-end gap-1.5">
+        <Button type="button" size="sm" variant="ghost" onClick={onCancel}>Cancel</Button>
+        <Button size="sm" variant="brand" disabled={!valid}>Save override</Button>
+      </div>
+    </form>
+  );
+}
+
+function rowText(finding: Finding): string {
+  if (finding.kind === "claim") return finding.claim.claim.text;
+  if (finding.kind === "style" && finding.issue.rule) return finding.issue.rule.title;
+  return finding.issue.issue || finding.issue.text;
+}
+
+/** Plain text for send-back notes and the clipboard. */
+function noteFor(finding: Finding): string {
+  if (finding.kind === "claim") {
+    const { claim, verdict } = finding.claim;
+    return `"${claim.text}" (${VERDICT_LABEL[verdict.label]}): ${verdict.explanation}`.trim();
+  }
+  const { issue } = finding;
+  const rule = issue.rule ? ` [${issue.rule.rule_id} ${issue.rule.title}]` : "";
+  return `"${issue.text}"${rule}: ${issue.issue}${issue.suggestion ? ` Suggestion: ${issue.suggestion}` : ""}`;
+}

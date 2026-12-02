@@ -6,22 +6,25 @@ import { useParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { ArticleView } from "@/components/review/article-view";
+import { IssuesPanel, type DraftOverride } from "@/components/review/issues-panel";
 import { VersionCompare } from "@/components/review/version-compare";
 import { VersionMenu } from "@/components/review/version-menu";
 import { StatusBadge } from "@/components/reviews/status-badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { collectFindings } from "@/lib/findings";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { collectFindings, locate } from "@/lib/findings";
 import { fullTime } from "@/lib/time";
-import { deriveTitle } from "@/lib/title";
+import { deriveTitle, splitHeadline } from "@/lib/title";
 
 import { AssistantPanel } from "../assistant-panel";
 import { EditorPanel, type EditorPanelHandle } from "../editor-panel";
-import { reviewRequest, type ReviewDetail } from "../reviews-api";
+import { reviewRequest, type Override, type ReviewDetail } from "../reviews-api";
 import { actionLabels, formattedDate, panel, verdictLabels } from "../review-ui";
-import { SavedReviewResults } from "../saved-results";
 
 const activeStatuses = new Set(["queued", "running", "revising"]);
+// Panels that keep the pre-6.5 styling until commits 7 and 8 replace them.
+const legacy = "bg-[#101215] p-3 text-zinc-100";
 
 export default function SavedReviewPage() {
   const { id } = useParams<{ id: string }>();
@@ -30,6 +33,14 @@ export default function SavedReviewPage() {
   const [refresh, setRefresh] = useState(0);
   const editorPanel = useRef<EditorPanelHandle>(null);
   const [selectedVersion, setSelectedVersion] = useState<number | null>(null);
+  const [comparing, setComparing] = useState(false);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [tab, setTab] = useState("issues");
+  // Overrides belong to one draft version; a revision starts with none.
+  const [overrideState, setOverrideState] = useState<{ version: number; map: Record<string, DraftOverride> }>({
+    version: 0,
+    map: {},
+  });
 
   useEffect(() => {
     const controller = new AbortController();
@@ -55,11 +66,42 @@ export default function SavedReviewPage() {
   const job = review?.id === id ? review : null;
   const viewed = job?.versions.find((version) => version.version === selectedVersion) ?? job?.version;
   const previous = job?.versions.find((version) => version.version === (viewed?.version ?? 1) - 1);
-
-  const [comparing, setComparing] = useState(false);
-  const [selected, setSelected] = useState<string | null>(null);
-  const findings = useMemo(() => collectFindings(job?.results), [job?.results]);
   const isCurrent = !!job && viewed?.version === job.current_version;
+  const waiting = job?.status === "waiting_for_editor";
+
+  const findings = useMemo(() => collectFindings(job?.results), [job?.results]);
+  const shownFindings = isCurrent ? findings : [];
+  const unlocated = useMemo(
+    () => new Set(viewed ? locate(splitHeadline(viewed.text).body, findings).unlocated.map((finding) => finding.id) : []),
+    [viewed, findings],
+  );
+  const overrides = job && overrideState.version === job.current_version ? overrideState.map : {};
+  const overrideList: Override[] = Object.entries(overrides).map(([claim_id, value]) => ({ claim_id, ...value }));
+
+  function select(findingId: string | null) {
+    setSelected(findingId);
+    if (findingId) {
+      setTab("issues");
+      document.querySelector(`[data-finding="${CSS.escape(findingId)}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" });
+    }
+  }
+
+  // J and K step through findings in panel order, unless the editor is typing.
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      const target = event.target as HTMLElement;
+      if (event.metaKey || event.ctrlKey || event.altKey || target.closest("input, textarea, select, [contenteditable]")) return;
+      if (event.key !== "j" && event.key !== "k") return;
+      if (shownFindings.length === 0) return;
+      event.preventDefault();
+      const index = shownFindings.findIndex((finding) => finding.id === selected);
+      const step = event.key === "j" ? 1 : -1;
+      const next = index === -1 ? (step === 1 ? 0 : shownFindings.length - 1) : (index + step + shownFindings.length) % shownFindings.length;
+      select(shownFindings[next].id);
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
 
   return (
     <div className="flex h-screen min-h-0 flex-col">
@@ -115,9 +157,9 @@ export default function SavedReviewPage() {
           ) : (
             <ArticleView
               text={viewed.text}
-              findings={isCurrent ? findings : []}
+              findings={shownFindings}
               selected={selected}
-              onSelect={setSelected}
+              onSelect={select}
               note={
                 activeStatuses.has(job.status) && isCurrent ? (
                   <span className="inline-flex items-center gap-1.5 text-running">
@@ -133,50 +175,98 @@ export default function SavedReviewPage() {
               }
             />
           ))}
+          {job && (
+            <p className="mx-auto mt-10 max-w-[40rem] text-xs text-muted-foreground">
+              <kbd className="font-sans font-semibold">J</kbd> / <kbd className="font-sans font-semibold">K</kbd> next and previous issue
+            </p>
+          )}
         </div>
 
-        {/* Existing panels, unchanged until commits 6 to 8 move them into the new side panel. */}
         {job && (
-          <aside className="w-[26rem] shrink-0 space-y-5 overflow-y-auto border-l border-border bg-[#101215] p-4 text-zinc-100">
-            {job.status === "waiting_for_editor" && (
-              <EditorPanel ref={editorPanel} key={`${job.id}:${job.current_version}`} id={job.id} version={job.current_version}
-                claims={job.results?.fact_check_result?.results ?? []}
-                onDecision={(action) => {
-                  setReview({ ...job, status: action === "send_back" ? "revising" : "running" });
-                  setSelectedVersion(null);
-                  setRefresh((n) => n + 1);
-                }}
-                onConflict={() => setRefresh((n) => n + 1)}
-              />
-            )}
-            {job.status === "failed" && <p role="alert" className={panel}>The background review failed.</p>}
-            <AssistantPanel
-              key={job.id}
-              reviewId={job.id}
-              onAddToNotes={job.status === "waiting_for_editor" && job.current_version < 4
-                ? (answer) => editorPanel.current?.appendRevisionNotes(answer)
-                : undefined}
-            />
-            {job.results && <SavedReviewResults results={job.results} />}
-            <section className={panel}>
-              <h2 className="text-xl font-semibold">Decision history</h2>
-              {job.decisions.length ? (
-                <ol className="mt-3 divide-y divide-white/10">
-                  {job.decisions.map((decision) => (
-                    <li key={decision.id} className="space-y-2 py-3">
-                      <p className="font-medium">{actionLabels[decision.action]} · Version {decision.version}</p>
-                      <p className="text-sm text-zinc-400">{decision.editor_name} · {formattedDate(decision.created_at)}</p>
-                      {decision.notes && <p className="whitespace-pre-wrap text-sm break-words">{decision.notes}</p>}
-                      {decision.overrides.map((override) => (
-                        <p className="text-sm break-words" key={override.claim_id}>
-                          {override.claim_id} → <strong>{verdictLabels[override.label]}</strong> · {override.reason}
-                        </p>
+          <aside className="flex w-[26rem] shrink-0 flex-col border-l border-border bg-surface">
+            <Tabs value={tab} onValueChange={setTab} className="flex min-h-0 flex-1 flex-col">
+              <TabsList>
+                <TabsTrigger value="issues">Issues</TabsTrigger>
+                <TabsTrigger value="assistant">Assistant</TabsTrigger>
+                <TabsTrigger value="history">History</TabsTrigger>
+              </TabsList>
+
+              <TabsContent value="issues" className="min-h-0 flex-1 overflow-y-auto">
+                {job.status === "failed" && (
+                  <p role="alert" className="mx-5 mt-4 rounded-lg bg-contradicted-bg px-3 py-2 text-sm text-contradicted">
+                    The background review failed.
+                  </p>
+                )}
+                <IssuesPanel
+                  results={isCurrent ? job.results : null}
+                  message={isCurrent ? undefined : `Findings describe version ${job.current_version}, the current one.`}
+                  findings={shownFindings}
+                  unlocated={unlocated}
+                  selected={selected}
+                  onSelect={select}
+                  overrides={overrides}
+                  onOverride={waiting ? (claimId, value) => {
+                    setOverrideState((current) => {
+                      const map = current.version === job.current_version ? { ...current.map } : {};
+                      if (value) map[claimId] = value;
+                      else delete map[claimId];
+                      return { version: job.current_version, map };
+                    });
+                  } : undefined}
+                  onAddToNotes={waiting && job.current_version < 4 ? (text) => editorPanel.current?.appendRevisionNotes(text) : undefined}
+                />
+                {waiting && (
+                  <div className={legacy}>
+                    <EditorPanel ref={editorPanel} key={`${job.id}:${job.current_version}`} id={job.id} version={job.current_version}
+                      overrides={overrideList}
+                      onDecision={(action) => {
+                        setReview({ ...job, status: action === "send_back" ? "revising" : "running" });
+                        setSelectedVersion(null);
+                        setSelected(null);
+                        setRefresh((n) => n + 1);
+                      }}
+                      onConflict={() => setRefresh((n) => n + 1)}
+                    />
+                  </div>
+                )}
+              </TabsContent>
+
+              {/* forceMount keeps the chat (and any question being typed) when switching tabs. */}
+              <TabsContent value="assistant" forceMount className={`min-h-0 flex-1 overflow-y-auto data-[state=inactive]:hidden ${legacy}`}>
+                <AssistantPanel
+                  key={job.id}
+                  reviewId={job.id}
+                  onAddToNotes={waiting && job.current_version < 4
+                    ? (answer) => {
+                        editorPanel.current?.appendRevisionNotes(answer);
+                        setTab("issues");
+                      }
+                    : undefined}
+                />
+              </TabsContent>
+
+              <TabsContent value="history" className={`min-h-0 flex-1 overflow-y-auto ${legacy}`}>
+                <section className={panel}>
+                  <h2 className="text-xl font-semibold">Decision history</h2>
+                  {job.decisions.length ? (
+                    <ol className="mt-3 divide-y divide-white/10">
+                      {job.decisions.map((decision) => (
+                        <li key={decision.id} className="space-y-2 py-3">
+                          <p className="font-medium">{actionLabels[decision.action]} · Version {decision.version}</p>
+                          <p className="text-sm text-zinc-400">{decision.editor_name} · {formattedDate(decision.created_at)}</p>
+                          {decision.notes && <p className="whitespace-pre-wrap text-sm break-words">{decision.notes}</p>}
+                          {decision.overrides.map((override) => (
+                            <p className="text-sm break-words" key={override.claim_id}>
+                              {override.claim_id} → <strong>{verdictLabels[override.label]}</strong> · {override.reason}
+                            </p>
+                          ))}
+                        </li>
                       ))}
-                    </li>
-                  ))}
-                </ol>
-              ) : <p className="mt-2 text-zinc-400">No editor decisions yet.</p>}
-            </section>
+                    </ol>
+                  ) : <p className="mt-2 text-zinc-400">No editor decisions yet.</p>}
+                </section>
+              </TabsContent>
+            </Tabs>
           </aside>
         )}
       </div>
