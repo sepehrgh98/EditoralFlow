@@ -94,7 +94,7 @@ The MVP ends at Phase 2. Each later stage starts only when the previous one pass
 - **Goal:** behave like a real service.
 - **Scope:** job queue and workers with job states; dashboard; observability (tokens, latency, cost per agent); model routing and retrieval caching; untrusted-document handling (prompt injection), PII masking in logs, audit log; lean deployment.
 - **Done when:** a public demo URL works and the dashboard shows cost per article.
-- **Design:** [phases/phase-7-production-hardening.md](../phases/phase-7-production-hardening.md) (proposed). Split into 7a (run like a service: separate workers, live progress, a cost ledger and dashboard, caching and routing) and 7b (safe to put online: prompt-injection defence, PII masking, audit log, workspaces and limits, one-server deployment). The answer-quality follow-ups come first as Phase 6.6 (owner's choice, 2026-12-02).
+- **Design:** [phases/phase-7-production-hardening.md](../phases/phase-7-production-hardening.md) (proposed). Split into 7a (run like a service: separate workers, live progress, a cost ledger and dashboard, caching and routing) and 7b (safe to put online: prompt-injection defence, PII masking, audit log, workspaces and limits, one-server deployment). The answer-quality follow-ups come first as Phase 6.6 (owner's choice, 2026-12-02). The public demo and deployment are deferred until the owner decides to deploy; 7b's other parts are built and tested locally.
 
 ## Answer quality follow-ups (Phase 6.6, next)
 
@@ -103,8 +103,8 @@ Found in the second Phase 6.5 live test on local Ollama models. These change age
 - **The assistant re-checks instead of reading the review.** Asked "why is this claim marked contradicted?", it called `check_claims`, got a different result from a fresh check and gave an answer that contradicted the saved verdict, with no quotes. It should read the review first (`get_review`), re-check only when asked, and say plainly when a fresh check disagrees with the saved one.
 - **Weak extra citations.** The verifier cited two type 1 diabetes sentences for an obesity claim, one of which did not contradict it. It should cite only sentences that bear directly on the claim.
 - **Style and grammar false positives.** "Avoid all capitals" on text with no capitals, "missing preposition" on correct English, and a grammar finding that says the sentence is correct. Findings that admit there is no error, or whose rule does not apply to the text, should be dropped.
-- **Design:** [Phase 6.6](../phases/phase-6.6-answer-quality.md) (proposed). Comes before Phase 7.
-- **Status:** designed, awaiting the owner's agreement. Measure on the eval with both the local and the hosted model.
+- **Design:** [Phase 6.6](../phases/phase-6.6-answer-quality.md) (agreed 2026-12-02). Comes before Phase 7.
+- **Status:** agreed; implementation on `phase-6.6`. Measure on the eval with both the local and the hosted model.
 
 ## Connectors: EditoralFlow as an MCP client (future)
 

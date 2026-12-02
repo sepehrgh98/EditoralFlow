@@ -226,18 +226,19 @@ A public demo must not show one visitor's drafts to another, and must not let an
 | 5 | Anonymous cookie workspaces, one admin login, budget limits from the ledger | ADR 0040 |
 | 6 | One server with Docker Compose and Caddy; hosted fast model for the public demo | ADR 0041 (supersedes the Deploy row of the target architecture) |
 
-## Open questions for the owner
+## Owner's answers (2026-12-02)
 
-Decided on 2026-12-02: split into 7a and 7b, and fix answer quality first as Phase 6.6.
+- **Split:** 7a and 7b, with the answer-quality fixes first as Phase 6.6.
+- **Public demo: not yet.** No strangers use the app for now, so there is no demo model or budget to choose yet. 7b builds and tests everything up to deployment (commits 8 to 13) locally. Deployment and the public demo (commits 14 and 15, section 10) wait until the owner decides to deploy.
+- **Hosting:** decided when deploying. Section 10 stays as the recommendation.
+- **Visitors:** anonymous cookie workspaces, one admin login (section 9). Built in 7b with `DEMO_MODE`, off locally.
 
-1. **Public demo model:** hosted Claude fast model with a hard budget (recommended, about $1/day cap), or a demo with pre-computed samples only and no live AI?
-2. **Hosting:** one small server (recommended), or the multi-vendor setup from the target architecture?
-3. **Visitors:** anonymous cookie workspaces (recommended, one click to try), or invite codes with accounts, which give more control over who spends the budget?
+Because of the deferral, the roadmap's "public demo URL" check moves to the deployment step. The phase closes on the 7a and 7b checks below, with the dashboard showing cost per article locally.
 
 ## Done when
 
 - **7a:** two worker processes share the queue and a killed worker's review is finished by the other; a running review shows live progress per section; the dashboard shows cost per article, cost and latency per agent, and cache savings; the routing evaluation is recorded with its decision.
-- **7b:** the injection eval shows attack success under 5 % with false alarms under 5 %; planted PII never appears in logs or traces; audit rows cannot be changed; one visitor cannot see another's reviews; the budget stop works; **the public URL serves the demo**.
+- **7b:** the injection eval shows attack success under 5 % with false alarms under 5 %; planted PII never appears in logs or traces; audit rows cannot be changed; one visitor cannot see another's reviews; the budget stop works. **Deferred until deployment:** the public URL serves the demo.
 
 ## Commit plan
 
@@ -266,5 +267,5 @@ One commit at a time: explain before, explain module by module after, then stop 
 | 11 | **Audit log.** Append-only table and trigger, events, admin Audit tab | Decisions and overrides listed; UPDATE refused | planned |
 | 12 | **Workspaces and admin login.** Cookie workspace, scoping, TTL cleanup, samples, admin session | Two browsers see separate inboxes | planned |
 | 13 | **Limits and budget.** Rate limits, per-workspace quotas, daily budget from ledger, MCP token | Budget stop message when the cap is reached | planned |
-| 14 | **Deployment.** Alembic migrations, production Compose, Caddy, backups, deploy workflow, deployment guide | Running on the server over HTTPS | planned |
-| 15 | **Public demo and docs.** URL in README, ADRs 0039–0041, current-state, roadmap, MAP, Outcome | Public demo URL works and dashboard shows cost per article | planned |
+| 14 | **Deployment (deferred).** Alembic migrations, production Compose, Caddy, backups, deploy workflow, deployment guide | Running on the server over HTTPS | deferred |
+| 15 | **Public demo and docs (deferred).** URL in README, ADRs 0039–0041, current-state, roadmap, MAP, Outcome | Public demo URL works and dashboard shows cost per article | deferred |

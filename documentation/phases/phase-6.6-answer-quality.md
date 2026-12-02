@@ -1,7 +1,7 @@
 ---
 title: Phase 6.6 design - Answer quality
 summary: Proposed fixes for the three answer-quality problems found in the second Phase 6.5 live test - the assistant re-checking instead of reading the review, weak extra citations, and style and grammar false positives - each measured on the eval before and after.
-status: proposed
+status: agreed
 updated: 2026-12-02
 ---
 
@@ -90,10 +90,10 @@ One commit at a time: explain before, explain module by module after, then stop 
 | 5 | **Finding critic.** One fast-tier pass per section in saved reviews, tests, eval run | Remaining false findings gone | planned |
 | 6 | **Hosted run and docs.** Hosted-model runs after approval, ADR, current-state, roadmap, MAP, Outcome | Before and after table | planned |
 
-## Questions for the owner
+## Owner's answers (2026-12-02)
 
-1. The finding critic adds one fast-tier call per section per review. On Ollama that is about a few seconds; on Claude, a fraction of a cent. Worth it, or code checks only?
-2. Should "Phase 6.6" be the name, or would you prefer this as the first part of 7a?
+- **Finding critic:** yes, one fast-tier pass per section in saved reviews.
+- **Name:** Phase 6.6, built on branch `phase-6.6` before Phase 7a.
 
 ## Outcome
 
