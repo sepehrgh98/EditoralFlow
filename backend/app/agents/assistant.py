@@ -9,7 +9,7 @@ from app.llm.tool_calls import AssistantMessage, ToolDefinition, ToolMessage
 
 
 class EditorAssistant:
-    prompt_version = "1"
+    prompt_version = "2"
 
     def __init__(self, llm: LLMClient) -> None:
         self._llm = llm

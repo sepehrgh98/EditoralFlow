@@ -1,5 +1,6 @@
 """The saved-review chat and its tool scope with scripted model answers."""
 
+import json
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
@@ -69,7 +70,7 @@ async def test_assistant_api_checks_citations_and_preserves_review_history(corpu
     llm = FakeLLM(
         [
             {"tool_calls": [tool_call("get_paper", "paper", doc_id="101")]},
-            "See [101:0] and [101:0], but also [999:1], [101:999] and [101:x].",
+            "See [S1] and [101:0], but also [S99], [999:1], [101:999] and [101:x].",
             "That quote came from the first sentence of the paper.",
             LLMOutputError("Invalid answer."),
         ]
@@ -97,7 +98,9 @@ async def test_assistant_api_checks_citations_and_preserves_review_history(corpu
         assert answer["tools_used"] == ["get_paper"]
         assert answer["tool_calls"] == 1
         assert len(answer["usage"]) == 2
-        assert answer["removed_citations"] == 3
+        assert answer["removed_citations"] == 4
+        assert answer["answer"].count("[101:0]") == 2
+        assert "[S99]" not in answer["answer"]
         assert answer["answer"].endswith("Unverifiable citations were removed.")
         assert "[999:1]" not in answer["answer"]
         assert "[101:999]" not in answer["answer"]
@@ -120,6 +123,9 @@ async def test_assistant_api_checks_citations_and_preserves_review_history(corpu
         assert (await client.post(endpoint, json={"question": "Ask again."})).status_code == 502
         assert (await client.get(endpoint)).json() == history
 
+    tool_result = llm.calls[1].messages[-1]
+    assert isinstance(tool_result, ToolResultMessage)
+    assert json.loads(tool_result.text)["citation_labels"]["[S1]"] == citation
     assert llm.calls[0].tier == "strong"
     assert str(job.id) in (llm.calls[0].system or "")
     assert [msg.text for msg in llm.calls[2].messages] == [
@@ -199,3 +205,37 @@ async def test_assistant_keeps_review_scope_and_treats_injected_draft_as_data(
     assert answer.tool_calls == 3
     assert jobs.jobs[job.id].status == "queued"
     assert await jobs.list_decisions(job.id) == []
+
+
+async def test_source_labels_are_reused_within_a_question_and_reset_between_questions(
+    corpus: Corpus,
+) -> None:
+    paper = corpus.get("101")
+    assert paper is not None
+    other_label = f"S{len(paper.sentences) + 1}"
+    llm = FakeLLM(
+        [
+            {
+                "tool_calls": [
+                    tool_call("get_paper", "one", doc_id="101"),
+                    tool_call("get_paper", "two", doc_id="102"),
+                ]
+            },
+            {"tool_calls": [tool_call("get_paper", "again", doc_id="101")]},
+            f"See [S1] and [{other_label}].",
+            "See [S1].",
+        ]
+    )
+    graph = make_graph(llm, corpus, JobRepository())
+    review_id = uuid4()
+
+    answer = await ask_assistant(graph, review_id, "Compare the papers.", [])
+    assert answer.answer == "See [101:0] and [102:0]."
+    assert [(c.doc_id, c.sentence_index) for c in answer.citations] == [("101", 0), ("102", 0)]
+    repeated = llm.calls[2].messages[-1]
+    assert isinstance(repeated, ToolResultMessage)
+    assert json.loads(repeated.text)["citation_labels"]["[S1]"]["doc_id"] == "101"
+
+    next_answer = await ask_assistant(graph, review_id, "Ask again.", [])
+    assert next_answer.citations == []
+    assert next_answer.removed_citations == 1

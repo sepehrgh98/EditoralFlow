@@ -1,12 +1,13 @@
 """Bounded read-tool loop and source validation for a saved-review question."""
 
+import json
 import re
 from typing import NotRequired
 from uuid import UUID
 
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 from typing_extensions import TypedDict
 
 from app.agents.assistant import EditorAssistant
@@ -21,15 +22,17 @@ from app.llm.tool_calls import (
     UserMessage,
 )
 from app.models.assistant import AssistantAnswer, AssistantExchange
-from app.models.fact_check import Citation
+from app.models.fact_check import Citation, FactCheckResponse
 from app.retrieval.corpus import Corpus
+from app.tools.papers import GetPaperOutput
 from app.tools.registry import ToolError, ToolRegistry
+from app.tools.reviews import GetReviewOutput
 
 MAX_TOOL_CALLS = 5
 REVIEW_TOOLS = frozenset(
     {"get_review", "search_sources", "get_paper", "check_claims", "lookup_style_rule"}
 )
-_CITATION = re.compile(r"\[([\w.-]+):([^\[\]\s]+)\]")
+_CITATION = re.compile(r"\[(?:(?P<label>[Ss][0-9]+)|(?P<doc>[\w.-]+):(?P<index>[^\[\]\s]+))\]")
 _LIMIT_MESSAGE = "I reached the tool-call limit for this question."
 
 
@@ -43,6 +46,7 @@ class AssistantState(AssistantInput):
     tools_used: NotRequired[list[str]]
     usage: NotRequired[list[Usage]]
     response: NotRequired[AssistantAnswer]
+    sources: NotRequired[dict[str, Citation]]
 
 
 class AssistantOutput(TypedDict):
@@ -52,25 +56,62 @@ class AssistantOutput(TypedDict):
 type AssistantGraph = CompiledStateGraph[AssistantState, None, AssistantInput, AssistantOutput]
 
 
-def verify_citations(text: str, corpus: Corpus | None) -> tuple[str, list[Citation], int]:
+def _source(corpus: Corpus | None, doc_id: str, index: int) -> Citation | None:
+    document = corpus.get(doc_id) if corpus is not None else None
+    if document is None or not 0 <= index < len(document.sentences):
+        return None
+    return Citation(
+        doc_id=doc_id, title=document.title, sentence_index=index, text=document.sentences[index]
+    )
+
+
+def _tool_citations(result: BaseModel) -> list[Citation]:
+    if isinstance(result, GetPaperOutput):
+        return result.sentences
+    facts = result if isinstance(result, FactCheckResponse) else None
+    if isinstance(result, GetReviewOutput) and result.results is not None:
+        facts = result.results.fact_check_result
+    if facts is not None:
+        return [citation for claim in facts.results for citation in claim.verdict.citations]
+    return []
+
+
+def _tool_text(result: BaseModel, corpus: Corpus | None, sources: dict[str, Citation]) -> str:
+    known = {(source.doc_id, source.sentence_index): label for label, source in sources.items()}
+    labels = {}
+    for candidate in _tool_citations(result):
+        key = candidate.doc_id, candidate.sentence_index
+        source = _source(corpus, *key)
+        if source is None:
+            continue
+        label = known.get(key)
+        if label is None:
+            label = f"S{len(sources) + 1}"
+            sources[label] = source
+            known[key] = label
+        labels[f"[{label}]"] = source.model_dump(mode="json")
+    if labels:
+        return json.dumps({"citation_labels": labels, **result.model_dump(mode="json")})
+    return result.model_dump_json()
+
+
+def verify_citations(
+    text: str, corpus: Corpus | None, sources: dict[str, Citation] | None = None
+) -> tuple[str, list[Citation], int]:
     citations: dict[tuple[str, int], Citation] = {}
     removed = 0
 
     def verify(match: re.Match[str]) -> str:
         nonlocal removed
-        doc_id, raw_index = match.groups()
-        document = corpus.get(doc_id) if corpus is not None else None
-        # A sentence index must be a nonnegative decimal position.
-        if re.fullmatch(r"[0-9]{1,10}", raw_index):
-            index = int(raw_index)
-            if document is not None and index < len(document.sentences):
-                citations[(doc_id, index)] = Citation(
-                    doc_id=doc_id,
-                    title=document.title,
-                    sentence_index=index,
-                    text=document.sentences[index],
-                )
-                return f"[{doc_id}:{index}]"
+        label, doc_id, raw_index = match.groups()
+        source = None
+        if label:
+            source = (sources or {}).get(label.upper())
+        elif re.fullmatch(r"[0-9]{1,10}", raw_index):
+            source = _source(corpus, doc_id, int(raw_index))
+        if source is not None:
+            citations[(source.doc_id, source.sentence_index)] = source
+            return f"[{source.doc_id}:{source.sentence_index}]"
         removed += 1
         return ""
 
@@ -109,7 +150,9 @@ def build_assistant_graph(
             "usage": [*state.get("usage", []), result.usage],
         }
 
-    async def execute(call: ToolCall, review_id: UUID) -> ToolResultMessage:
+    async def execute(
+        call: ToolCall, review_id: UUID, sources: dict[str, Citation]
+    ) -> ToolResultMessage:
         try:
             if call.name not in allowed:
                 raise ToolError("This tool is unavailable to the assistant.")
@@ -117,7 +160,9 @@ def build_assistant_graph(
             if call.name == "get_review" and arguments.get("review_id") != str(review_id):
                 raise ToolError("The assistant can only access the open review.")
             result = await registry.call(call.name, arguments)
-            return ToolResultMessage(call_id=call.id, name=call.name, text=result.model_dump_json())
+            return ToolResultMessage(
+                call_id=call.id, name=call.name, text=_tool_text(result, corpus, sources)
+            )
         except (ToolError, ValidationError, LLMError) as exc:
             message = (
                 str(exc) if isinstance(exc, ToolError) else "The tool could not use that input."
@@ -129,7 +174,8 @@ def build_assistant_graph(
         assert isinstance(turn, AssistantMessage)
         remaining = MAX_TOOL_CALLS - state.get("tool_calls", 0)
         accepted = turn.tool_calls[:remaining]
-        results = [await execute(call, state["review_id"]) for call in accepted]
+        sources = state.get("sources", {}).copy()
+        results = [await execute(call, state["review_id"], sources) for call in accepted]
         results.extend(
             ToolResultMessage(call_id=call.id, name=call.name, text=_LIMIT_MESSAGE, is_error=True)
             for call in turn.tool_calls[remaining:]
@@ -137,6 +183,7 @@ def build_assistant_graph(
         return {
             **state,
             "messages": [*state["messages"], *results],
+            "sources": sources,
             "tool_calls": state.get("tool_calls", 0) + len(accepted),
             "tools_used": [
                 *state.get("tools_used", []),
@@ -152,7 +199,7 @@ def build_assistant_graph(
     def finalize(state: AssistantState) -> AssistantState:
         turn = state["messages"][-1]
         assert isinstance(turn, AssistantMessage)
-        answer, citations, removed = verify_citations(turn.text, corpus)
+        answer, citations, removed = verify_citations(turn.text, corpus, state.get("sources"))
         return {
             **state,
             "response": AssistantAnswer(

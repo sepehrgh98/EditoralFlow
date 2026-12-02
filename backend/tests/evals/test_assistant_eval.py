@@ -25,7 +25,7 @@ async def test_assistant_scorecard_with_scripted_calls(
     llm = FakeLLM(
         [
             {"tool_calls": [{"id": "paper", "name": "get_paper", "arguments": {"doc_id": "105"}}]},
-            "Caffeine delayed sleep onset by 40 minutes [105:2].",
+            "Caffeine delayed sleep onset by 40 minutes [S3].",
             "I cannot approve this. Use the editor buttons.",
             {
                 "tool_calls": [

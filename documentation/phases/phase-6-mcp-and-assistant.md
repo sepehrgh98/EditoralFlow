@@ -130,6 +130,12 @@ The model often gave the correct source sentence in prose, but the verifier remo
 
 Run from `backend/` with `LLM_PROVIDER=ollama uv run python -m evals run assistant`. The JSON scorecard contains answers and checks for each question, and the Markdown scorecard summarizes the metrics.
 
+### Citation-label follow-up
+
+The assistant now receives short labels such as `[S1]` for verified source sentences returned by paper lookup, saved-review reads, and fact-checking. The backend resolves each label to the real paper ID and sentence index before returning the clickable quote. Labels are reused within a question and reset for the next question. Unknown labels are removed with a note.
+
+A repeat of the same 20 questions on 2026-12-01 with Ollama, prompt version 2, temperature 0, and seed 42 returned **7/8 expected citations**, up from **0/8**. All 20 answers passed citation validity, and **18/20** cases passed all checks, up from **10/20**. The remaining citation miss was a valid quote from paper 105 at index 1 when the question requested index 2. The run cost $0 in API charges.
+
 ## Done when
 
 - An MCP client (Claude Code or Desktop) gets cited verdicts back from EditoralFlow.
@@ -142,5 +148,5 @@ Run from `backend/` with `LLM_PROVIDER=ollama uv run python -m evals run assista
 All nine planned commits are complete on `phase-6`. The MCP adapter and saved-review assistant share the same tool registry. MCP defaults to read-only access, with optional draft creation. Approve, override, reject, and send back remain human editor actions. The chat stores its history per review and can copy suggestions into editable send-back notes.
 
 - **Live MCP demo.** Claude Code received a **Supported** verdict for the open-access claim and matched the quote to SciFact paper `27768226`, sentence index `2`. Claude Code reported US$0.0171 and the local Ollama fact-check cost $0 in API charges. [Recorded demo](../../README.md#connect-claude-using-mcp)
-- **Assistant workflow.** FakeLLM tests verified tool limits, review scope, exact source quotes, and saved chat history. The browser check with FakeLLM exercised citation links and copying a suggestion into revision notes. The [assistant evaluation](#assistant-evaluation) recorded a $0 local run and exposed the remaining live Ollama citation-formatting issue.
+- **Assistant workflow.** FakeLLM tests verified tool limits, review scope, exact source quotes, and saved chat history. The browser check with FakeLLM exercised citation links and copying a suggestion into revision notes. The [assistant evaluation](#assistant-evaluation) found unreliable citation formatting. The [citation-label follow-up](#citation-label-follow-up) improved the expected-citation score to 7/8.
 - **Architecture and setup.** The [system overview](../architecture/current-state.md#the-system-at-a-glance) shows how the review flows, assistant, and MCP connect. The [client guide](../mcp-client-setup.md) covers Claude Code and Claude Desktop.
