@@ -114,7 +114,11 @@ async def test_fresh_check_reports_disagreement_only_when_verdict_changes(
                 "explanation": "The study supports the claim.",
                 "confidence": 0.95,
             },
-            {"holds": True, "reason": "The trial found delayed sleep onset."},
+            {
+                "holds": True,
+                "evidence_sentences": [1],
+                "reason": "The trial found delayed sleep onset.",
+            },
             f"{reply} {note}" if model_repeats_note else reply,
         ]
     )

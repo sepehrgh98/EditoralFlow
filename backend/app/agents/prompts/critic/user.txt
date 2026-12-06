@@ -4,5 +4,5 @@ Claim:
 Verdict label:
 {label}
 
-Cited sentences (JSON array):
+Numbered cited sentences (JSON array):
 {citations}

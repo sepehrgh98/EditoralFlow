@@ -85,7 +85,7 @@ One commit at a time: explain before, explain module by module after, then stop 
 | --- | --- | --- | --- |
 | 1 | **Baselines.** Add the live-test cases to the assistant, grammar and style evals; record scores on Ollama before any fix | Numbers to beat | complete, dev-100 deferred |
 | 2 | **Assistant reads the review.** Saved findings with `[S]` labels in context, prompt rule, disagreement note, tests | "Why" answers match the review and quote it | complete |
-| 3 | **Focused citations.** Critic `evidence_sentences`, drop the rest, verifier prompt line, tests | Fewer, better citations | planned, dev-100 deferred |
+| 3 | **Focused citations.** Critic `evidence_sentences`, drop the rest, verifier prompt line, tests | Fewer, better citations | complete, dev-100 deferred |
 | 4 | **Finding filters in code.** Unchanged and missing quotes, `applies_if` on house rules, tests | Obvious false findings gone | planned |
 | 5 | **Finding critic.** One fast-tier pass per section in saved reviews, tests, eval run | Remaining false findings gone | planned |
 | 6 | **Hosted run and docs.** Hosted-model runs after approval, ADR, current-state, roadmap, MAP, Outcome | Before and after table | planned |
@@ -114,6 +114,10 @@ The 26-question Ollama comparison used the same fixtures and model settings as t
 | All questions | 23/26 | 25/26 |
 
 The remaining failure returned the exact expected quote and citation from the preloaded findings, but skipped the explicit `get_review` call expected by the original fixture.
+
+## Focused citation verification
+
+Scripted tests verify that the original paper and sentence index survive filtering, duplicate and out-of-range selection numbers cannot add citations, dropped citations appear in the trace, and an empty selection retries once before flagging a failed proof for review. The full dev-100 comparison remains deferred.
 
 ## Owner's answers (2026-12-02)
 

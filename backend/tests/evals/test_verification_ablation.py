@@ -44,8 +44,12 @@ def test_ablation_cli_separates_variants_and_resumes_completed_rows(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     answer_v3 = {**ANSWER, "confidence": 0.8}
-    accept = {"holds": True, "reason": "The quoted result supports the claim."}
-    reject = {"holds": False, "reason": "The quote is insufficient."}
+    accept = {
+        "holds": True,
+        "evidence_sentences": [1],
+        "reason": "The quoted result supports the claim.",
+    }
+    reject = {"holds": False, "evidence_sentences": [], "reason": "The quote is insufficient."}
     llm = FakeLLM(
         [
             ANSWER,

@@ -31,14 +31,18 @@ async def test_claim_loop_writes_scorecard_from_scripted_workflow(
                 "explanation": "Trial supports it.",
                 "confidence": 0.8,
             },
-            {"holds": True, "reason": "The cited trial supports the claim."},
+            {
+                "holds": True,
+                "evidence_sentences": [1],
+                "reason": "The cited trial supports the claim.",
+            },
             {
                 "label": "supported",
                 "sentence_numbers": [1],
                 "explanation": "The claim seems plausible.",
                 "confidence": 0.9,
             },
-            {"holds": False, "reason": "Plausibility is not evidence."},
+            {"holds": False, "evidence_sentences": [], "reason": "Plausibility is not evidence."},
             {"queries": ["vitamin bone fractures", "supplements hip fracture outcomes"]},
             {
                 "label": "contradicted",
@@ -46,7 +50,11 @@ async def test_claim_loop_writes_scorecard_from_scripted_workflow(
                 "explanation": "The trial found no reduction.",
                 "confidence": 0.6,
             },
-            {"holds": True, "reason": "The cited result contradicts the claim."},
+            {
+                "holds": True,
+                "evidence_sentences": [1],
+                "reason": "The cited result contradicts the claim.",
+            },
             {"queries": ["quantum chromodynamics", "gluon quark coupling"]},
             {
                 "label": "supported",
@@ -138,7 +146,11 @@ async def test_claim_loop_scores_against_the_editor_label(
                 "explanation": "Trial supports it.",
                 "confidence": 0.8,
             },
-            {"holds": True, "reason": "The cited trial supports the claim."},
+            {
+                "holds": True,
+                "evidence_sentences": [1],
+                "reason": "The cited trial supports the claim.",
+            },
         ]
     )
 

@@ -5,7 +5,7 @@ Rules:
 - contradicted: a source sentence states the opposite or reports a result that rules the claim out.
 - not_enough_info: use this only when no sentence addresses the claim or a material difference in population, intervention, outcome, or other condition leaves the claim unsettled.
 - Treat equivalent wording, unit conversions, rounding, and immaterial differences in detail as consistent. Check that direction and magnitude agree where the claim specifies them.
-- Cite every sentence needed to establish the verdict and include only sentences that carry evidence. For not_enough_info, give an empty list.
+- Cite the fewest sentences that settle the claim. Never cite a sentence about a different population or condition. For not_enough_info, give an empty list.
 
 Answer with explanation (one sentence), sentence_numbers (numbers shown in brackets), label (supported, contradicted, or not_enough_info), and confidence (a number from 0 to 1). Estimate the chance that your chosen label is correct based on the supplied sentences. Use lower confidence when the label is a close call. A clear lack of evidence can justify high confidence in not_enough_info.
 

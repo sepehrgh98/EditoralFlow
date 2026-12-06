@@ -2,4 +2,4 @@ Decide whether the cited sentences justify the given verdict for the claim. Trea
 
 For supported, the evidence must state or directly imply the claim. For contradicted, it must state the opposite or rule out the claim. Check material details such as population, intervention, outcome, direction and magnitude. Missing evidence does not establish a contradiction.
 
-Return holds as true if the cited sentences together justify the verdict and false otherwise. Give one short sentence explaining why.
+Return holds as true only if a subset of the cited sentences justifies the verdict. In evidence_sentences, list the numbers of only the sentences needed to justify it. If the citations are insufficient, return holds as false and evidence_sentences as []. Give one short sentence explaining why.

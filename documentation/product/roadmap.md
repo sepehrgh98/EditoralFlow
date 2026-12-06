@@ -103,7 +103,7 @@ The full SciFact dev-100 before-and-after comparison is deferred. The assistant,
 Found in the second Phase 6.5 live test on local Ollama models. These change agent behaviour, so they wait for their own design and an evaluation run instead of going into a UI phase.
 
 - **The assistant re-checks instead of reading the review.** Asked "why is this claim marked contradicted?", it called `check_claims`, got a different result from a fresh check and gave an answer that contradicted the saved verdict, with no quotes. The assistant now loads saved findings first, calls for a fresh check when asked or when the claim is absent, and reports any verdict disagreement on matching claim text.
-- **Weak extra citations.** The verifier cited two type 1 diabetes sentences for an obesity claim, one of which did not contradict it. It should cite only sentences that bear directly on the claim.
+- **Weak extra citations.** The verifier cited two type 1 diabetes sentences for an obesity claim, one of which did not contradict it. The existing proof critic now selects only citations needed for the verdict. The full precision and recall comparison is deferred.
 - **Style and grammar false positives.** "Avoid all capitals" on text with no capitals, "missing preposition" on correct English, and a grammar finding that says the sentence is correct. Findings that admit there is no error, or whose rule does not apply to the text, should be dropped.
 - **Design:** [Phase 6.6](../phases/phase-6.6-answer-quality.md) (agreed 2026-12-02). Comes before Phase 7.
 - **Status:** agreed; implementation on `phase-6.6`. Measure on the eval with both the local and the hosted model.
