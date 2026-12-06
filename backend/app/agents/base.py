@@ -86,4 +86,9 @@ class ReviewAgent(BaseAgent[AgentResult]):
 
     async def review(self, article: str) -> LLMResponse[AgentResult]:
         """Review the article. Returns the result and the LLM usage of the call."""
-        return await self.run(article=article)
+        response = await self.run(article=article)
+        issues = [issue for issue in response.content.issues if issue.is_actionable_in(article)]
+        return LLMResponse(
+            content=response.content.model_copy(update={"issues": issues}),
+            usage=response.usage,
+        )

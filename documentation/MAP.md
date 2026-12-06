@@ -56,7 +56,7 @@ Start here. Every documentation file is listed below with what it answers. Files
 | [0026](decisions/0026-budgeted-sentence-context.md) | Budgeted sentence context | accepted |
 | [0027](decisions/0027-reviews-as-durable-jobs.md) | Reviews as durable jobs | accepted |
 | [0028](decisions/0028-editor-approval-with-interrupt-and-checkpointer.md) | Editor approval with interrupt and a Postgres checkpointer | accepted |
-| [0029](decisions/0029-house-style-guide-rag.md) | House style guide with retrieval and rule citations | accepted |
+| [0029](decisions/0029-house-style-guide-rag.md) | House style guide with retrieval, rule citations and applicability checks | accepted |
 | [0030](decisions/0030-shared-tools-layer-and-human-only-approval.md) | Shared tools layer and human-only approval | accepted |
 | [0031](decisions/0031-mcp-server-with-official-sdk.md) | MCP server with the official SDK | accepted |
 | [0032](decisions/0032-tool-using-editor-assistant.md) | Tool-using editor's assistant and saved findings context | accepted |

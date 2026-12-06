@@ -32,6 +32,30 @@ async def test_review_puts_each_result_in_its_place() -> None:
     assert len(usage) == 2  # one record per agent, none overwritten
 
 
+async def test_quick_review_filters_unusable_grammar_and_style_findings() -> None:
+    real = {
+        "type": "grammar",
+        "text": "findings was",
+        "issue": "The verb must agree with the plural subject.",
+        "suggestion": "findings were",
+    }
+    finding_result = {
+        **GRAMMAR,
+        "issues": [
+            real,
+            {**real, "text": "invented quote"},
+            {**real, "text": " "},
+            {**real, "suggestion": " FINDINGS  WAS "},
+        ],
+    }
+    llm = FakeLLM([finding_result, finding_result])
+    response, usage = await run_review(build_review_graph(llm), "The findings was surprising.")
+
+    assert [issue.model_dump() for issue in response.grammar_result.issues] == [real]
+    assert [issue.model_dump() for issue in response.style_result.issues] == [real]
+    assert len(usage) == len(llm.calls) == 2
+
+
 async def test_grammar_and_style_run_at_the_same_time() -> None:
     grammar_started, style_started = asyncio.Event(), asyncio.Event()
 
