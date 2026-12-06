@@ -54,7 +54,7 @@ Added to the job row:
 
 New jobs and editor decisions wake workers through Postgres `LISTEN/NOTIFY`. A five-second poll covers missed notifications. A lease can be reclaimed after the heartbeat expires and the previous session's advisory lock is released. Each new editor decision starts a fresh attempt count.
 
-**Why not Redis + arq** (the target architecture's plan): the job state already lives in Postgres, and a second store means two sources of truth to keep in step, another service to host and back up, and no gain at demo scale. `SKIP LOCKED` queues are a standard production pattern. This replaces the Queue row in the target architecture. The ADR will be numbered in the 7a documentation commit. If load ever needs it, the claim function is the only code that would change.
+**Why not Redis + arq** (the target architecture's plan): the job state already lives in Postgres, and a second store means two sources of truth to keep in step, another service to host and back up, and no gain at demo scale. `SKIP LOCKED` queues are a standard production pattern. This replaces the Queue row in the target architecture. ADR 0037 records the queue decision. If load ever needs it, the claim function is the only code that would change.
 
 **Scaling:** `docker compose up --scale worker=3`. `REVIEW_WORKER_CONCURRENCY` stays per process.
 
@@ -222,7 +222,7 @@ A public demo must not show one visitor's drafts to another, and must not let an
 - **Operations:** health checks per service; nightly `pg_dump` to object storage; secrets in an env file on the server, never in the repo; a GitHub Actions workflow that deploys on a version tag after tests pass.
 - A short **deployment guide** (`documentation/deployment.md`) so the setup can be rebuilt from scratch.
 
-**Why not Vercel + Fly + managed Postgres + Qdrant Cloud** (the target architecture): four vendors, four bills and four sets of secrets for a demo. One server with Compose matches local development exactly and is easier to explain. ADR 0041 records this; the services stay separate containers, so splitting them later is a configuration change.
+**Why not Vercel + Fly + managed Postgres + Qdrant Cloud** (the target architecture): four vendors, four bills and four sets of secrets for a demo. One server with Compose matches local development exactly and is easier to explain. ADR 0042 is reserved for this decision; the services stay separate containers, so splitting them later is a configuration change.
 
 ---
 
@@ -250,12 +250,12 @@ A public demo must not show one visitor's drafts to another, and must not let an
 
 | # | Decision | Record |
 | --- | --- | --- |
-| 1 | Postgres `SKIP LOCKED` queue and a separate worker process instead of Redis + arq | ADR 0036 (supersedes the Queue row of the target architecture) |
-| 2 | LLM call ledger with numbers only, and a metrics dashboard | ADR 0037 |
-| 3 | Exact caches on; semantic cache and model routing kept only if the eval shows a gain | ADR 0038 |
-| 4 | Layered prompt-injection defence that warns the editor instead of blocking | ADR 0039 |
-| 5 | Anonymous cookie workspaces, one admin login, budget limits from the ledger | ADR 0040 |
-| 6 | One server with Docker Compose and Caddy; hosted fast model for the public demo | ADR 0041 (supersedes the Deploy row of the target architecture) |
+| 1 | Postgres `SKIP LOCKED` queue and a separate worker process instead of Redis + arq | [ADR 0037](../decisions/0037-postgres-review-queue.md) (supersedes the Queue row of the target architecture) |
+| 2 | Metadata-only LLM call ledger and a metrics dashboard | [ADR 0038](../decisions/0038-model-call-ledger-and-dashboard.md) |
+| 3 | Exact caches enabled, strong-only the default, routing opt-in | [ADR 0039](../decisions/0039-exact-caches-and-verification-routing.md) |
+| 4 | Layered prompt-injection defence that warns the editor instead of blocking | ADR 0040 |
+| 5 | Anonymous cookie workspaces, one admin login, budget limits from the ledger | ADR 0041 |
+| 6 | One server with Docker Compose and Caddy; hosted fast model for the public demo | ADR 0042 (supersedes the Deploy row of the target architecture) |
 
 ## Owner's answers (2026-12-02)
 
@@ -286,7 +286,7 @@ One commit at a time: explain before, explain module by module after, then stop 
 | 4 | **Dashboard and review cost label.** New page, charts, top-bar label | Dashboard page in the app | complete |
 | 5 | **Caches.** Retrieval and verdict caches, keys with versions, ledger `cache_hit` | Second identical review is faster and cheaper; dashboard shows savings | complete |
 | 6 | **Routing.** Fast-first verification with escalation rules; eval comparison of three setups | Scorecard: accuracy and cost for fast, strong, routed | complete |
-| 7 | **Docs.** current-state, target architecture, ADRs 0036–0038, roadmap, MAP, Outcome | 7a documented | planned |
+| 7 | **Docs.** current-state, target architecture, ADRs 0037–0039, roadmap, MAP, Outcome | 7a documented | complete |
 
 ### 7b (branch `phase-7b`)
 
@@ -299,4 +299,14 @@ One commit at a time: explain before, explain module by module after, then stop 
 | 12 | **Workspaces and admin login.** Cookie workspace, scoping, TTL cleanup, samples, admin session | Two browsers see separate inboxes | planned |
 | 13 | **Limits and budget.** Rate limits, per-workspace quotas, daily budget from ledger, MCP token | Budget stop message when the cap is reached | planned |
 | 14 | **Deployment (deferred).** Alembic migrations, production Compose, Caddy, backups, deploy workflow, deployment guide | Running on the server over HTTPS | deferred |
-| 15 | **Public demo and docs (deferred).** URL in README, ADRs 0039–0041, current-state, roadmap, MAP, Outcome | Public demo URL works and dashboard shows cost per article | deferred |
+| 15 | **Public demo and docs (deferred).** URL in README, ADRs 0040–0042, current-state, roadmap, MAP, Outcome | Public demo URL works and dashboard shows cost per article | deferred |
+
+
+## Outcome
+
+Phase 7a completed locally on `phase-7a` on December 5, 2026.
+
+- **Review workers and progress.** Postgres integration tests verified that two worker processes prepared ten jobs once each and that a replacement worker resumed an interrupted review without repeating saved grammar work. The local Ollama review showed the live Grammar, Style and Fact-check progress.
+- **Cost and timing.** The local dashboard recorded one review, a $0 Ollama model charge and a separate Claude cost estimate. It showed latency and model calls by agent. Postgres integration tests verified cache-hit accounting.
+- **Exact caches and routing.** The retrieval and verdict caches are enabled with Postgres. The [local routing comparison](#routing-comparison) is recorded above. Strong-only remains the default.
+- **Verification.** `make check` passed 323 tests, and the Postgres integration suite passed 24 tests. Phase 7b is planned and public deployment is deferred.
