@@ -35,6 +35,8 @@ CREATE TABLE IF NOT EXISTS step_timings (
     CHECK ((review_id IS NULL) = (version IS NULL))
 );
 
+ALTER TABLE step_timings ADD COLUMN IF NOT EXISTS cache_hit boolean;
+
 CREATE INDEX IF NOT EXISTS step_timings_review_version_idx ON step_timings (review_id, version)
     WHERE review_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS step_timings_created_at_idx ON step_timings (created_at);

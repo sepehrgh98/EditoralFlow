@@ -43,7 +43,7 @@ export function ReviewCostLabel({ reviewId, updatedAt, active }: {
 
   const record = result && "data" in result ? result.data : null;
   const error = result && "error" in result ? result.error : null;
-  const hasMeasurements = record !== null && (record.calls.calls > 0 || record.review_activity_ms !== null);
+  const hasMeasurements = record !== null && (record.calls.calls > 0 || (record.calls.cached_calls ?? 0) > 0 || record.review_activity_ms !== null);
   const label = hasMeasurements
     ? `${modelCost(record.calls)} · ${duration(record.review_activity_ms)}`
     : active ? "Cost and time" : "Metrics unavailable";

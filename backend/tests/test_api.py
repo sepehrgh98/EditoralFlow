@@ -37,6 +37,7 @@ def make_settings(**overrides: object) -> Settings:
         "corpus_path": FIXTURE_CORPUS_PATH,
         "retriever": "bm25",
         "database_url": None,
+        "fact_check_cache_enabled": False,
         **overrides,
     }
     return Settings(_env_file=None, **values)  # type: ignore[call-arg]

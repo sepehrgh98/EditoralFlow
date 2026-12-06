@@ -35,7 +35,7 @@ _WINDOWS = {"24h": timedelta(hours=24), "7d": timedelta(days=7), "30d": timedelt
 # or token count yields SQL NULL so that an unknown estimate is never fabricated.
 _PRICED_CALLS: LiteralString = """
     SELECT c.*, CASE WHEN provider = 'ollama' OR cache_hit THEN 0 ELSE cost_usd END AS actual_cost,
-           CASE WHEN provider = 'ollama' AND NOT cache_hit THEN
+           CASE WHEN provider = 'ollama' THEN
                (input_tokens * (rate.tokens ->> 0)::double precision
                 + output_tokens * (rate.tokens ->> 1)::double precision) / 1000000
            END AS claude_cost,
@@ -57,16 +57,19 @@ _PRICED_CALLS: LiteralString = """
 """
 
 _CALL_TOTALS: LiteralString = """
-    count(*) AS calls,
+    count(*) FILTER (WHERE NOT cache_hit) AS calls,
+    count(*) FILTER (WHERE cache_hit) AS cached_calls,
     count(*) FILTER (WHERE NOT ok) AS failed_calls,
-    coalesce(sum(input_tokens), 0) AS input_tokens,
-    coalesce(sum(output_tokens), 0) AS output_tokens,
+    coalesce(sum(input_tokens) FILTER (WHERE NOT cache_hit), 0) AS input_tokens,
+    coalesce(sum(output_tokens) FILTER (WHERE NOT cache_hit), 0) AS output_tokens,
     coalesce(sum(actual_cost), 0) AS cost_usd,
     count(*) FILTER (WHERE actual_cost IS NULL) AS unpriced_calls,
-    sum(claude_cost) AS estimated_claude_cost_usd,
-    coalesce(sum(latency_ms), 0) AS latency_ms,
-    percentile_cont(0.5) WITHIN GROUP (ORDER BY latency_ms) AS latency_p50_ms,
-    percentile_cont(0.95) WITHIN GROUP (ORDER BY latency_ms) AS latency_p95_ms
+    sum(claude_cost) FILTER (WHERE NOT cache_hit) AS estimated_claude_cost_usd,
+    coalesce(sum(latency_ms) FILTER (WHERE NOT cache_hit), 0) AS latency_ms,
+    percentile_cont(0.5) WITHIN GROUP (ORDER BY latency_ms)
+        FILTER (WHERE NOT cache_hit) AS latency_p50_ms,
+    percentile_cont(0.95) WITHIN GROUP (ORDER BY latency_ms)
+        FILTER (WHERE NOT cache_hit) AS latency_p95_ms
 """
 
 _ARTICLE_COSTS: LiteralString = """
@@ -119,6 +122,7 @@ class MetricsRepository:
                            count(*) FILTER (WHERE cache_hit)::double precision
                                / nullif(count(*), 0) AS hit_rate,
                            sum(saved_cost) AS estimated_saved_usd,
+                           sum(claude_cost) FILTER (WHERE cache_hit) AS estimated_claude_saved_usd,
                            count(*) FILTER (WHERE cache_hit AND saved_cost IS NULL) AS unpriced_hits
                     FROM calls WHERE created_at >= %(since)s AND created_at <= %(now)s
                     """,
@@ -126,6 +130,19 @@ class MetricsRepository:
                 )
             ).fetchone()
             assert row is not None
+            retrieval = await (
+                await conn.execute(
+                    """
+                    SELECT count(*) FILTER (WHERE cache_hit) AS retrieval_hits,
+                           count(*) FILTER (WHERE cache_hit)::double precision
+                               / nullif(count(*), 0) AS retrieval_hit_rate
+                    FROM step_timings WHERE cache_hit IS NOT NULL
+                      AND created_at >= %(since)s AND created_at <= %(now)s
+                    """,
+                    parameters,
+                )
+            ).fetchone()
+            assert retrieval is not None
             costs = await (
                 await conn.execute(
                     f"""
@@ -192,7 +209,7 @@ class MetricsRepository:
             window=window,
             provider=provider,
             calls=CallMetrics.model_validate(row),
-            cache=CacheMetrics.model_validate(row),
+            cache=CacheMetrics.model_validate({**row, **retrieval}),
             article_costs=ArticleCosts.model_validate(
                 next(item for item in costs if item["day"] is None)
             ),
@@ -232,7 +249,7 @@ class MetricsRepository:
                         percentile_cont(0.5) WITHIN GROUP (ORDER BY latency_ms) AS latency_p50_ms,
                         percentile_cont(0.95) WITHIN GROUP (ORDER BY latency_ms) AS latency_p95_ms
                     FROM step_timings
-                    WHERE created_at >= %(since)s AND created_at <= %(now)s
+                    WHERE cache_hit IS NULL AND created_at >= %(since)s AND created_at <= %(now)s
                     GROUP BY agent, step ORDER BY agent, step
                     """,
                     parameters,
@@ -323,7 +340,7 @@ class MetricsRepository:
                     WHERE source = 'review' AND review_id = ANY(%(ids)s)
                     UNION ALL
                     SELECT review_id, version, created_at, latency_ms FROM step_timings
-                    WHERE source = 'review' AND review_id = ANY(%(ids)s)
+                    WHERE source = 'review' AND cache_hit IS NULL AND review_id = ANY(%(ids)s)
                 ), spans AS (
                     SELECT review_id, version,
                         max(created_at)

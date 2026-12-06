@@ -243,9 +243,14 @@ export function DashboardContent({ data }: { data: DashboardMetrics }) {
           <Breakdown rows={[
             ["Running", count.format(queue.running)],
             ["Revising", count.format(queue.revising)],
-            ["Cache hit rate", ratio(cache.hit_rate)],
-            ["Cache hits", count.format(cache.hits)],
+            ["Model cache hit rate", ratio(cache.hit_rate)],
+            ["Model calls avoided", count.format(cache.hits)],
+            ["Search cache hit rate", ratio(cache.retrieval_hit_rate)],
+            ["Search cache hits", count.format(cache.retrieval_hits)],
             ["Estimated cache savings", money(cache.estimated_saved_usd)],
+            ...(cache.estimated_claude_saved_usd !== null ? [
+              ["Ollama cache savings on Claude (estimate)", money(cache.estimated_claude_saved_usd)] as const,
+            ] : []),
           ]} />
           {cache.unpriced_hits > 0 && (
             <p className="mt-3 text-xs text-muted-foreground">{count.format(cache.unpriced_hits)} cache hits had no price.</p>

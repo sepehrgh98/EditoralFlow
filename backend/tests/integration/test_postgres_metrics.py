@@ -181,7 +181,7 @@ async def test_metrics_aggregate_distinct_costs_latencies_and_review_volume(
             )
 
         summary = client.get("/metrics/summary", params={"window": "24h"}).json()
-        assert summary["calls"]["calls"] == 5
+        assert summary["calls"]["calls"] == 4
         assert summary["calls"]["cost_usd"] == pytest.approx(0.23)
         assert summary["calls"]["unpriced_calls"] == 1
         assert summary["calls"]["estimated_claude_cost_usd"] == pytest.approx(0.002)
@@ -211,8 +211,8 @@ async def test_metrics_aggregate_distinct_costs_latencies_and_review_volume(
         ).json()
         by_name = {item["agent"]: item for item in by_agent["agents"]}
         assert set(by_name) == {"verifier", "assistant", "style"}
-        assert by_name["verifier"]["calls"] == 2
-        assert by_name["verifier"]["latency_p50_ms"] == 400
+        assert by_name["verifier"]["calls"] == 1
+        assert by_name["verifier"]["latency_p50_ms"] == 300
         assert by_name["style"]["failed_calls"] == 1
         assert by_agent["steps"][0]["latency_p50_ms"] == 200
         assert by_agent["steps"][0]["latency_p95_ms"] == 290
@@ -221,7 +221,7 @@ async def test_metrics_aggregate_distinct_costs_latencies_and_review_volume(
         [review] = reviews["reviews"]
         assert reviews["window"] is None
         assert review["review_id"] == str(hosted)
-        assert review["calls"]["calls"] == 4
+        assert review["calls"]["calls"] == 3
         assert review["calls"]["cost_usd"] == pytest.approx(0.25)
         assert review["review_activity_ms"] == pytest.approx(1400)
         assert sum(agent["cost_usd"] for agent in review["agents"]) == pytest.approx(0.25)

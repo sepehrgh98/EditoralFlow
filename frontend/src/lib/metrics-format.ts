@@ -15,7 +15,8 @@ export function money(value: number | null): string {
 }
 
 export function modelCost(calls: CallMetrics): string {
-  if (calls.calls === 0 || calls.unpriced_calls === calls.calls) return unavailable;
+  if (calls.calls === 0) return calls.cached_calls ? money(0) : unavailable;
+  if (calls.unpriced_calls === calls.calls) return unavailable;
   const amount = money(calls.cost_usd);
   return calls.unpriced_calls ? `≥ ${amount}` : amount;
 }

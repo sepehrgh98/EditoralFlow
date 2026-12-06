@@ -14,6 +14,7 @@ type MetricsProvider = Literal["ollama", "anthropic"]
 
 class CallMetrics(BaseModel):
     calls: int = 0
+    cached_calls: int = 0
     failed_calls: int = 0
     input_tokens: int = 0
     output_tokens: int = 0
@@ -68,6 +69,9 @@ class CacheMetrics(BaseModel):
     hit_rate: float | None
     estimated_saved_usd: float | None
     unpriced_hits: int
+    estimated_claude_saved_usd: float | None
+    retrieval_hits: int
+    retrieval_hit_rate: float | None
 
 
 class MetricsScope(BaseModel):

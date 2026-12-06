@@ -6,6 +6,7 @@ export type MetricsFilters = { window: MetricsWindow; provider?: MetricsProvider
 
 export type CallMetrics = {
   calls: number;
+  cached_calls?: number;
   failed_calls: number;
   input_tokens: number;
   output_tokens: number;
@@ -54,6 +55,9 @@ export type MetricsSummary = {
     hit_rate: number | null;
     estimated_saved_usd: number | null;
     unpriced_hits: number;
+    estimated_claude_saved_usd: number | null;
+    retrieval_hits: number;
+    retrieval_hit_rate: number | null;
   };
   daily: DailyMetrics[];
 };

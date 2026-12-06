@@ -59,6 +59,7 @@ class Settings(BaseSettings):
     llm_max_tokens: int = Field(default=16000, gt=0)
 
     # Fact-checking
+    fact_check_cache_enabled: bool = True
     retriever: RetrieverMode = "bm25_rerank"
     embedding_model: str = DEFAULT_EMBEDDING_MODEL
     reranker_model: str = DEFAULT_RERANKER_MODEL

@@ -58,6 +58,10 @@ class ClaimState(ClaimInput, ClaimOutput):
     context: NumberedSources
     critique: CriticAnswer | None
     proof_citations: list[Citation]
+    proof_cache_key: str | None
+    proof_cache_hit: bool
+    verifier_usage: Usage | None
+    critic_usage: Usage | None
 
 
 class ClaimUpdate(TypedDict, total=False):
@@ -70,6 +74,10 @@ class ClaimUpdate(TypedDict, total=False):
     verified: ClaimResult
     critique: CriticAnswer | None
     proof_citations: list[Citation]
+    proof_cache_key: str | None
+    proof_cache_hit: bool
+    verifier_usage: Usage | None
+    critic_usage: Usage | None
     stated_prediction: tuple[Label, float] | None
     evidence_passed: bool
     critic_checks: int

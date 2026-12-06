@@ -16,7 +16,7 @@ from typing import Literal, LiteralString, cast
 from psycopg import AsyncConnection, Error, sql
 
 from app.llm.base import ModelTier, Usage
-from app.llm.context import CallContext, llm_call_context
+from app.llm.context import CallContext, call_context, llm_call_context
 
 logger = logging.getLogger(__name__)
 _SCHEMA_PATH = Path(__file__).with_name("observability_schema.sql")
@@ -36,6 +36,7 @@ class CallRecord:
     latency_ms: float
     error_kind: str | None
     created_at: datetime
+    cache_hit: bool = False
 
 
 @dataclass(frozen=True)
@@ -44,6 +45,7 @@ class StepRecord:
     step: TimedStep
     latency_ms: float
     created_at: datetime
+    cache_hit: bool | None = None
 
 
 type LedgerRecord = CallRecord | StepRecord
@@ -74,6 +76,35 @@ def measure_step(step: TimedStep) -> Iterator[None]:
                 llm_call_context.get(), step, (perf_counter() - started) * 1000, datetime.now(UTC)
             )
         )
+
+
+def record_cache_lookup(*, hit: bool, latency_ms: float) -> None:
+    ledger = _timing_ledger.get()
+    if ledger is not None:
+        ledger.record(
+            StepRecord(llm_call_context.get(), "retrieval", latency_ms, datetime.now(UTC), hit)
+        )
+
+
+def record_cached_usage(
+    usage: Usage, *, provider: str, agent: str, tier: ModelTier, latency_ms: float = 0
+) -> None:
+    ledger = _timing_ledger.get()
+    if ledger is not None:
+        with call_context(agent=agent):
+            ledger.record(
+                CallRecord(
+                    llm_call_context.get(),
+                    provider,
+                    usage.model,
+                    tier,
+                    usage.model_copy(update={"cost_usd": 0.0}),
+                    latency_ms,
+                    None,
+                    datetime.now(UTC),
+                    cache_hit=True,
+                )
+            )
 
 
 class Ledger:
@@ -155,10 +186,19 @@ class Ledger:
                         record.error_kind is None,
                         record.error_kind,
                         record.created_at,
+                        record.cache_hit,
                     )
                 )
             else:
-                timings.append((*attribution, record.step, record.latency_ms, record.created_at))
+                timings.append(
+                    (
+                        *attribution,
+                        record.step,
+                        record.latency_ms,
+                        record.created_at,
+                        record.cache_hit,
+                    )
+                )
         async with (
             await AsyncConnection.connect(self._database_url, connect_timeout=5) as conn,
             conn.cursor() as cursor,
@@ -169,8 +209,8 @@ class Ledger:
                     """
                     INSERT INTO llm_calls (
                         review_id, version, source, agent, provider, model, tier, input_tokens,
-                        output_tokens, latency_ms, cost_usd, ok, error_kind, created_at
-                    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                        output_tokens, latency_ms, cost_usd, ok, error_kind, created_at, cache_hit
+                    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                     """,
                     calls,
                 )
@@ -178,8 +218,8 @@ class Ledger:
                 await cursor.executemany(
                     """
                     INSERT INTO step_timings (
-                        review_id, version, source, agent, step, latency_ms, created_at
-                    ) VALUES (%s, %s, %s, %s, %s, %s, %s)
+                        review_id, version, source, agent, step, latency_ms, created_at, cache_hit
+                    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
                     """,
                     timings,
                 )

@@ -21,6 +21,8 @@ from app.agents.assistant import EditorAssistant
 from app.agents.context import ContextAssembler
 from app.agents.style_guide import load_style_guide
 from app.api import assistant, fact_check, health, library, metrics, review, reviews
+from app.cache.storage import PostgresCache
+from app.cache.verdicts import VerdictCache
 from app.core.config import Settings, get_settings
 from app.core.logging import setup_logging
 from app.llm.base import LLMClient
@@ -52,6 +54,7 @@ def _fact_check_graph(
     assembler: ContextAssembler,
     *,
     max_claims: int,
+    verdict_cache: VerdictCache | None = None,
 ) -> FactCheckGraph:
     return build_fact_check_graph(
         llm,
@@ -62,6 +65,7 @@ def _fact_check_graph(
         reranker_relevance_threshold=settings.reranker_relevance_threshold,
         confidence_threshold=settings.confidence_threshold,
         max_claims=max_claims,
+        verdict_cache=verdict_cache,
     )
 
 
@@ -95,19 +99,37 @@ async def open_services(settings: Settings, client: LLMClient) -> AsyncIterator[
         fact_check_graph: FactCheckGraph | None = None
         tool_fact_check_graph: FactCheckGraph | None = None
         fact_check_error = ""
+        cache = None
+        verdict_cache = None
+        if settings.database_url and settings.fact_check_cache_enabled:
+            cache = PostgresCache(settings.database_url.get_secret_value())
+            await cache.initialize()
+            verdict_cache = VerdictCache(cache, settings)
         try:
             corpus = load_corpus(settings.corpus_path)
-            retriever = await resources.enter_async_context(build_retriever(settings, corpus))
+            retriever = await resources.enter_async_context(
+                build_retriever(settings, corpus, cache=cache)
+            )
             assembler = await build_context_assembler(settings, retriever)
             fact_check_graph = _fact_check_graph(
-                settings, client, retriever, assembler, max_claims=settings.fact_check_max_claims
+                settings,
+                client,
+                retriever,
+                assembler,
+                max_claims=settings.fact_check_max_claims,
+                verdict_cache=verdict_cache,
             )
             tool_max_claims = min(settings.fact_check_max_claims, MAX_TOOL_CLAIMS)
             tool_fact_check_graph = (
                 fact_check_graph
                 if tool_max_claims == settings.fact_check_max_claims
                 else _fact_check_graph(
-                    settings, client, retriever, assembler, max_claims=tool_max_claims
+                    settings,
+                    client,
+                    retriever,
+                    assembler,
+                    max_claims=tool_max_claims,
+                    verdict_cache=verdict_cache,
                 )
             )
             logger.info("Fact-check ready: retriever=%s", settings.retriever)

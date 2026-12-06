@@ -121,6 +121,8 @@ Two exact caches, both in Postgres with a time-to-live:
 
 **Semantic cache (measured, optional):** reuse a verdict when a new claim's embedding is very close (cosine ≥ 0.95) to a cached claim with the same evidence. It is **off by default** and only turned on if the evaluation shows no wrong reuse. The risk is real: "X increases Y" and "X does not increase Y" can embed closely, so the check also requires the same negation and numbers.
 
+The exact caches are enabled when Postgres is configured and can be disabled with `FACT_CHECK_CACHE_ENABLED=false`. Retrieval entries expire after seven days and verdicts after 24 hours. Vector and hybrid retrieval use the published index alias's physical collection as the version and bypass caching when a stable version is unavailable. Verdict keys cover the ordered evidence and its text, model settings, and both the verifier and proof critic prompts. Only decisive outcomes accepted by the proof critic and above the review threshold are stored. Hits rebuild citations from the current evidence. Failed, uncertain, or unavailable cache lookups fall through to normal fact-checking.
+
 Cached answers are marked `cache_hit` in the ledger, so the dashboard shows savings. A side effect that helps Phase 6.6: when the assistant checks a claim the review already checked with the same evidence, it gets the same verdict.
 
 ## 5. Model routing
@@ -255,7 +257,7 @@ One commit at a time: explain before, explain module by module after, then stop 
 | 2b | **Live progress.** Progress events from the graph, `progress` on the job API, review page and Inbox | "Checking claim 3 of 7" while a review runs | complete |
 | 3 | **Metrics API.** Summary, per-agent and per-review endpoints | JSON with cost per article and per agent | complete |
 | 4 | **Dashboard and review cost label.** New page, charts, top-bar label | Dashboard page in the app | complete |
-| 5 | **Caches.** Retrieval and verdict caches, keys with versions, ledger `cache_hit` | Second identical review is faster and cheaper; dashboard shows savings | planned |
+| 5 | **Caches.** Retrieval and verdict caches, keys with versions, ledger `cache_hit` | Second identical review is faster and cheaper; dashboard shows savings | complete |
 | 6 | **Routing.** Fast-first verification with escalation rules; eval comparison of three setups | Scorecard: accuracy and cost for fast, strong, routed | planned |
 | 7 | **Docs.** current-state, target architecture, ADRs 0036–0038, roadmap, MAP, Outcome | 7a documented | planned |
 
