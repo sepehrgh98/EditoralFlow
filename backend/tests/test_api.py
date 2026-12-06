@@ -108,3 +108,11 @@ def test_cors_allows_the_frontend(client: TestClient) -> None:
 def test_create_app_builds_the_configured_client() -> None:
     with TestClient(create_app(settings=make_settings())) as client:
         assert client.get("/health").json()["provider"] == "ollama"
+
+
+def test_metrics_require_postgres_but_quick_review_still_works(client: TestClient) -> None:
+    for endpoint in ("summary", "agents", "reviews"):
+        response = client.get(f"/metrics/{endpoint}")
+        assert response.status_code == 503
+        assert response.json()["detail"] == "Metrics require a configured DATABASE_URL."
+    assert client.post("/review", json={"article": "A draft for Quick check."}).status_code == 200

@@ -177,6 +177,16 @@ With `DATABASE_URL` set, the service records model usage in `llm_calls` and retr
 
 A bounded background queue batches writes and drains on graceful shutdown. A full queue or a database write failure can drop measurements, and a hard process stop can lose unflushed measurements. Usage describes a logical model client call and may include provider retries from the existing usage accounting. Without a database, calls run without the ledger. The metrics API and dashboard are later Phase 7a steps.
 
+### Metrics API
+
+With Postgres configured, three read-only endpoints expose the ledger. The review and agent metrics contain numeric and attribution fields without article or prompt text.
+
+- `GET /metrics/summary` returns model usage, median and p90 cost per priced completed article, UTC daily trends, submitted review volume, failure rate, average revision rounds, queue age and cache statistics.
+- `GET /metrics/agents` returns cost, tokens and p50/p95 model latency by agent, plus p50/p95 retrieval and reranking timings.
+- `GET /metrics/reviews` returns a paginated list or a single review selected with `review_id`. Each row includes totals, an agent breakdown, and an estimate of the review's active time. That time is the sum of the recorded activity spans per draft version. It excludes gaps between versions and assistant calls. Several model calls may overlap.
+
+The rolling `window` accepts `24h`, `7d` or `30d` and defaults to seven days. A single review without an explicit window uses its full history. The `provider` filter selects model rows and review cohorts with matching calls. Queue health and non-model timings are shared across providers. Article cost uses the recorded review calls over all versions for measured reviews in a completed state, grouped by the job's last update. Articles with unknown charges are counted separately from priced articles. Assistant usage is included in the review breakdown and excluded from article cost. Ollama usage has zero model charge and a separate Claude estimate using the configured fast and strong rates and the recorded tokens. Unknown prices remain unknown. Cache savings are estimates from available hit tokens and model prices. The dashboard that presents these endpoints is a later Phase 7a step.
+
 ### Saved-review assistant API
 
 `POST /reviews/{id}/assistant` accepts a question and returns the answer, verified paper quotes, tools used, and the assistant model calls' usage. `GET /reviews/{id}/assistant` returns the completed exchanges in order. Each question and answer is stored together in Postgres in `assistant_messages`, and follow-up questions include the saved conversation.
@@ -214,6 +224,7 @@ The frontend uses `http://localhost:8000` by default and accepts `NEXT_PUBLIC_AP
 | `backend/app/agents/assistant.py`, `backend/app/workflows/assistant_graph.py` | Prompts the assistant, restricts tools and review scope, and verifies each citation against the corpus |
 | `backend/app/api/assistant.py`, `backend/app/storage/assistant.py` | Answers questions and saves each completed exchange in Postgres |
 | `backend/app/llm/context.py`, `backend/app/observability/` | Attributes model calls and stage timings, and batches ledger writes to Postgres |
+| `backend/app/api/metrics.py`, `backend/app/storage/metrics.py` | Read-only Postgres aggregates for cost, volume, queue health and latency |
 | `backend/evals/runners/assistant.py`, `backend/evals/assistant_fixtures.py` | Scores the production assistant loop on fixture reviews and papers, reporting original questions, saved-verdict questions and fresh-check disagreement separately |
 | `backend/app/api/review.py` | `POST /review`: rejects blank articles (422), maps `LLMError` to 503 and `LLMOutputError` to 502 |
 | `backend/app/api/fact_check.py` | `POST /fact-check`: runs the fact-check graph with the configured concurrency limit |

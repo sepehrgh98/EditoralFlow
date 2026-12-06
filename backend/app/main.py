@@ -20,7 +20,7 @@ from starlette.routing import Route
 from app.agents.assistant import EditorAssistant
 from app.agents.context import ContextAssembler
 from app.agents.style_guide import load_style_guide
-from app.api import assistant, fact_check, health, library, review, reviews
+from app.api import assistant, fact_check, health, library, metrics, review, reviews
 from app.core.config import Settings, get_settings
 from app.core.logging import setup_logging
 from app.llm.base import LLMClient
@@ -213,6 +213,7 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None) -
 
     app.include_router(assistant.router)
     app.include_router(library.router)
+    app.include_router(metrics.router)
     app.include_router(review.router)
     app.include_router(reviews.router)
     app.include_router(fact_check.router)

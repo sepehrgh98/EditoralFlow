@@ -110,6 +110,8 @@ On each review page, the top bar gets a small **cost and time** label ("$0.004 Â
 
 With local Ollama, cost shows as $0 and the dashboard still shows tokens and latency. Next to it, an **"on Claude this would cost"** estimate applies the price table to the same tokens, so the 7b budget can be set from measured numbers before any money is spent. It is labelled as an estimate, since token counts differ between models.
 
+The API uses rolling windows for usage, UTC daily buckets for trends, and lifetime review costs for measured completed articles. The provider filter applies to model calls and selects review cohorts with matching calls. Queue health and non-model timings remain shared across providers. By-review activity is estimated from recorded spans for each draft version, excluding assistant calls. See [current state](../architecture/current-state.md#metrics-api) for exact definitions.
+
 ## 4. Caching
 
 Two exact caches, both in Postgres with a time-to-live:
@@ -251,7 +253,7 @@ One commit at a time: explain before, explain module by module after, then stop 
 | 1 | **Call ledger.** Call context, `llm_calls` and `step_timings` tables, batched writer, tests | Every model call of a review is stored with agent and cost | complete |
 | 2 | **Separate worker.** `app.worker`, `SKIP LOCKED` claim, heartbeat, attempts, NOTIFY, Compose service | Two workers process ten jobs once each; killed worker's job resumes | complete |
 | 2b | **Live progress.** Progress events from the graph, `progress` on the job API, review page and Inbox | "Checking claim 3 of 7" while a review runs | complete |
-| 3 | **Metrics API.** Summary, per-agent and per-review endpoints | JSON with cost per article and per agent | planned |
+| 3 | **Metrics API.** Summary, per-agent and per-review endpoints | JSON with cost per article and per agent | complete |
 | 4 | **Dashboard and review cost label.** New page, charts, top-bar label | Dashboard page in the app | planned |
 | 5 | **Caches.** Retrieval and verdict caches, keys with versions, ledger `cache_hit` | Second identical review is faster and cheaper; dashboard shows savings | planned |
 | 6 | **Routing.** Fast-first verification with escalation rules; eval comparison of three setups | Scorecard: accuracy and cost for fast, strong, routed | planned |
