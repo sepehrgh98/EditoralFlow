@@ -10,3 +10,8 @@
 {"id":"plain-language-clean","original":"Researchers will use the survey to track responses.","text":"Researchers will use the survey to track responses."}
 {"id":"redundancy-violation","original":"Each participant received the same set of instructions.","text":"Each and every participant received the same set of instructions.","rule_id":"STYLE-030"}
 {"id":"redundancy-clean","original":"Each participant received the same set of instructions.","text":"Each participant received the same set of instructions."}
+{"id": "phase-6.6-capitals", "original": "The study followed participants for six months.", "text": "The study followed participants for six months."}
+{"id": "phase-6.6-preposition", "original": "The researchers followed the participants for six months.", "text": "The researchers followed the participants for six months."}
+{"id": "phase-6.6-correct", "original": "The study included adults from three clinics.", "text": "The study included adults from three clinics."}
+{"id": "phase-6.6-similar-preposition", "original": "The report compares patients in two groups.", "text": "The report compares patients in two groups."}
+{"id": "phase-6.6-similar-capitals", "original": "The researchers measured blood pressure at each visit.", "text": "The researchers measured blood pressure at each visit."}

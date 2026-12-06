@@ -172,14 +172,29 @@ def build_claim_graph(
         ) as run:
             if verdict.label == "not_enough_info":
                 run.add_outputs({"skipped": True, "reason": "No proof to check."})
-                return {"critique": None}
+                return {"critique": None, "proof_citations": []}
 
             checked = await critic.check(verified.claim, verdict)
-            run.add_outputs(checked.content.model_dump(mode="json"))
+            critique = checked.content
+            selected = set(critique.evidence_sentences) if critique.holds else set()
+            kept, dropped = [], []
+            for number, citation in enumerate(verdict.citations, start=1):
+                (kept if number in selected else dropped).append(citation)
+            if critique.holds and not kept:
+                critique = critique.model_copy(
+                    update={"holds": False, "reason": "The proof critic kept no valid citations."}
+                )
+            run.add_outputs(
+                {
+                    **critique.model_dump(mode="json"),
+                    "dropped_citations": [citation.model_dump(mode="json") for citation in dropped],
+                }
+            )
             return {
-                "critique": checked.content,
+                "critique": critique,
+                "proof_citations": kept,
                 "critic_checks": 1,
-                "critic_rejections": int(not checked.content.holds),
+                "critic_rejections": int(not critique.holds),
                 "usage": [checked.usage],
             }
 
@@ -229,7 +244,10 @@ def build_claim_graph(
         ):
             reason = "The verifier's confidence was below the review threshold."
 
-        result = verified.model_copy(update={"retries": state["retries"]})
+        verdict = verified.verdict
+        if self_check_enabled:
+            verdict = verdict.model_copy(update={"citations": state["proof_citations"]})
+        result = verified.model_copy(update={"retries": state["retries"], "verdict": verdict})
         if reason is not None:
             result = result.model_copy(
                 update={

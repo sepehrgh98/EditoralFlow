@@ -15,6 +15,12 @@ class Issue(BaseModel):
     issue: str = Field(description="Short explanation of what is wrong.")
     suggestion: str = Field(description="The corrected or improved text.")
 
+    def is_actionable_in(self, article: str) -> bool:
+        """Check that a finding quotes the draft and proposes an actual edit."""
+        if not self.text.strip() or self.text not in article:
+            return False
+        return self.text.casefold().split() != self.suggestion.casefold().split()
+
 
 class AgentResult(BaseModel):
     """What one review agent returns."""

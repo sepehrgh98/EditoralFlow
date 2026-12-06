@@ -51,18 +51,19 @@ Start here. Every documentation file is listed below with what it answers. Files
 | [0021](decisions/0021-provisional-bm25-minilm-default.md) | Provisional BM25 and MiniLM default | superseded by 0023 |
 | [0022](decisions/0022-sampled-retrieval-gate.md) | Sampled retrieval gate for pull requests | accepted |
 | [0023](decisions/0023-bm25-minilm-retrieval-default.md) | Confirm BM25 and MiniLM as the retrieval default | accepted |
-| [0024](decisions/0024-self-correcting-claim-loop.md) | Self-correcting claim loop | accepted |
+| [0024](decisions/0024-self-correcting-claim-loop.md) | Self-correcting claim loop and proof citation selection | accepted |
 | [0025](decisions/0025-stated-confidence-and-review-threshold.md) | Stated confidence and review threshold | accepted |
 | [0026](decisions/0026-budgeted-sentence-context.md) | Budgeted sentence context | accepted |
 | [0027](decisions/0027-reviews-as-durable-jobs.md) | Reviews as durable jobs | accepted |
 | [0028](decisions/0028-editor-approval-with-interrupt-and-checkpointer.md) | Editor approval with interrupt and a Postgres checkpointer | accepted |
-| [0029](decisions/0029-house-style-guide-rag.md) | House style guide with retrieval and rule citations | accepted |
+| [0029](decisions/0029-house-style-guide-rag.md) | House style retrieval, rule citations and saved-review finding checks | accepted |
 | [0030](decisions/0030-shared-tools-layer-and-human-only-approval.md) | Shared tools layer and human-only approval | accepted |
 | [0031](decisions/0031-mcp-server-with-official-sdk.md) | MCP server with the official SDK | accepted |
-| [0032](decisions/0032-tool-using-editor-assistant.md) | Tool-using editor's assistant | accepted |
+| [0032](decisions/0032-tool-using-editor-assistant.md) | Tool-using editor's assistant and saved findings context | accepted |
 | [0033](decisions/0033-design-system-shadcn-light-dark.md) | Design system with shadcn/ui, light and dark themes | accepted |
 | [0034](decisions/0034-app-shell-and-document-centric-review.md) | Sidebar app shell and document-centric review workspace | accepted |
 | [0035](decisions/0035-read-only-api-additions-for-ux.md) | Read-only API additions for the product UI | accepted |
+| [0036](decisions/0036-filter-citations-and-editorial-findings.md) | Filter citations and editorial findings | accepted |
 
 ### Phases
 
@@ -77,6 +78,8 @@ Start here. Every documentation file is listed below with what it answers. Files
 | 5 Editorial desk | [phase-5-editorial-desk.md](phases/phase-5-editorial-desk.md) | merged |
 | 6 MCP server and editor's assistant | [phase-6-mcp-and-assistant.md](phases/phase-6-mcp-and-assistant.md) | merged |
 | 6.5 Product UI and UX | [phase-6.5-product-ux.md](phases/phase-6.5-product-ux.md) | done on `phase-6.5` |
+| 6.6 Answer quality | [phase-6.6-answer-quality.md](phases/phase-6.6-answer-quality.md) | implemented on `phase-6.6`, SciFact dev-100 deferred, hosted eval blocked |
+| 7 Production hardening (7a service, 7b public) | [phase-7-production-hardening.md](phases/phase-7-production-hardening.md) | proposed; owner's answers recorded, public deployment deferred |
 
 ## Status values
 

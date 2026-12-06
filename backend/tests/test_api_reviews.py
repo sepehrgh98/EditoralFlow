@@ -300,4 +300,4 @@ async def test_send_back_preserves_unflagged_text_and_caps_revision_at_version_f
         assert "Revision limit" in capped.json()["detail"]
 
     assert revision == 3
-    assert len(llm.calls) == 15  # Four reviews with three steps each, plus three revisions.
+    assert len(llm.calls) == 19  # Four reviews and grammar critic passes, plus three revisions.

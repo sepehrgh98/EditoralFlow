@@ -1,6 +1,7 @@
 """Evaluate the production claim workflow against labelled claims."""
 
 from collections.abc import Sequence
+from statistics import mean
 from time import perf_counter
 from typing import TypedDict
 
@@ -13,6 +14,7 @@ from evals.metrics import (
     abstention_rate,
     accuracy,
     accuracy_coverage_curve,
+    citation_precision_recall,
     confidence_calibration,
     flip_rate,
     macro_f1,
@@ -46,6 +48,7 @@ async def evaluate_claim_loop(
     cases: list[ClaimCase] = []
     coverage_outcomes: list[tuple[float, bool] | None] = []
     calibration_outcomes: list[tuple[float, bool]] = []
+    citation_scores: list[tuple[float, float]] = []
     total = len(claims)
     for completed, record in enumerate(claims, start=1):
         claim = Claim(id=str(record.id), text=record.text, source_sentence=record.text)
@@ -81,6 +84,17 @@ async def evaluate_claim_loop(
             "latency_ms": elapsed_ms,
             "cost_usd": None if None in costs else sum(cost for cost in costs if cost is not None),
         }
+        if isinstance(record, SciFactClaim) and record.evidence:
+            gold_keys = {
+                (doc_id, index)
+                for doc_id, rationales in record.evidence.items()
+                for rationale in rationales
+                for index in rationale
+            }
+            predicted_keys = {
+                (cite.doc_id, cite.sentence_index) for cite in result.verdict.citations
+            }
+            citation_scores.append(citation_precision_recall(gold_keys, predicted_keys))
         cases.append(case)
         if examples is not None:
             examples.append(
@@ -101,6 +115,8 @@ async def evaluate_claim_loop(
     return {
         "metrics": {
             "accuracy": accuracy(gold, predicted),
+            "citation_precision": mean(p for p, _ in citation_scores) if citation_scores else None,
+            "citation_recall": mean(r for _, r in citation_scores) if citation_scores else None,
             "macro_f1": macro_f1(gold, predicted),
             "flip_rate": flip_rate(gold, predicted),
             "abstention_rate": abstention_rate(predicted),
@@ -121,6 +137,7 @@ async def evaluate_claim_loop(
             if None not in costs
             else None,
         },
+        "citation_case_count": len(citation_scores),
         "accuracy_coverage": accuracy_coverage_curve(coverage_outcomes),
         "calibration_bins": bins,
         "cases": cases,

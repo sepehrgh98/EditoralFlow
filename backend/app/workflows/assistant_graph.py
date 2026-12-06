@@ -22,7 +22,7 @@ from app.llm.tool_calls import (
     UserMessage,
 )
 from app.models.assistant import AssistantAnswer, AssistantExchange
-from app.models.fact_check import Citation, FactCheckResponse
+from app.models.fact_check import Citation, ClaimResult, FactCheckResponse
 from app.retrieval.corpus import Corpus
 from app.tools.papers import GetPaperOutput
 from app.tools.registry import ToolError, ToolRegistry
@@ -47,6 +47,9 @@ class AssistantState(AssistantInput):
     usage: NotRequired[list[Usage]]
     response: NotRequired[AssistantAnswer]
     sources: NotRequired[dict[str, Citation]]
+    saved_claims: NotRequired[list[ClaimResult]]
+    review_context: NotRequired[str]
+    disagreements: NotRequired[list[str]]
 
 
 class AssistantOutput(TypedDict):
@@ -76,10 +79,12 @@ def _tool_citations(result: BaseModel) -> list[Citation]:
     return []
 
 
-def _tool_text(result: BaseModel, corpus: Corpus | None, sources: dict[str, Citation]) -> str:
+def _citation_labels(
+    candidates: list[Citation], corpus: Corpus | None, sources: dict[str, Citation]
+) -> dict[str, Citation]:
     known = {(source.doc_id, source.sentence_index): label for label, source in sources.items()}
     labels = {}
-    for candidate in _tool_citations(result):
+    for candidate in candidates:
         key = candidate.doc_id, candidate.sentence_index
         source = _source(corpus, *key)
         if source is None:
@@ -89,10 +94,29 @@ def _tool_text(result: BaseModel, corpus: Corpus | None, sources: dict[str, Cita
             label = f"S{len(sources) + 1}"
             sources[label] = source
             known[key] = label
-        labels[f"[{label}]"] = source.model_dump(mode="json")
-    if labels:
-        return json.dumps({"citation_labels": labels, **result.model_dump(mode="json")})
-    return result.model_dump_json()
+        labels[f"[{label}]"] = source
+    return labels
+
+
+def _claim_key(text: str) -> str:
+    return " ".join(text.casefold().split()).rstrip(".!?")
+
+
+def _disagreement_notes(saved: list[ClaimResult], fresh: FactCheckResponse) -> list[str]:
+    saved_by_text = {_claim_key(item.claim.text): item.verdict.label for item in saved}
+    notes = []
+    for item in fresh.results:
+        previous = saved_by_text.get(_claim_key(item.claim.text))
+        current = item.verdict.label
+        if previous is not None and previous != current:
+            saved_label = previous.replace("_", " ")
+            fresh_label = current.replace("_", " ")
+            claim = _CITATION.sub("", item.claim.text)
+            notes.append(
+                f"For “{claim}” the saved review says {saved_label}, "
+                f"but the fresh check says {fresh_label}."
+            )
+    return notes
 
 
 def verify_citations(
@@ -135,11 +159,48 @@ def build_assistant_graph(
     ]
     allowed = {tool.name for tool in definitions}
 
+    async def load_saved_findings(state: AssistantState) -> AssistantState:
+        if "get_review" not in allowed:
+            return state
+        try:
+            review = await registry.call("get_review", {"review_id": str(state["review_id"])})
+        except ToolError:
+            return state
+        assert isinstance(review, GetReviewOutput)
+        facts = review.results.fact_check_result if review.results is not None else None
+        if facts is None:
+            return state
+
+        sources: dict[str, Citation] = {}
+        findings = []
+        for item in facts.results:
+            labels = _citation_labels(item.verdict.citations, corpus, sources)
+            findings.append(
+                {
+                    "claim": item.claim.text,
+                    "verdict": item.verdict.label,
+                    "explanation": item.verdict.explanation,
+                    "evidence": {
+                        label: source.model_dump(mode="json") for label, source in labels.items()
+                    },
+                }
+            )
+        return {
+            **state,
+            "saved_claims": facts.results,
+            "review_context": json.dumps(findings),
+            "sources": sources,
+        }
+
     async def think(state: AssistantState) -> AssistantState:
         exhausted = state.get("tool_calls", 0) >= MAX_TOOL_CALLS
         # Keep schemas available for provider replay of earlier tool calls.
         result = await assistant.respond(
-            state["review_id"], state["messages"], definitions, tool_budget_exhausted=exhausted
+            state["review_id"],
+            state["messages"],
+            definitions,
+            tool_budget_exhausted=exhausted,
+            review_context=state.get("review_context"),
         )
         turn = result.content
         if exhausted and turn.tool_calls:
@@ -151,7 +212,11 @@ def build_assistant_graph(
         }
 
     async def execute(
-        call: ToolCall, review_id: UUID, sources: dict[str, Citation]
+        call: ToolCall,
+        review_id: UUID,
+        sources: dict[str, Citation],
+        saved_claims: list[ClaimResult],
+        disagreements: list[str],
     ) -> ToolResultMessage:
         try:
             if call.name not in allowed:
@@ -160,9 +225,18 @@ def build_assistant_graph(
             if call.name == "get_review" and arguments.get("review_id") != str(review_id):
                 raise ToolError("The assistant can only access the open review.")
             result = await registry.call(call.name, arguments)
-            return ToolResultMessage(
-                call_id=call.id, name=call.name, text=_tool_text(result, corpus, sources)
-            )
+            payload = result.model_dump(mode="json")
+            labels = _citation_labels(_tool_citations(result), corpus, sources)
+            if labels:
+                payload["citation_labels"] = {
+                    label: source.model_dump(mode="json") for label, source in labels.items()
+                }
+            if call.name == "check_claims" and isinstance(result, FactCheckResponse):
+                notes = _disagreement_notes(saved_claims, result)
+                if notes:
+                    payload["saved_review_disagreements"] = notes
+                    disagreements.extend(notes)
+            return ToolResultMessage(call_id=call.id, name=call.name, text=json.dumps(payload))
         except (ToolError, ValidationError, LLMError) as exc:
             message = (
                 str(exc) if isinstance(exc, ToolError) else "The tool could not use that input."
@@ -175,7 +249,13 @@ def build_assistant_graph(
         remaining = MAX_TOOL_CALLS - state.get("tool_calls", 0)
         accepted = turn.tool_calls[:remaining]
         sources = state.get("sources", {}).copy()
-        results = [await execute(call, state["review_id"], sources) for call in accepted]
+        disagreements = state.get("disagreements", []).copy()
+        results = [
+            await execute(
+                call, state["review_id"], sources, state.get("saved_claims", []), disagreements
+            )
+            for call in accepted
+        ]
         results.extend(
             ToolResultMessage(call_id=call.id, name=call.name, text=_LIMIT_MESSAGE, is_error=True)
             for call in turn.tool_calls[remaining:]
@@ -184,6 +264,7 @@ def build_assistant_graph(
             **state,
             "messages": [*state["messages"], *results],
             "sources": sources,
+            "disagreements": disagreements,
             "tool_calls": state.get("tool_calls", 0) + len(accepted),
             "tools_used": [
                 *state.get("tools_used", []),
@@ -200,6 +281,9 @@ def build_assistant_graph(
         turn = state["messages"][-1]
         assert isinstance(turn, AssistantMessage)
         answer, citations, removed = verify_citations(turn.text, corpus, state.get("sources"))
+        for note in dict.fromkeys(state.get("disagreements", [])):
+            if note.casefold() not in answer.casefold():
+                answer = f"{answer}\n\n{note}".strip()
         return {
             **state,
             "response": AssistantAnswer(
@@ -213,10 +297,12 @@ def build_assistant_graph(
         }
 
     graph = StateGraph(AssistantState, input_schema=AssistantInput, output_schema=AssistantOutput)
+    graph.add_node("load_saved_findings", load_saved_findings)
     graph.add_node("assistant", think)
     graph.add_node("tools", run_tools)
     graph.add_node("finalize", finalize)
-    graph.add_edge(START, "assistant")
+    graph.add_edge(START, "load_saved_findings")
+    graph.add_edge("load_saved_findings", "assistant")
     graph.add_conditional_edges("assistant", next_node, ["tools", "finalize"])
     graph.add_edge("tools", "assistant")
     graph.add_edge("finalize", END)

@@ -1,15 +1,12 @@
 """Locate writable spans in the saved draft and define the revision storage boundary."""
 
-import re
 from collections import defaultdict
 from typing import Protocol
 from uuid import UUID
 
 from app.agents.revise import RevisionTarget
 from app.models.review import EditorialReviewResponse, ReviewResponse
-
-# Keep line endings and surrounding draft whitespace outside the writable ranges.
-_SENTENCE = re.compile(r"""\S.*?(?:[.!?]["'’”)]*(?=\s|$)|(?=\r?\n|\r|$))""")
+from app.services.draft_sentences import sentence_spans
 
 
 class RevisionStore(Protocol):
@@ -20,7 +17,7 @@ def revision_targets(
     draft: str, results: EditorialReviewResponse | ReviewResponse
 ) -> list[RevisionTarget]:
     by_span: dict[tuple[int, int], list[str]] = defaultdict(list)
-    sentences = list(_SENTENCE.finditer(draft))
+    sentences = sentence_spans(draft)
 
     def add(excerpt: str, finding: str) -> None:
         if not excerpt.strip():

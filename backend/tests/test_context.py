@@ -89,7 +89,11 @@ async def test_fact_check_traces_citation_and_critic_judgment(holds: bool) -> No
         }
     )
     expected = f'Source A: "Paper 4"\n[1] {answer}'
-    critique = {"holds": holds, "reason": "The proof holds." if holds else "Proof falls short."}
+    critique = {
+        "holds": holds,
+        "evidence_sentences": [1] if holds else [],
+        "reason": "The proof holds." if holds else "Proof falls short.",
+    }
     llm = FakeLLM(
         [
             {"claims": [{"text": claim, "source_sentence": claim}]},
@@ -134,9 +138,16 @@ async def test_fact_check_traces_citation_and_critic_judgment(holds: bool) -> No
     assert critic_call.tier == "fast"
     assert critic_call.prompt == (
         f"Claim:\n{claim}\n\nVerdict label:\nsupported\n\n"
-        f"Cited sentences (JSON array):\n{json.dumps([answer])}"
+        f"Numbered cited sentences (JSON array):\n{json.dumps([dict(number=1, text=answer)])}"
     )
-    assert spans["Check cited proof"].outputs == critique
+    assert spans["Check cited proof"].outputs == {
+        **critique,
+        "dropped_citations": (
+            []
+            if holds
+            else [{"doc_id": "4", "title": "Paper 4", "sentence_index": 2, "text": answer}]
+        ),
+    }
     assert spans["Finalize claim"].outputs == result.model_dump(mode="json")
     assert (spans["Verify claim"].outputs or {})["confidence"] == 0.85
     assert spans["Assemble context"].outputs == {

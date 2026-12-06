@@ -26,8 +26,12 @@ ABSTAIN = {
     "explanation": "The cited evidence does not settle the claim.",
     "confidence": 0.9,
 }
-ACCEPT = {"holds": True, "reason": "The cited trial supports the claim."}
-REJECT = {"holds": False, "reason": "The evidence does not establish the claim."}
+ACCEPT = {"holds": True, "evidence_sentences": [1], "reason": "The cited trial supports the claim."}
+REJECT = {
+    "holds": False,
+    "evidence_sentences": [],
+    "reason": "The evidence does not establish the claim.",
+}
 REWRITE = {"queries": QUERIES}
 ADULTS = "Adults had fewer symptoms in the trial."
 CHILDREN = "Treated children had fewer symptoms."
@@ -49,11 +53,16 @@ class ScriptedRetriever(Retriever):
 
 
 @pytest.mark.parametrize(
-    ("second_critique", "needs_review"),
-    [(ACCEPT, False), (REJECT, True)],
+    ("first_critique", "second_critique", "needs_review"),
+    [
+        (REJECT, ACCEPT, False),
+        (REJECT, REJECT, True),
+        ({**ACCEPT, "evidence_sentences": []}, ACCEPT, False),
+        ({**ACCEPT, "evidence_sentences": [0, 99]}, {**ACCEPT, "evidence_sentences": []}, True),
+    ],
 )
 async def test_rejected_proof_retries_with_fused_search_results(
-    second_critique: FakeAnswer, needs_review: bool
+    first_critique: FakeAnswer, second_critique: dict[str, object], needs_review: bool
 ) -> None:
     adults = paper("adults", ADULTS)
     children = paper("children", CHILDREN)
@@ -62,7 +71,7 @@ async def test_rejected_proof_retries_with_fused_search_results(
         {CLAIM: [adults], QUERIES[0]: [off_topic, children], QUERIES[1]: [children]}
     )
     scorer = FakeReranker({(CLAIM, text): 1.0 for text in (ADULTS, CHILDREN, OFF_TOPIC)})
-    llm = FakeLLM([EXTRACT, SUPPORT, REJECT, REWRITE, SUPPORT, second_critique])
+    llm = FakeLLM([EXTRACT, SUPPORT, first_critique, REWRITE, SUPPORT, second_critique])
     graph = build_fact_check_graph(llm, retriever, context_assembler=ContextAssembler(scorer, 4096))
 
     response, usage = await run_fact_check(graph, CLAIM)
@@ -86,7 +95,12 @@ async def test_rejected_proof_retries_with_fused_search_results(
     if needs_review:
         assert result.verdict.label == "not_enough_info"
         assert result.verdict.citations == []
-        assert result.verdict.explanation == REJECT["reason"]
+        expected_reason = (
+            "The proof critic kept no valid citations."
+            if second_critique["holds"]
+            else REJECT["reason"]
+        )
+        assert result.verdict.explanation == expected_reason
     else:
         assert result.verdict.label == "supported"
         [citation] = result.verdict.citations
@@ -95,6 +109,31 @@ async def test_rejected_proof_retries_with_fused_search_results(
             0,
             CHILDREN,
         )
+
+
+async def test_critic_keeps_only_selected_original_citations() -> None:
+    children = Passage(
+        document=Document(doc_id="children", title="Trial", sentences=[OFF_TOPIC, CHILDREN]),
+        score=1,
+    )
+    retriever = ScriptedRetriever({CLAIM: [paper("adults", ADULTS), children]})
+    llm = FakeLLM(
+        [
+            EXTRACT,
+            {**SUPPORT, "sentence_numbers": [1, 3]},
+            {**ACCEPT, "evidence_sentences": [2, 2, 999]},
+        ]
+    )
+    graph = build_fact_check_graph(llm, retriever)
+
+    response, usage = await run_fact_check(graph, CLAIM)
+
+    [result] = response.results
+    assert result.retries == 0
+    assert result.verdict.label == "supported"
+    [citation] = result.verdict.citations
+    assert (citation.doc_id, citation.sentence_index, citation.text) == ("children", 1, CHILDREN)
+    assert len(usage) == len(llm.calls) == 3
 
 
 @pytest.mark.parametrize("score", [None, -0.1, 0.0])

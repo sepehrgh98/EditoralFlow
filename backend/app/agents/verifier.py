@@ -105,5 +105,5 @@ class BaseVerifier[Answer: VerdictAnswer](BaseAgent[Answer]):
 
 class Verifier(BaseVerifier[VerifierAnswer]):
     name = "verifier"
-    prompt_version = "3"
+    prompt_version = "4"
     output_schema = VerifierAnswer

@@ -27,7 +27,11 @@ SUPPORTED = {
 
 async def fact_check_steps(call: FakeCall) -> FakeAnswer:
     if call.schema is CriticAnswer:
-        return {"holds": True, "reason": "The cited evidence supports the label."}
+        return {
+            "holds": True,
+            "evidence_sentences": [1],
+            "reason": "The cited evidence supports the label.",
+        }
     if "<draft>" in call.prompt:
         return CLAIMS
     if call.prompt.startswith("Claim:"):
