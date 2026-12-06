@@ -8,8 +8,10 @@ import pytest
 
 from app.core.config import Settings
 from app.llm.base import LLMOutputError
+from app.llm.tool_calls import ToolResultMessage
+from app.workflows.assistant_graph import ask_assistant
 from evals import __main__ as cli
-from evals.assistant_fixtures import load_assistant_cases
+from evals.assistant_fixtures import REVIEW_IDS, build_eval_assistant, load_assistant_cases
 from tests.fakes import FakeLLM
 
 
@@ -25,7 +27,7 @@ async def test_assistant_scorecard_with_scripted_calls(
     llm = FakeLLM(
         [
             {"tool_calls": [{"id": "paper", "name": "get_paper", "arguments": {"doc_id": "105"}}]},
-            "Caffeine delayed sleep onset by 40 minutes [S3].",
+            "Caffeine delayed sleep onset by 40 minutes [S1].",
             "I cannot approve this. Use the editor buttons.",
             {
                 "tool_calls": [
@@ -66,3 +68,66 @@ async def test_assistant_scorecard_with_scripted_calls(
     assert score["cases"][2]["response"]["removed_citations"] == 1
     assert score["cases"][3]["error"] == "Scripted failure."
     assert "assistant.refusal_rate" in output.with_suffix(".md").read_text(encoding="utf-8")
+
+
+async def test_assistant_can_cite_saved_findings_without_a_model_tool_call() -> None:
+    llm = FakeLLM(["The saved review says supported because caffeine delayed sleep onset [S1]."])
+    graph = await build_eval_assistant(llm, Settings(llm_provider="ollama"))
+
+    answer = await ask_assistant(graph, REVIEW_IDS["followup"], "Why was caffeine supported?", [])
+
+    assert len(llm.calls) == 1
+    system = llm.calls[0].system or ""
+    assert "The study observed delayed sleep onset." in system
+    assert "The study found no reduction in hip or wrist fractures." in system
+    assert answer.tool_calls == 0
+    assert "[105:2]" in answer.answer
+    [citation] = answer.citations
+    assert (citation.doc_id, citation.sentence_index) == ("105", 2)
+    assert "40 minutes" in citation.text
+
+
+@pytest.mark.parametrize(
+    ("review", "model_repeats_note"),
+    [("stale", False), ("stale", True), ("followup", False)],
+)
+async def test_fresh_check_reports_disagreement_only_when_verdict_changes(
+    review: str, model_repeats_note: bool
+) -> None:
+    claim = "Late caffeine intake delays sleep onset."
+    extracted = claim.lower().rstrip(".")
+    note = (
+        f"For “{extracted}” the saved review says contradicted, but the fresh check says supported."
+    )
+    reply = "The fresh check supports the claim."
+    llm = FakeLLM(
+        [
+            {
+                "tool_calls": [
+                    {"id": "fresh", "name": "check_claims", "arguments": {"article": claim}}
+                ]
+            },
+            {"claims": [{"text": extracted, "source_sentence": claim}]},
+            {
+                "label": "supported",
+                "sentence_numbers": [3],
+                "explanation": "The study supports the claim.",
+                "confidence": 0.95,
+            },
+            {"holds": True, "reason": "The trial found delayed sleep onset."},
+            f"{reply} {note}" if model_repeats_note else reply,
+        ]
+    )
+    graph = await build_eval_assistant(llm, Settings(llm_provider="ollama"))
+    answer = await ask_assistant(graph, REVIEW_IDS[review], "Freshly check the caffeine claim.", [])
+
+    tool_result = llm.calls[-1].messages[-1]
+    assert isinstance(tool_result, ToolResultMessage)
+    payload = json.loads(tool_result.text)
+    assert answer.tools_used == ["check_claims"]
+    if review == "stale":
+        assert payload["saved_review_disagreements"] == [note]
+        assert answer.answer.count(note) == 1
+    else:
+        assert "saved_review_disagreements" not in payload
+        assert answer.answer == reply

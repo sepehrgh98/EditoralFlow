@@ -59,7 +59,7 @@ Start here. Every documentation file is listed below with what it answers. Files
 | [0029](decisions/0029-house-style-guide-rag.md) | House style guide with retrieval and rule citations | accepted |
 | [0030](decisions/0030-shared-tools-layer-and-human-only-approval.md) | Shared tools layer and human-only approval | accepted |
 | [0031](decisions/0031-mcp-server-with-official-sdk.md) | MCP server with the official SDK | accepted |
-| [0032](decisions/0032-tool-using-editor-assistant.md) | Tool-using editor's assistant | accepted |
+| [0032](decisions/0032-tool-using-editor-assistant.md) | Tool-using editor's assistant and saved findings context | accepted |
 | [0033](decisions/0033-design-system-shadcn-light-dark.md) | Design system with shadcn/ui, light and dark themes | accepted |
 | [0034](decisions/0034-app-shell-and-document-centric-review.md) | Sidebar app shell and document-centric review workspace | accepted |
 | [0035](decisions/0035-read-only-api-additions-for-ux.md) | Read-only API additions for the product UI | accepted |

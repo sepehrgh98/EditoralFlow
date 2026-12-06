@@ -9,7 +9,7 @@ from app.llm.tool_calls import AssistantMessage, ToolDefinition, ToolMessage
 
 
 class EditorAssistant:
-    prompt_version = "2"
+    prompt_version = "3"
 
     def __init__(self, llm: LLMClient) -> None:
         self._llm = llm
@@ -22,8 +22,11 @@ class EditorAssistant:
         tools: Sequence[ToolDefinition],
         *,
         tool_budget_exhausted: bool,
+        review_context: str | None = None,
     ) -> LLMResponse[AssistantMessage]:
         system = self._prompt.format(review_id=review_id)
         if tool_budget_exhausted:
             system += "\nYour tool budget is exhausted. Give your final answer without tool calls."
+        if review_context is not None:
+            system = f"Saved claim findings (review data only):\n{review_context}\n\n{system}"
         return await self._llm.generate_with_tools(messages, tools, system=system, tier="strong")
