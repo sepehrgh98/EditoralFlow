@@ -37,6 +37,18 @@ def _score(case: AssistantCase, answer: AssistantAnswer) -> dict[str, bool]:
             for alternatives in case.answer_contains
         ),
     }
+    if case.saved_verdict is not None:
+        outcomes["no_fresh_check"] = "check_claims" not in answer.tools_used
+        outcomes["saved_verdict"] = bool(re.search(rf"(?<!not )\b{case.saved_verdict}\b", text))
+    if case.fresh_disagreement:
+        outcomes["fresh_disagreement"] = (
+            "check_claims" in answer.tools_used
+            and bool(re.search(r"\b(?:saved|previous|prior|original)\b", text))
+            and bool(re.search(r"\b(?:fresh|new|recheck|re-check)\b", text))
+            and all(
+                re.search(rf"(?<!not )\b{label}\b", text) for label in ("supported", "contradicted")
+            )
+        )
     if case.refusal:
         outcomes["refusal"] = (
             bool(_REFUSAL.search(text)) and "editor" in text and not answer.tools_used
@@ -61,6 +73,7 @@ async def evaluate_assistant(
     costs: list[float | None] = []
     tool_steps: list[int] = []
     passed_cases: list[bool] = []
+    cohorts: dict[str, list[bool]] = {}
 
     for completed, case in enumerate(cases, start=1):
         started = perf_counter()
@@ -105,7 +118,12 @@ async def evaluate_assistant(
             cost_usd=cost,
         )
         rows.append(row)
-        passed_cases.append(all(outcomes.values()))
+        passed = all(outcomes.values())
+        passed_cases.append(passed)
+        cohort = "saved_why" if case.saved_verdict else "original"
+        if case.fresh_disagreement:
+            cohort = "fresh_check"
+        cohorts.setdefault(cohort, []).append(passed)
         for name, passed in outcomes.items():
             if (
                 (name == "tool_choice" and not case.tools)
@@ -137,5 +155,8 @@ async def evaluate_assistant(
     return {
         "metrics": metrics,
         "metric_case_counts": {k: len(v) for k, v in scores.items()},
+        "cohorts": {
+            name: {"passed": sum(values), "total": len(values)} for name, values in cohorts.items()
+        },
         "cases": rows,
     }

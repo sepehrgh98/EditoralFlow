@@ -16,8 +16,10 @@ async def test_claim_loop_writes_scorecard_from_scripted_workflow(
     corpus: Corpus, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     claims = [
-        SciFactClaim(1, "Statins reduce cardiovascular mortality.", "supported", {}),
-        SciFactClaim(2, "Vitamin D supplementation prevents hip fractures.", "contradicted", {}),
+        SciFactClaim(1, "Statins reduce cardiovascular mortality.", "supported", {"101": ((1,),)}),
+        SciFactClaim(
+            2, "Vitamin D supplementation prevents hip fractures.", "contradicted", {"102": ((2,),)}
+        ),
         SciFactClaim(3, "Gluons bind quarks.", "not_enough_info", {}),
         SciFactClaim(4, "Caffeine cures insomnia.", "not_enough_info", {}),
     ]
@@ -68,6 +70,8 @@ async def test_claim_loop_writes_scorecard_from_scripted_workflow(
     metrics = scorecard["metrics"]
     assert len(llm.calls) == 9
     assert metrics["accuracy"] == 0.75
+    assert metrics["citation_precision"] == metrics["citation_recall"] == 0.5
+    assert scorecard["citation_case_count"] == 2
     assert metrics["retry_rate"] == 0.5
     assert metrics["needs_review_rate"] == 0.75
     assert metrics["critic_rejection_rate"] == pytest.approx(1 / 3)

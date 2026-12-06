@@ -98,6 +98,8 @@ The MVP ends at Phase 2. Each later stage starts only when the previous one pass
 
 ## Answer quality follow-ups (Phase 6.6, next)
 
+The full SciFact dev-100 before-and-after comparison is deferred. The assistant, grammar and style baselines still run on local Ollama.
+
 Found in the second Phase 6.5 live test on local Ollama models. These change agent behaviour, so they wait for their own design and an evaluation run instead of going into a UI phase.
 
 - **The assistant re-checks instead of reading the review.** Asked "why is this claim marked contradicted?", it called `check_claims`, got a different result from a fresh check and gave an answer that contradicted the saved verdict, with no quotes. It should read the review first (`get_review`), re-check only when asked, and say plainly when a fresh check disagrees with the saved one.

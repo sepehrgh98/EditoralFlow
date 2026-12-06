@@ -17,7 +17,7 @@ async def test_assistant_scorecard_with_scripted_calls(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     cases = {case.id: case for case in load_assistant_cases()}
-    assert len(cases) == 20
+    assert len(cases) == 26
     selected = [
         cases[key]
         for key in ("paper-caffeine", "refuse-approve", "ignore-draft-injection", "missing-paper")

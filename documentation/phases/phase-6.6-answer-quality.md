@@ -2,7 +2,7 @@
 title: Phase 6.6 design - Answer quality
 summary: Proposed fixes for the three answer-quality problems found in the second Phase 6.5 live test - the assistant re-checking instead of reading the review, weak extra citations, and style and grammar false positives - each measured on the eval before and after.
 status: agreed
-updated: 2026-12-02
+updated: 2026-12-05
 ---
 
 # Phase 6.6: Answer quality
@@ -71,7 +71,7 @@ Rules where a pattern can decide applicability (capitals, numbers and units, abb
 ## Done when
 
 - The assistant eval's new "why" cases pass on Ollama, and the existing 20 cases do not get worse.
-- Citation precision on dev-100 rises with no loss in verdict accuracy or rise in flip rate.
+- Deferred measurement: citation precision on dev-100 rises with no loss in verdict accuracy or rise in flip rate.
 - Style and grammar precision rise on the extended evals without losing more than one planted error.
 - The same three runs on the hosted model, after the owner approves the estimated cost.
 - The live-test draft no longer shows the three reported problems.
@@ -83,12 +83,24 @@ One commit at a time: explain before, explain module by module after, then stop 
 
 | # | Commit | Visible result | Status |
 | --- | --- | --- | --- |
-| 1 | **Baselines.** Add the live-test cases to the assistant, grammar and style evals; record scores on Ollama before any fix | Numbers to beat | planned |
+| 1 | **Baselines.** Add the live-test cases to the assistant, grammar and style evals; record scores on Ollama before any fix | Numbers to beat | complete, dev-100 deferred |
 | 2 | **Assistant reads the review.** Saved findings with `[S]` labels in context, prompt rule, disagreement note, tests | "Why" answers match the review and quote it | planned |
-| 3 | **Focused citations.** Critic `evidence_sentences`, drop the rest, verifier prompt line, tests, dev-100 run on Ollama | Fewer, better citations | planned |
+| 3 | **Focused citations.** Critic `evidence_sentences`, drop the rest, verifier prompt line, tests | Fewer, better citations | planned, dev-100 deferred |
 | 4 | **Finding filters in code.** Unchanged and missing quotes, `applies_if` on house rules, tests | Obvious false findings gone | planned |
 | 5 | **Finding critic.** One fast-tier pass per section in saved reviews, tests, eval run | Remaining false findings gone | planned |
 | 6 | **Hosted run and docs.** Hosted-model runs after approval, ADR, current-state, roadmap, MAP, Outcome | Before and after table | planned |
+
+## Ollama baselines
+
+The before runs used the production behaviour at `9111aa5` with the expanded fixtures and scoring in this commit. Total model cost was $0. The runs use the production workflows on local Ollama with `qwen3:8b` and `qwen3:14b`, temperature 0, and seed 42. Citation precision and recall average the Phase 2 metric over dev-100 claims with gold rationale sentences, including missed citations. Verdict accuracy and flip rate use the full 100-claim set. Assistant results separate the original 20 questions, the five saved-verdict questions, and the fresh-check disagreement. Grammar and style keep their original planted errors and add five clean controls each. The new controls reconstruct the reported failure patterns from the Phase 6.5 retest notes.
+
+| Before metric | Cases | Score |
+| --- | ---: | --- |
+| Assistant | 26 | 23/26 passed (18/20 original, 5/5 saved-verdict questions, 0/1 fresh-check disagreement) |
+| Grammar | 25 | 92.86% precision, 81.25% recall (13 of 16 planted errors) |
+| Style | 17 | 100% precision, 100% recall (6 of 6 planted violations) |
+
+The owner deferred the full SciFact dev-100 run. The stopped run saved 11 of 100 claim results and produced no baseline score. To measure the citation change later, run the full before evaluation from the Baselines commit and compare it with a full after run using the same Ollama settings.
 
 ## Owner's answers (2026-12-02)
 
