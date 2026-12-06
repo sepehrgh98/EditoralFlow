@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 from langchain_core.runnables import RunnableConfig
 
+from app.agents.finding_critic import FindingCriticAnswer
 from app.retrieval import factory
 from app.storage.checkpoints import open_review_checkpointer
 from app.storage.reviews import ReviewRepository
@@ -19,14 +20,16 @@ from tests.test_api import by_agent, client_with
 pytestmark = pytest.mark.integration
 
 
-def is_grammar(call: FakeCall) -> bool:
+def is_grammar_step(call: FakeCall) -> bool:
+    if call.schema is FindingCriticAnswer:
+        return call.prompt.startswith("Section: grammar\n")
     return "grammar, spelling and punctuation" in call.prompt
 
 
 def run_crash_target(missing_corpus: Path) -> None:
     async def respond(call: FakeCall) -> FakeAnswer:
-        if not is_grammar(call):
-            # Keep the parallel style step open while grammar saves its writes.
+        if not is_grammar_step(call):
+            # Keep the parallel style step open until grammar and its critic save their writes.
             await asyncio.Event().wait()
         return await by_agent(call)
 
@@ -85,7 +88,7 @@ async def test_killed_worker_resumes_without_repeating_saved_grammar(
         assert detail["results"]["grammar_result"]["score"] == 85
         assert detail["decisions"] == []
     assert len(llm.calls) == 2  # Style and editor summary still needed answers.
-    assert not any(is_grammar(call) for call in llm.calls)
+    assert not any(is_grammar_step(call) for call in llm.calls)
 
     editor_llm = FakeLLM()
     request = {"action": "approve", "editor_name": "Dana"}
