@@ -63,7 +63,7 @@ Which steps call an LLM:
 
 | Step | Kind | Model tier |
 | --- | --- | --- |
-| Grammar, Style, and editor-in-chief summary | LLM | fast |
+| Grammar, Style, saved-review finding critic, and editor-in-chief summary | LLM | fast |
 | Revision and editor assistant | LLM | strong |
 | Extract claims | LLM | fast |
 | Retrieve | BM25 code + MiniLM cross-encoder (scores relevance, does not generate text) | none |
@@ -113,6 +113,8 @@ Paste an article in the frontend; a grammar agent and a style agent review it in
 1. `frontend/src/app/page.tsx` sends the draft to `POST /review`.
 2. `backend/app/api/review.py` validates the body and runs the review graph built at startup.
 3. `backend/app/workflows/review_graph.py`: Prepare draft tidies the text, then Grammar and Style run at the same time. Both filter out findings with missing draft quotes or suggestions that match the quote after case and whitespace normalization. Merge results builds the response and logs the review's total tokens, time and cost.
+
+Saved reviews run one fast-tier finding-critic pass per nonempty Grammar or Style section after the code filters. The critic sees each finding with its original sentence and its style rule where available. It can only remove findings by number. An unavailable critic leaves the code-filtered findings in place. Quick check uses the code filters alone. The grammar and style eval runners use the same critic as saved reviews.
 4. Each agent (`backend/app/agents/`) sends its system prompt and the article to `LLMClient.generate_structured(..., AgentResult)`.
 5. `backend/app/llm/ollama.py` (or `anthropic.py`) asks the model for an answer in the `AgentResult` shape, validates it, retries once if invalid, and logs model, tokens, latency and cost.
 6. The API returns `{grammar_result, style_result}` by default and includes `fact_check_result` when `REVIEW_INCLUDE_FACT_CHECK=true`. LLM failures return 503 (unreachable, timeout) or 502 (invalid answer) with a clear `detail`.
@@ -219,6 +221,7 @@ The frontend uses `http://localhost:8000` by default and accepts `NEXT_PUBLIC_AP
 | `backend/app/llm/factory.py` | `build_llm_client(settings)` picks the client from `LLM_PROVIDER` |
 | `backend/app/agents/base.py` | Generic `BaseAgent[R]`: loads `prompts/<agent>/system.txt` and `user.txt`, checks the declared slots, fills them in one pass (`run(**values)`), calls `generate_structured` with the agent's `output_schema` and `tier`, returns result + usage. `ReviewAgent` adds `review(article)` with `AgentResult` |
 | `backend/app/agents/style_guide.py`, `backend/app/data/house_style.json` | Retrieves house rules for saved reviews, resolves cited IDs to exact rule titles and text, and filters findings whose quotes fail a rule's optional `applies_if` pattern |
+| `backend/app/agents/finding_critic.py` | Checks surviving saved-review Grammar and Style findings with one fast-tier call per nonempty section |
 | `backend/app/agents/grammar.py`, `style.py` | `GrammarAgent`, `StyleAgent`: `ReviewAgent`s that name their prompt folder |
 | `backend/app/agents/claim_extractor.py` | `ClaimExtractor` (fast tier, slot `article`): `extract(draft)` returns `Claim`s numbered `c1`..., empty and repeated claims removed, at most `max_claims` (20) |
 | `backend/app/agents/context.py` | Ranks retrieved sentences with the cross-encoder, fits relevant sentences and neighbours into the budget, and produces the numbered source block and corpus coordinates |

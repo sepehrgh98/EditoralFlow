@@ -11,6 +11,7 @@ from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import Overwrite
 
 from app.agents.editor_in_chief import EditorInChief
+from app.agents.finding_critic import FindingCritic
 from app.agents.grammar import GrammarAgent
 from app.agents.revise import ReviseAgent
 from app.agents.style import StyleAgent
@@ -96,17 +97,27 @@ def build_review_graph(
     """
     grammar_agent = GrammarAgent(llm)
     style_agent = StyleAgent(llm)
+    critic = FindingCritic(llm) if editorial else None
 
     async def grammar(state: ReviewState) -> ReviewUpdate:
-        result = await grammar_agent.review(state["article"])
-        return {"grammar_result": result.content, "usage": [result.usage]}
+        article = state["article"]
+        response = await grammar_agent.review(article)
+        if critic is not None:
+            result, usage = await critic.filter(article, response, "grammar")
+            return {"grammar_result": result, "usage": usage}
+        return {"grammar_result": response.content, "usage": [response.usage]}
 
     async def style(state: ReviewState) -> ReviewUpdate:
-        if editorial and style_guide is not None:
-            guided = await style_guide.review(state["article"])
-            return {"style_guide_result": guided.content, "usage": [guided.usage]}
-        result = await style_agent.review(state["article"])
-        return {"style_result": result.content, "usage": [result.usage]}
+        article = state["article"]
+        if critic is not None and style_guide is not None:
+            guided = await style_guide.review(article)
+            result, usage = await critic.filter(article, guided, "style")
+            return {"style_guide_result": result, "usage": usage}
+        response = await style_agent.review(article)
+        if critic is not None:
+            result, usage = await critic.filter(article, response, "style")
+            return {"style_result": result, "usage": usage}
+        return {"style_result": response.content, "usage": [response.usage]}
 
     graph = StateGraph(ReviewState, input_schema=ReviewInput)
     graph.add_node("prepare_draft", prepare_draft)

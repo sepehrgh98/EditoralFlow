@@ -2,6 +2,7 @@
 
 from collections.abc import Sequence
 
+from app.agents.finding_critic import FindingCritic
 from app.agents.style_guide import StyleGuideAgent
 from evals.datasets import StyleGuideCase
 from evals.langsmith_upload import EvalExample
@@ -12,12 +13,16 @@ async def evaluate_style_guide(
     agent: StyleGuideAgent,
     cases: Sequence[StyleGuideCase],
     *,
+    critic: FindingCritic | None = None,
     examples: list[EvalExample] | None = None,
 ) -> dict[str, object]:
     matched = reported = planted = 0
     errors = []
     for completed, case in enumerate(cases, start=1):
-        result = (await agent.review(case.text)).content
+        response = await agent.review(case.text)
+        result = response.content
+        if critic is not None:
+            result, _usage = await critic.filter(case.text, response, "style")
         predicted = {issue.rule.rule_id for issue in result.issues}
         expected = {case.rule_id} if case.rule_id is not None else set()
         hits = len(expected & predicted)

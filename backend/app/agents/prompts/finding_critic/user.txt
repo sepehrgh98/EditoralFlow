@@ -1,0 +1,4 @@
+Section: {section}
+
+Numbered findings with original sentences (JSON array):
+{findings}

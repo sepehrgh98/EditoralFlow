@@ -2,6 +2,7 @@
 
 from collections.abc import Sequence
 
+from app.agents.finding_critic import FindingCritic
 from app.agents.grammar import GrammarAgent
 from app.models.review import Issue
 from evals.datasets import GrammarCase
@@ -30,6 +31,7 @@ async def evaluate_grammar(
     agent: GrammarAgent,
     cases: Sequence[GrammarCase],
     *,
+    critic: FindingCritic | None = None,
     examples: list[EvalExample] | None = None,
 ) -> dict[str, object]:
     found = 0
@@ -41,8 +43,11 @@ async def evaluate_grammar(
     }
     errors = []
     for completed, case in enumerate(cases, start=1):
-        result = await agent.review(case.text)
-        issues = result.content.issues
+        response = await agent.review(case.text)
+        result = response.content
+        if critic is not None:
+            result, _usage = await critic.filter(case.text, response, "grammar")
+        issues = result.issues
         reported += len(issues)
         if case.edit is None and issues:
             clean_with_reports += 1
@@ -70,7 +75,7 @@ async def evaluate_grammar(
                         "original": case.original,
                         "edit": (case.edit.model_dump(mode="json") if case.edit else None),
                     },
-                    "outputs": result.content.model_dump(mode="json"),
+                    "outputs": result.model_dump(mode="json"),
                     "scores": scores,
                 }
             )

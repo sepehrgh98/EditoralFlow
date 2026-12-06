@@ -26,7 +26,7 @@ Write a compact house style guide with stable rule IDs. Index its rules with the
 
 ### Phase 6.6 refinement
 
-Grammar and style findings must quote the working draft exactly and propose a change after case folding and whitespace normalization. The house style guide can provide an optional `applies_if` regular expression, validated when the guide loads. A finding that fails this check on its quote is removed. A match only establishes that the rule could apply. The model still judges whether it was violated. Rule text, citations, model scores and summaries retain their existing formats.
+Grammar and style findings must quote the working draft exactly and propose a change after case folding and whitespace normalization. The house style guide can provide an optional `applies_if` regular expression, validated when the guide loads. A finding that fails this check on its quote is removed. A match only establishes that the rule could apply. The model still judges whether it was violated. Rule text, citations, model scores and summaries retain their existing formats. In saved reviews, each nonempty grammar or style section then gets one fast-tier critic call, with the original sentences and any cited rules. The critic can remove numbered findings and leaves the code-filtered list in place if it fails. Quick check uses the code checks alone.
 
 ## Consequences
 

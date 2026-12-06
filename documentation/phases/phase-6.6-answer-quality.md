@@ -87,7 +87,7 @@ One commit at a time: explain before, explain module by module after, then stop 
 | 2 | **Assistant reads the review.** Saved findings with `[S]` labels in context, prompt rule, disagreement note, tests | "Why" answers match the review and quote it | complete |
 | 3 | **Focused citations.** Critic `evidence_sentences`, drop the rest, verifier prompt line, tests | Fewer, better citations | complete, dev-100 deferred |
 | 4 | **Finding filters in code.** Unchanged and missing quotes, `applies_if` on house rules, tests | Obvious false findings gone | complete |
-| 5 | **Finding critic.** One fast-tier pass per section in saved reviews, tests, eval run | Remaining false findings gone | planned |
+| 5 | **Finding critic.** One fast-tier pass per section in saved reviews, tests, eval run | Remaining false findings gone | complete, local scores unchanged |
 | 6 | **Hosted run and docs.** Hosted-model runs after approval, ADR, current-state, roadmap, MAP, Outcome | Before and after table | planned |
 
 ## Ollama baselines
@@ -122,6 +122,19 @@ Scripted tests verify that the original paper and sentence index survive filteri
 ## Finding filters in code
 
 Quick check and saved-review agents reject missing draft quotes and unchanged suggestions before returning findings. House-style findings also use the optional patterns on rules covering abbreviations, percent signs, dates, units and all-capital emphasis. These are checks on the quoted passage. The model still decides whether a matching rule was violated. The checks use no model calls and leave the model's scores and prose summaries as returned. The grammar and style after scores are planned for commit 5, when the saved-review critic is added.
+
+## Grammar and style after the finding critic
+
+The saved-review critic checks the findings that remain after the code filters. Each nonempty section uses one fast-tier call. If that call fails, the section keeps its code-filtered findings. Quick check uses the code filters alone.
+
+| Local Ollama metric | Before | After |
+| --- | ---: | ---: |
+| Grammar precision | 92.86% | 92.86% |
+| Grammar recall | 81.25% (13/16) | 81.25% (13/16) |
+| Style precision | 100% | 100% |
+| Style recall | 100% (6/6) | 100% (6/6) |
+
+Both evals used the same fixtures and model settings as the baseline and cost $0. Scripted workflows show the critic can remove a false finding while keeping a genuine one. The live grammar eval still returned the same unmatched finding and missed the same three planted edits. The phase's precision improvement has yet to be demonstrated.
 
 ## Owner's answers (2026-12-02)
 
