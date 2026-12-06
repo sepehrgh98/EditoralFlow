@@ -7,6 +7,7 @@ from pathlib import Path
 from pydantic import BaseModel
 
 from app.llm.base import LLMClient
+from app.llm.context import call_context
 from app.models.fact_check import Claim
 from evals.datasets import Paragraph
 
@@ -34,12 +35,13 @@ class ClaimJudge:
         self._llm = llm
 
     async def equivalent(self, first: str, second: str) -> bool:
-        result = await self._llm.generate_structured(
-            json.dumps({"first": first, "second": second}),
-            Judgment,
-            system=SYSTEM_PROMPT,
-            tier="strong",
-        )
+        with call_context(agent="claim_judge"):
+            result = await self._llm.generate_structured(
+                json.dumps({"first": first, "second": second}),
+                Judgment,
+                system=SYSTEM_PROMPT,
+                tier="strong",
+            )
         return result.content.equivalent
 
     async def match(self, paragraph: Paragraph, predicted: Sequence[Claim]) -> dict[int, int]:

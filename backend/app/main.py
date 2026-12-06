@@ -12,17 +12,24 @@ from dataclasses import dataclass
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.middleware.base import RequestResponseEndpoint
+from starlette.requests import Request
+from starlette.responses import Response
 from starlette.routing import Route
 
 from app.agents.assistant import EditorAssistant
 from app.agents.context import ContextAssembler
 from app.agents.style_guide import load_style_guide
-from app.api import assistant, fact_check, health, library, review, reviews
+from app.api import assistant, fact_check, health, library, metrics, review, reviews
+from app.cache.storage import PostgresCache
+from app.cache.verdicts import VerdictCache
 from app.core.config import Settings, get_settings
 from app.core.logging import setup_logging
 from app.llm.base import LLMClient
 from app.llm.factory import build_llm_client
 from app.mcp.server import MCPHTTP, create_http_manager
+from app.observability.client import observe_client
+from app.observability.ledger import capture_timings
 from app.retrieval.base import Retriever
 from app.retrieval.bm25 import BM25Retriever
 from app.retrieval.corpus import Corpus, CorpusError, load_corpus
@@ -36,7 +43,6 @@ from app.tools.registry import ToolRegistry
 from app.workflows.assistant_graph import build_assistant_graph
 from app.workflows.fact_check_graph import FactCheckGraph, build_fact_check_graph
 from app.workflows.review_graph import ReviewGraph, build_review_graph
-from app.workflows.review_worker import ReviewWorker
 
 logger = logging.getLogger(__name__)
 
@@ -48,6 +54,7 @@ def _fact_check_graph(
     assembler: ContextAssembler,
     *,
     max_claims: int,
+    verdict_cache: VerdictCache | None = None,
 ) -> FactCheckGraph:
     return build_fact_check_graph(
         llm,
@@ -57,7 +64,10 @@ def _fact_check_graph(
         max_retries=settings.max_retries,
         reranker_relevance_threshold=settings.reranker_relevance_threshold,
         confidence_threshold=settings.confidence_threshold,
+        verification_mode=settings.verification_mode,
+        escalation_threshold=settings.verification_escalation_threshold,
         max_claims=max_claims,
+        verdict_cache=verdict_cache,
     )
 
 
@@ -91,19 +101,37 @@ async def open_services(settings: Settings, client: LLMClient) -> AsyncIterator[
         fact_check_graph: FactCheckGraph | None = None
         tool_fact_check_graph: FactCheckGraph | None = None
         fact_check_error = ""
+        cache = None
+        verdict_cache = None
+        if settings.database_url and settings.fact_check_cache_enabled:
+            cache = PostgresCache(settings.database_url.get_secret_value())
+            await cache.initialize()
+            verdict_cache = VerdictCache(cache, settings)
         try:
             corpus = load_corpus(settings.corpus_path)
-            retriever = await resources.enter_async_context(build_retriever(settings, corpus))
+            retriever = await resources.enter_async_context(
+                build_retriever(settings, corpus, cache=cache)
+            )
             assembler = await build_context_assembler(settings, retriever)
             fact_check_graph = _fact_check_graph(
-                settings, client, retriever, assembler, max_claims=settings.fact_check_max_claims
+                settings,
+                client,
+                retriever,
+                assembler,
+                max_claims=settings.fact_check_max_claims,
+                verdict_cache=verdict_cache,
             )
             tool_max_claims = min(settings.fact_check_max_claims, MAX_TOOL_CLAIMS)
             tool_fact_check_graph = (
                 fact_check_graph
                 if tool_max_claims == settings.fact_check_max_claims
                 else _fact_check_graph(
-                    settings, client, retriever, assembler, max_claims=tool_max_claims
+                    settings,
+                    client,
+                    retriever,
+                    assembler,
+                    max_claims=tool_max_claims,
+                    verdict_cache=verdict_cache,
                 )
             )
             logger.info("Fact-check ready: retriever=%s", settings.retriever)
@@ -155,8 +183,12 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None) -
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        client = llm or build_llm_client(settings)
-        async with open_services(settings, client) as services, AsyncExitStack() as resources:
+        async with (
+            observe_client(llm or build_llm_client(settings), settings) as (client, ledger),
+            open_services(settings, client) as services,
+            AsyncExitStack() as resources,
+        ):
+            app.state.ledger = ledger
             app.state.settings = settings
             app.state.review_repository = services.repository
             app.state.fact_check_graph = services.fact_check_graph
@@ -180,13 +212,6 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None) -
                 app.state.assistant_graph = build_assistant_graph(
                     EditorAssistant(client), services.tools, services.corpus
                 )
-            if services.repository is not None and services.editorial_graph is not None:
-                worker = ReviewWorker(
-                    services.repository,
-                    services.editorial_graph,
-                    concurrency=settings.review_worker_concurrency,
-                )
-                await resources.enter_async_context(worker.run())
             mcp_http = create_http_manager(services.tools, allow_write=settings.mcp_allow_write)
             await resources.enter_async_context(mcp_http.run())
             app.state.mcp_http = mcp_http
@@ -201,8 +226,18 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None) -
         allow_methods=["*"],
         allow_headers=["*"],
     )
+    if settings.database_url:
+
+        @app.middleware("http")
+        async def record_step_timings(
+            request: Request, call_next: RequestResponseEndpoint
+        ) -> Response:
+            with capture_timings(request.app.state.ledger):
+                return await call_next(request)
+
     app.include_router(assistant.router)
     app.include_router(library.router)
+    app.include_router(metrics.router)
     app.include_router(review.router)
     app.include_router(reviews.router)
     app.include_router(fact_check.router)

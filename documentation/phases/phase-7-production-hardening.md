@@ -2,7 +2,7 @@
 title: Phase 7 design - Production hardening
 summary: Turn EditoralFlow into a small real service - separate workers with live progress, an LLM cost ledger and dashboard, caching and model routing, prompt-injection defence, PII masking, an audit log, per-visitor workspaces with limits, and a public demo on one server.
 status: proposed
-updated: 2026-12-02
+updated: 2026-12-05
 ---
 
 # Phase 7: Production hardening
@@ -52,9 +52,9 @@ Added to the job row:
 - `claimed_by`, `heartbeat_at`: the worker writes a heartbeat every 10 s. A job whose heartbeat is older than 60 s is considered abandoned and is picked up again from its checkpoint (resuming already works).
 - `attempts`, `last_error`: a job that fails 3 times moves to `failed` with the error shown in the UI, instead of retrying forever.
 
-New jobs wake workers immediately with Postgres `LISTEN/NOTIFY`; a 5 s poll is the fallback.
+New jobs and editor decisions wake workers through Postgres `LISTEN/NOTIFY`. A five-second poll covers missed notifications. A lease can be reclaimed after the heartbeat expires and the previous session's advisory lock is released. Each new editor decision starts a fresh attempt count.
 
-**Why not Redis + arq** (the target architecture's plan): the job state already lives in Postgres, and a second store means two sources of truth to keep in step, another service to host and back up, and no gain at demo scale. `SKIP LOCKED` queues are a standard production pattern. This replaces the Queue row in the target architecture (ADR 0036). If load ever needs it, the claim function is the only code that would change.
+**Why not Redis + arq** (the target architecture's plan): the job state already lives in Postgres, and a second store means two sources of truth to keep in step, another service to host and back up, and no gain at demo scale. `SKIP LOCKED` queues are a standard production pattern. This replaces the Queue row in the target architecture. ADR 0037 records the queue decision. If load ever needs it, the claim function is the only code that would change.
 
 **Scaling:** `docker compose up --scale worker=3`. `REVIEW_WORKER_CONCURRENCY` stays per process.
 
@@ -62,7 +62,7 @@ New jobs wake workers immediately with Postgres `LISTEN/NOTIFY`; a 5 s poll is t
 
 ## 1b. Live progress
 
-**Today** a running review shows "Checking" until it is done, often for minutes on a local model.
+**Before this step,** a running review showed "Checking" until it was done, often for minutes on a local model.
 
 **Change:** the review graph reports progress as it runs, and the worker saves it on the job row (written at most once per second):
 
@@ -72,7 +72,7 @@ New jobs wake workers immediately with Postgres `LISTEN/NOTIFY`; a 5 s poll is t
 | `label` | "Checking claim 3 of 7" |
 | `done`, `total` | 3, 7 |
 
-Grammar, Style and Fact-check report separately, since they run at the same time. The review page shows one short line per section; the Inbox row shows the slowest one. `GET /reviews/{id}` gains a `progress` object that the existing 3-second polling picks up, so no new connection type is needed.
+Grammar, Style and Fact-check report separately, since they run at the same time. The review page shows one short line per section; the Inbox row shows the slowest one. `GET /reviews/{id}` gains a `progress` object that the existing 3-second polling picks up, so no new connection type is needed. The list API returns the same snapshot. Progress writes belong to the active worker claim and draft version, and clear on a new draft or when processing ends.
 
 ## 2. LLM call ledger
 
@@ -93,7 +93,7 @@ Every model call is written to a new table, `llm_calls`:
 
 Non-model steps that take real time (retrieval, reranking) are recorded in a smaller `step_timings` table, so latency per stage is complete.
 
-The ledger stores **numbers only, never prompt text**, so it is safe to keep.
+The ledger stores numeric and attribution metadata, without prompt, draft or response text. A bounded background queue batches inserts and drains on graceful shutdown. If Postgres rejects a batch or the queue is full, the writer logs the loss and the review continues. An abrupt process stop can also lose queued rows. A row describes one logical model client call, including any retries captured by existing provider usage accounting. This is a best-effort observability ledger, so future spending limits need to account for pending and missing records.
 
 ## 3. Dashboard
 
@@ -106,9 +106,11 @@ A new **Dashboard** page in the sidebar, reading three new read-only endpoints (
 - **Cache**: hit rate and money saved.
 - Filters: last 24 h / 7 d / 30 d, provider.
 
-On each review page, the top bar gets a small **cost and time** label ("$0.004 · 52 s") that opens a per-agent breakdown for that review.
+On each review page, the top bar gets a small **cost and time** label ("$0.004 · 52 s") that opens a per-agent breakdown across that review's versions. The dashboard can refresh its figures on demand, and shows unavailable measurements separately from zero model charges.
 
 With local Ollama, cost shows as $0 and the dashboard still shows tokens and latency. Next to it, an **"on Claude this would cost"** estimate applies the price table to the same tokens, so the 7b budget can be set from measured numbers before any money is spent. It is labelled as an estimate, since token counts differ between models.
+
+The API uses rolling windows for usage, UTC daily buckets for trends, and lifetime review costs for measured completed articles. The provider filter applies to model calls and selects review cohorts with matching calls. Queue health and non-model timings remain shared across providers. By-review activity is estimated from recorded spans for each draft version, excluding assistant calls. See [current state](../architecture/current-state.md#metrics-api) for exact definitions.
 
 ## 4. Caching
 
@@ -118,6 +120,8 @@ Two exact caches, both in Postgres with a time-to-live:
 2. **Verdict cache**: normalized claim text + the cited evidence IDs + model + prompt version → verdict. Changing the prompt or model changes the key, so old answers are never reused by mistake.
 
 **Semantic cache (measured, optional):** reuse a verdict when a new claim's embedding is very close (cosine ≥ 0.95) to a cached claim with the same evidence. It is **off by default** and only turned on if the evaluation shows no wrong reuse. The risk is real: "X increases Y" and "X does not increase Y" can embed closely, so the check also requires the same negation and numbers.
+
+The exact caches are enabled when Postgres is configured and can be disabled with `FACT_CHECK_CACHE_ENABLED=false`. Retrieval entries expire after seven days and verdicts after 24 hours. Vector and hybrid retrieval use the published index alias's physical collection as the version and bypass caching when a stable version is unavailable. Verdict keys cover the ordered evidence and its text, model settings, and both the verifier and proof critic prompts. Only decisive outcomes accepted by the proof critic and above the review threshold are stored. Hits rebuild citations from the current evidence. Failed, uncertain, or unavailable cache lookups fall through to normal fact-checking.
 
 Cached answers are marked `cache_hit` in the ledger, so the dashboard shows savings. A side effect that helps Phase 6.6: when the assistant checks a claim the review already checked with the same evidence, it gets the same verdict.
 
@@ -131,6 +135,33 @@ Today each agent always uses its fixed tier. Phase 7 adds **escalation** for the
 Grammar, style and claim extraction stay on the fast tier; revision and the assistant stay on strong.
 
 **Kept only if measured:** run the existing `claim_loop` and end-to-end evals for three setups (always fast, always strong, routed) and record accuracy, citation quality and cost per claim. Routing is kept if it is at least 30 % cheaper than always-strong with no more than 1 point accuracy loss. Otherwise it stays off and the result is written up. Either outcome is a good story.
+
+### Routing comparison
+
+The local comparison uses Ollama with `qwen3:8b` as fast and `qwen3:14b` as strong, BM25 plus MiniLM reranking, seed 42, temperature 0, and the default 0.8 escalation threshold. It checks six fixed dev-100 cases (13, 50, 54, 56, 57, 70) and the first end-to-end paragraph (`publishing`, two gold claims) in all three modes. Cache reuse and tracing are off. From `backend/`, run the following for each `VERIFICATION_MODE` value (`strong`, `fast`, `routed`):
+
+```sh
+LLM_PROVIDER=ollama VERIFICATION_MODE=routed FACT_CHECK_MAX_CONCURRENCY=1 \
+  uv run --extra embeddings python -m evals run claim_loop --retriever bm25_rerank --limit 6
+LLM_PROVIDER=ollama VERIFICATION_MODE=routed FACT_CHECK_MAX_CONCURRENCY=1 \
+  uv run --extra embeddings python -m evals run e2e --retriever bm25_rerank --limit 1
+```
+
+The local model charge is $0. The hosted-cost estimate applies the existing application price table for Haiku and Sonnet to the local fast- and strong-model token counts. The estimate describes these measured tokens and cannot establish how hosted models would answer or how many tokens they would use.
+
+| Verification mode | Correct claims | Citation precision / recall (5 cases with gold evidence) | Mean seconds per claim | Model calls | Estimated hosted USD per claim |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Strong-only | 4/6 | 40% / 40% | 24.59 | 13 | $0.006033 |
+| Fast-only | 4/6 | 40% / 40% | 8.84 | 13 | $0.000363 |
+| Routed | 4/6 | 40% / 40% | 22.06 | 19 | $0.002991 |
+
+| Verification mode | Correct end-to-end verdicts | Model calls including judge | Estimated hosted USD per gold claim including judge |
+| --- | ---: | ---: | ---: |
+| Strong-only | 2/2 | 7 | $0.005250 |
+| Fast-only | 2/2 | 7 | $0.000672 |
+| Routed | 2/2 | 9 | $0.003104 |
+
+The routed claim loop used three strong model calls and reduced estimated hosted cost by 50.4% compared with strong-only. All three modes tied on claim accuracy and citation quality. Six claims cannot establish a one-percentage-point accuracy margin, so strong-only remains the default and routing is opt-in.
 
 ---
 
@@ -191,7 +222,7 @@ A public demo must not show one visitor's drafts to another, and must not let an
 - **Operations:** health checks per service; nightly `pg_dump` to object storage; secrets in an env file on the server, never in the repo; a GitHub Actions workflow that deploys on a version tag after tests pass.
 - A short **deployment guide** (`documentation/deployment.md`) so the setup can be rebuilt from scratch.
 
-**Why not Vercel + Fly + managed Postgres + Qdrant Cloud** (the target architecture): four vendors, four bills and four sets of secrets for a demo. One server with Compose matches local development exactly and is easier to explain. ADR 0041 records this; the services stay separate containers, so splitting them later is a configuration change.
+**Why not Vercel + Fly + managed Postgres + Qdrant Cloud** (the target architecture): four vendors, four bills and four sets of secrets for a demo. One server with Compose matches local development exactly and is easier to explain. ADR 0042 is reserved for this decision; the services stay separate containers, so splitting them later is a configuration change.
 
 ---
 
@@ -219,12 +250,12 @@ A public demo must not show one visitor's drafts to another, and must not let an
 
 | # | Decision | Record |
 | --- | --- | --- |
-| 1 | Postgres `SKIP LOCKED` queue and a separate worker process instead of Redis + arq | ADR 0036 (supersedes the Queue row of the target architecture) |
-| 2 | LLM call ledger with numbers only, and a metrics dashboard | ADR 0037 |
-| 3 | Exact caches on; semantic cache and model routing kept only if the eval shows a gain | ADR 0038 |
-| 4 | Layered prompt-injection defence that warns the editor instead of blocking | ADR 0039 |
-| 5 | Anonymous cookie workspaces, one admin login, budget limits from the ledger | ADR 0040 |
-| 6 | One server with Docker Compose and Caddy; hosted fast model for the public demo | ADR 0041 (supersedes the Deploy row of the target architecture) |
+| 1 | Postgres `SKIP LOCKED` queue and a separate worker process instead of Redis + arq | [ADR 0037](../decisions/0037-postgres-review-queue.md) (supersedes the Queue row of the target architecture) |
+| 2 | Metadata-only LLM call ledger and a metrics dashboard | [ADR 0038](../decisions/0038-model-call-ledger-and-dashboard.md) |
+| 3 | Exact caches enabled, strong-only the default, routing opt-in | [ADR 0039](../decisions/0039-exact-caches-and-verification-routing.md) |
+| 4 | Layered prompt-injection defence that warns the editor instead of blocking | ADR 0040 |
+| 5 | Anonymous cookie workspaces, one admin login, budget limits from the ledger | ADR 0041 |
+| 6 | One server with Docker Compose and Caddy; hosted fast model for the public demo | ADR 0042 (supersedes the Deploy row of the target architecture) |
 
 ## Owner's answers (2026-12-02)
 
@@ -248,14 +279,14 @@ One commit at a time: explain before, explain module by module after, then stop 
 
 | # | Commit | Visible result | Status |
 | --- | --- | --- | --- |
-| 1 | **Call ledger.** Call context, `llm_calls` and `step_timings` tables, batched writer, tests | Every model call of a review is stored with agent and cost | planned |
-| 2 | **Separate worker.** `app.worker`, `SKIP LOCKED` claim, heartbeat, attempts, NOTIFY, Compose service | Two workers process ten jobs once each; killed worker's job resumes | planned |
-| 2b | **Live progress.** Progress events from the graph, `progress` on the job API, review page and Inbox | "Checking claim 3 of 7" while a review runs | planned |
-| 3 | **Metrics API.** Summary, per-agent and per-review endpoints | JSON with cost per article and per agent | planned |
-| 4 | **Dashboard and review cost label.** New page, charts, top-bar label | Dashboard page in the app | planned |
-| 5 | **Caches.** Retrieval and verdict caches, keys with versions, ledger `cache_hit` | Second identical review is faster and cheaper; dashboard shows savings | planned |
-| 6 | **Routing.** Fast-first verification with escalation rules; eval comparison of three setups | Scorecard: accuracy and cost for fast, strong, routed | planned |
-| 7 | **Docs.** current-state, target architecture, ADRs 0036–0038, roadmap, MAP, Outcome | 7a documented | planned |
+| 1 | **Call ledger.** Call context, `llm_calls` and `step_timings` tables, batched writer, tests | Every model call of a review is stored with agent and cost | complete |
+| 2 | **Separate worker.** `app.worker`, `SKIP LOCKED` claim, heartbeat, attempts, NOTIFY, Compose service | Two workers process ten jobs once each; killed worker's job resumes | complete |
+| 2b | **Live progress.** Progress events from the graph, `progress` on the job API, review page and Inbox | "Checking claim 3 of 7" while a review runs | complete |
+| 3 | **Metrics API.** Summary, per-agent and per-review endpoints | JSON with cost per article and per agent | complete |
+| 4 | **Dashboard and review cost label.** New page, charts, top-bar label | Dashboard page in the app | complete |
+| 5 | **Caches.** Retrieval and verdict caches, keys with versions, ledger `cache_hit` | Second identical review is faster and cheaper; dashboard shows savings | complete |
+| 6 | **Routing.** Fast-first verification with escalation rules; eval comparison of three setups | Scorecard: accuracy and cost for fast, strong, routed | complete |
+| 7 | **Docs.** current-state, target architecture, ADRs 0037–0039, roadmap, MAP, Outcome | 7a documented | complete |
 
 ### 7b (branch `phase-7b`)
 
@@ -268,4 +299,14 @@ One commit at a time: explain before, explain module by module after, then stop 
 | 12 | **Workspaces and admin login.** Cookie workspace, scoping, TTL cleanup, samples, admin session | Two browsers see separate inboxes | planned |
 | 13 | **Limits and budget.** Rate limits, per-workspace quotas, daily budget from ledger, MCP token | Budget stop message when the cap is reached | planned |
 | 14 | **Deployment (deferred).** Alembic migrations, production Compose, Caddy, backups, deploy workflow, deployment guide | Running on the server over HTTPS | deferred |
-| 15 | **Public demo and docs (deferred).** URL in README, ADRs 0039–0041, current-state, roadmap, MAP, Outcome | Public demo URL works and dashboard shows cost per article | deferred |
+| 15 | **Public demo and docs (deferred).** URL in README, ADRs 0040–0042, current-state, roadmap, MAP, Outcome | Public demo URL works and dashboard shows cost per article | deferred |
+
+
+## Outcome
+
+Phase 7a completed locally on `phase-7a` on December 5, 2026.
+
+- **Review workers and progress.** Postgres integration tests verified that two worker processes prepared ten jobs once each and that a replacement worker resumed an interrupted review without repeating saved grammar work. The local Ollama review showed the live Grammar, Style and Fact-check progress.
+- **Cost and timing.** The local dashboard recorded one review, a $0 Ollama model charge and a separate Claude cost estimate. It showed latency and model calls by agent. Postgres integration tests verified cache-hit accounting.
+- **Exact caches and routing.** The retrieval and verdict caches are enabled with Postgres. The [local routing comparison](#routing-comparison) is recorded above. Strong-only remains the default.
+- **Verification.** `make check` passed 323 tests, and the Postgres integration suite passed 24 tests. Phase 7b is planned and public deployment is deferred.

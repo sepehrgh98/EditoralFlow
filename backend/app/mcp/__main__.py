@@ -10,6 +10,7 @@ from app.llm.base import LLMClient
 from app.llm.factory import build_llm_client
 from app.main import open_services
 from app.mcp.server import create_server
+from app.observability.client import observe_client
 from mcp.server.stdio import stdio_server
 
 
@@ -18,7 +19,10 @@ async def serve_stdio(settings: Settings, client: LLMClient) -> None:
     async with stdio_server() as (read, write):
         # The SDK has captured the protocol stream. Send library output to stderr.
         with redirect_stdout(sys.stderr):
-            async with open_services(settings, client) as services:
+            async with (
+                observe_client(client, settings) as (observed, _),
+                open_services(settings, observed) as services,
+            ):
                 server = create_server(services.tools, allow_write=settings.mcp_allow_write)
                 await server.run(read, write, server.create_initialization_options())
 

@@ -2,6 +2,8 @@
 
 from pydantic import BaseModel, Field
 
+from app.llm.context import call_context
+from app.observability.ledger import measure_step
 from app.retrieval.base import Retriever
 from app.tools.registry import Nonblank, ToolError, ToolInput
 
@@ -26,7 +28,8 @@ async def search_sources(
 ) -> SearchSourcesOutput:
     if retriever is None:
         raise ToolError("Paper search is unavailable.")
-    passages = await retriever.search(request.query, k=request.k)
+    with call_context(agent="search_sources"), measure_step("retrieval"):
+        passages = await retriever.search(request.query, k=request.k)
     return SearchSourcesOutput(
         matches=[
             SourceMatch(doc_id=item.document.doc_id, title=item.document.title, score=item.score)

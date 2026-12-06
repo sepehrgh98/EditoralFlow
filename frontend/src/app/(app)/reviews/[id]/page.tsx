@@ -6,6 +6,7 @@ import { useParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
+import { ReviewCostLabel } from "@/components/metrics/review-cost-label";
 import { ArticleView } from "@/components/review/article-view";
 import { AssistantChat } from "@/components/review/assistant-chat";
 import { DecisionBar, MAX_SEND_BACK_VERSION } from "@/components/review/decision-bar";
@@ -23,6 +24,7 @@ import { deriveTitle, splitHeadline } from "@/lib/title";
 
 import { reviewRequest, type Action, type Override, type ReviewDetail } from "../reviews-api";
 
+const reviewStages = ["grammar", "style", "fact_check"] as const;
 const activeStatuses = new Set(["queued", "running", "revising"]);
 const TONE_PHRASE = { supported: "marked supported", contradicted: "marked contradicted", review: "flagged for review" };
 
@@ -149,6 +151,12 @@ export default function SavedReviewPage() {
               }}
             />
             <span role="status"><StatusBadge status={job.status} /></span>
+            <ReviewCostLabel
+              key={job.id}
+              reviewId={job.id}
+              updatedAt={job.updated_at}
+              active={activeStatuses.has(job.status)}
+            />
             {previous && (
               <Button variant="ghost" size="sm" aria-pressed={comparing} onClick={() => setComparing((value) => !value)} className={waiting ? "" : "ml-auto"}>
                 <GitCompare />
@@ -209,9 +217,18 @@ export default function SavedReviewPage() {
               onSelect={select}
               note={
                 activeStatuses.has(job.status) && isCurrent ? (
-                  <span className="inline-flex items-center gap-1.5 text-running">
-                    <Loader2 className="size-3.5 animate-spin" />
-                    {job.status === "revising" ? "Revising the flagged sentences…" : "Checking claims, grammar and house style…"}
+                  <span role="status" className="inline-flex items-start gap-1.5 text-running">
+                    <Loader2 aria-hidden className="mt-0.5 size-3.5 shrink-0 animate-spin" />
+                    <span>
+                      {job.progress && Object.keys(job.progress).length > 0
+                        ? reviewStages.map((stage) => {
+                            const section = job.progress?.[stage];
+                            return section && <span className="block" key={stage}>{section.label}</span>;
+                          })
+                        : job.status === "revising"
+                          ? "Revising the flagged sentences…"
+                          : job.status === "queued" ? "Waiting for a worker…" : "Starting checks…"}
+                    </span>
                   </span>
                 ) : (
                   <>
@@ -242,7 +259,7 @@ export default function SavedReviewPage() {
               <TabsContent value="issues" className="min-h-0 flex-1 overflow-y-auto">
                 {job.status === "failed" && (
                   <p role="alert" className="mx-5 mt-4 rounded-lg bg-contradicted-bg px-3 py-2 text-sm text-contradicted">
-                    The background review failed.
+                    {job.last_error ?? "The background review failed."}
                   </p>
                 )}
                 <IssuesPanel

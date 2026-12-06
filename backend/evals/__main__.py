@@ -18,8 +18,10 @@ from app.agents.grammar import GrammarAgent
 from app.agents.style_guide import StyleGuideAgent
 from app.agents.verifier import Verifier
 from app.core.config import DEFAULT_RERANKER_MODEL, RetrieverMode, Settings
-from app.llm.base import LLMError
+from app.llm.base import LLMClient, LLMError
+from app.llm.context import call_context
 from app.llm.factory import build_llm_client
+from app.observability.client import observe_client
 from app.retrieval.base import Retriever
 from app.retrieval.corpus import Corpus, CorpusError, load_corpus
 from app.retrieval.factory import build_context_assembler, build_retriever, build_style_guide_agent
@@ -93,8 +95,8 @@ def main(argv: list[str] | None = None) -> None:
     evaluations = run.add_subparsers(dest="evaluation", required=True)
     for name, description in {"all": "run all evaluations", **STAGES}.items():
         evaluation = evaluations.add_parser(name, help=description)
+        evaluation.add_argument("--output", type=Path, help="write to this JSON path")
         if name == "retrieval":
-            evaluation.add_argument("--output", type=Path, help="write to this JSON path")
             evaluation.add_argument(
                 "--ci-sample",
                 dest="limit",
@@ -226,8 +228,9 @@ def model_config(settings: Settings) -> dict[str, object]:
 
 async def run_judge_check() -> None:
     settings = Settings(ollama_temperature=0, ollama_seed=42)
-    with tracing_context(enabled=False):
-        result = await check_judge(ClaimJudge(build_llm_client(settings)))
+    with tracing_context(enabled=False), call_context(source="eval"):
+        async with observe_client(build_llm_client(settings), settings) as (llm, _):
+            result = await check_judge(ClaimJudge(llm))
     path = write_scorecard(
         {
             "evaluation": "judge",
@@ -302,9 +305,15 @@ async def evaluate_stages(
         retriever = None
         if corpus is not None:
             retriever = await resources.enter_async_context(build_retriever(settings, corpus))
-        return await _evaluate_stages(
-            stages, limit, examples, settings, corpus, retriever, overrides
-        )
+        with call_context(source="eval"):
+            llm = None
+            if stages != ["retrieval"]:
+                llm, _ = await resources.enter_async_context(
+                    observe_client(build_llm_client(settings), settings)
+                )
+            return await _evaluate_stages(
+                stages, limit, examples, settings, corpus, retriever, overrides, llm
+            )
 
 
 async def _evaluate_stages(
@@ -315,6 +324,7 @@ async def _evaluate_stages(
     corpus: Corpus | None,
     retriever: Retriever | None,
     overrides: list[EditorOverrideCase] | None,
+    llm: LLMClient | None,
 ) -> dict[str, dict[str, object]]:
     results: dict[str, dict[str, object]] = {}
     scifact_stages = {"retrieval", "verifier", "claim_loop", "extraction", "e2e"}
@@ -335,7 +345,7 @@ async def _evaluate_stages(
     if stages == ["retrieval"]:
         return results
 
-    llm = build_llm_client(settings)
+    assert llm is not None
     config = model_config(settings)
     if "verifier" in stages:
         assert corpus is not None and retriever is not None
@@ -377,6 +387,8 @@ async def _evaluate_stages(
             max_retries=settings.max_retries,
             reranker_relevance_threshold=settings.reranker_relevance_threshold,
             confidence_threshold=settings.confidence_threshold,
+            verification_mode=settings.verification_mode,
+            escalation_threshold=settings.verification_escalation_threshold,
         )
         await report_progress("claim_loop", 0, len(loop_claims))
         with track_spend("claim_loop") as spend:
@@ -391,6 +403,8 @@ async def _evaluate_stages(
                 "max_retries": settings.max_retries,
                 "reranker_relevance_threshold": settings.reranker_relevance_threshold,
                 "confidence_threshold": settings.confidence_threshold,
+                "verification_mode": settings.verification_mode,
+                "escalation_threshold": settings.verification_escalation_threshold,
                 "verifier_prompt_version": Verifier.prompt_version,
                 **await evaluate_claim_loop(claim_graph, loop_claims, examples=examples),
             }
@@ -432,6 +446,8 @@ async def _evaluate_stages(
                 max_retries=settings.max_retries,
                 reranker_relevance_threshold=settings.reranker_relevance_threshold,
                 confidence_threshold=settings.confidence_threshold,
+                verification_mode=settings.verification_mode,
+                escalation_threshold=settings.verification_escalation_threshold,
             )
             await report_progress("e2e", 0, len(paragraphs))
             results["e2e"] = {
@@ -439,6 +455,8 @@ async def _evaluate_stages(
                 "retriever": settings.retriever,
                 "top_k": settings.fact_check_top_k,
                 "max_concurrency": settings.fact_check_max_concurrency,
+                "verification_mode": settings.verification_mode,
+                "escalation_threshold": settings.verification_escalation_threshold,
                 "verifier_prompt_version": Verifier.prompt_version,
             }
             with track_spend("e2e") as spend:

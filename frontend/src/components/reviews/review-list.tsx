@@ -108,6 +108,12 @@ export function ReviewList({ view }: { view: "inbox" | "all" }) {
 
 function Row({ job }: { job: ReviewJob }) {
   const needsYou = job.status === "waiting_for_editor";
+  const active = ACTIVE.includes(job.status);
+  const slowest = active
+    ? Object.values(job.progress ?? {})
+        .filter((section) => section.done < section.total)
+        .sort((left, right) => left.done / left.total - right.done / right.total)[0]
+    : undefined;
   return (
     <Link
       href={`/reviews/${job.id}`}
@@ -116,9 +122,14 @@ function Row({ job }: { job: ReviewJob }) {
         needsYou && "bg-review-bg/40",
       )}
     >
-      <span className="truncate font-semibold">{titleOf(job)}</span>
+      <span className="min-w-0">
+        <span className="block truncate font-semibold">{titleOf(job)}</span>
+        {slowest && <span className="block truncate text-xs text-muted-foreground md:hidden">{slowest.label}</span>}
+      </span>
       <span className="hidden md:block">
-        {ACTIVE.includes(job.status) ? (
+        {slowest ? (
+          <span className="block text-xs text-running">{slowest.label}</span>
+        ) : active ? (
           <span className="block h-1.5 w-28 overflow-hidden rounded-full bg-running-bg" aria-hidden>
             <span className="animate-indeterminate block h-full w-2/5 rounded-full bg-running" />
           </span>

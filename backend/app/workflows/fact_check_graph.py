@@ -8,6 +8,8 @@ A rejected proof or off-topic abstention can loop back through query rewriting o
 import asyncio
 import logging
 from collections import Counter
+from functools import partial
+from time import perf_counter
 
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
@@ -19,14 +21,20 @@ from app.agents.context import ContextAssembler, number_sources
 from app.agents.critic import ProofCritic
 from app.agents.query_rewriter import QueryRewriter
 from app.agents.verifier import BaseVerifier, VerdictAnswer, Verifier
+from app.cache.storage import cache_key
+from app.cache.verdicts import VerdictCache
 from app.core.config import (
     DEFAULT_FACT_CHECK_TOP_K,
     DEFAULT_MAX_RETRIES,
     DEFAULT_RERANKER_RELEVANCE_THRESHOLD,
+    VerificationMode,
 )
 from app.core.tracing import graph_tracing
 from app.llm.base import LLMClient, Usage
+from app.llm.context import call_context, llm_call_context
+from app.llm.router import FastVerifier, escalation_reason
 from app.models.fact_check import ClaimResult, FactCheckResponse, Verdict
+from app.observability.ledger import measure_step, record_cached_usage
 from app.retrieval.base import Retriever
 from app.retrieval.fusion import reciprocal_rank_fusion
 from app.workflows.fact_check_state import (
@@ -38,6 +46,7 @@ from app.workflows.fact_check_state import (
     FactCheckState,
     FactCheckUpdate,
 )
+from app.workflows.progress import review_progress
 
 logger = logging.getLogger(__name__)
 
@@ -61,25 +70,55 @@ def build_claim_graph(
     confidence_threshold: float | None = None,
     verifier: BaseVerifier[VerdictAnswer] | None = None,
     self_check_enabled: bool = True,
+    verdict_cache: VerdictCache | None = None,
+    verification_mode: VerificationMode = "strong",
+    escalation_threshold: float = 0.8,
 ) -> ClaimGraph:
     """Compile the evidence and verdict workflow for one already-extracted claim."""
     if max_retries not in (0, 1):
         raise ValueError("max_retries must be zero or one")
-    claim_verifier = verifier if verifier is not None else Verifier(llm)
+    if verification_mode == "routed" and not self_check_enabled:
+        raise ValueError("routed verification requires the proof critic")
+    if verifier is not None and verification_mode != "strong":
+        raise ValueError("a custom verifier requires the default verification mode")
+    strong_verifier = verifier if verifier is not None else Verifier(llm)
+    first_verifier = strong_verifier if verification_mode == "strong" else FastVerifier(llm)
+    escalation_threshold = max(escalation_threshold, confidence_threshold or 0.0)
     critic = ProofCritic(llm)
     rewriter = QueryRewriter(llm)
+    proof_cache = verdict_cache if self_check_enabled else None
+    prompt_key = (
+        cache_key(
+            first_verifier.prompt_version,
+            first_verifier.system_prompt,
+            first_verifier.user_template,
+            first_verifier.tier,
+            verification_mode,
+            escalation_threshold if verification_mode == "routed" else None,
+            confidence_threshold,
+            critic.prompt_version,
+            critic.system_prompt,
+            critic.user_template,
+        )
+        if proof_cache is not None
+        else ""
+    )
 
     # --- one claim ---
     async def retrieve(state: ClaimState) -> ClaimUpdate:
         claim = state["claim"]
         retries = state.get("retries", 0)
         queries = state.get("rewritten_queries", [])
-        with trace(
-            "Search evidence",
-            run_type="retriever",
-            metadata={"claim_id": claim.id, "retries": retries},
-            inputs={"query": claim.text, "rewritten_queries": queries, "top_k": top_k},
-        ) as run:
+        with (
+            trace(
+                "Search evidence",
+                run_type="retriever",
+                metadata={"claim_id": claim.id, "retries": retries},
+                inputs={"query": claim.text, "rewritten_queries": queries, "top_k": top_k},
+            ) as run,
+            call_context(agent="verifier"),
+            measure_step("retrieval"),
+        ):
             if queries:
                 alternative_rankings = await asyncio.gather(
                     *(retriever.search(query, k=top_k) for query in queries)
@@ -103,11 +142,14 @@ def build_claim_graph(
     async def assemble(state: ClaimState) -> ClaimUpdate:
         claim = state["claim"]
         passages = state["passages"]
-        with trace(
-            "Assemble context",
-            metadata={"claim_id": claim.id},
-            inputs={"doc_ids": [hit.document.doc_id for hit in passages]},
-        ) as run:
+        with (
+            trace(
+                "Assemble context",
+                metadata={"claim_id": claim.id},
+                inputs={"doc_ids": [hit.document.doc_id for hit in passages]},
+            ) as run,
+            call_context(agent="verifier"),
+        ):
             context = (
                 await context_assembler.assemble(claim.text, passages)
                 if context_assembler is not None
@@ -125,15 +167,50 @@ def build_claim_graph(
             )
         return {"context": context}
 
-    async def verify(state: ClaimState) -> ClaimUpdate:
+    async def verify(state: ClaimState, *, escalated: bool = False) -> ClaimUpdate:
+        active_verifier = strong_verifier if escalated else first_verifier
         passages = state["passages"]
         claim = state["claim"]
         with trace(
             "Verify claim",
-            metadata={"claim_id": claim.id},
+            metadata={"claim_id": claim.id, "tier": active_verifier.tier},
             inputs={"claim": claim.model_dump(mode="json")},
         ) as run:
-            checked = await claim_verifier.verify_sources(claim, state["context"])
+            context = state["context"]
+            key = state.get("proof_cache_key") if escalated else None
+            if not escalated and proof_cache is not None and context.sentences:
+                key = proof_cache.key(claim.text, context, prompt_key)
+                started = perf_counter()
+                proof = await proof_cache.get(key)
+                if proof is not None and (verdict := proof.restore(context)) is not None:
+                    record_cached_usage(
+                        proof.verifier_usage,
+                        provider=proof_cache.provider,
+                        agent=first_verifier.name,
+                        tier=proof.verifier_tier,
+                        latency_ms=(perf_counter() - started) * 1000,
+                    )
+                    record_cached_usage(
+                        proof.critic_usage,
+                        provider=proof_cache.provider,
+                        agent=critic.name,
+                        tier=critic.tier,
+                    )
+                    run.add_outputs({"cache_hit": True, **verdict.model_dump(mode="json")})
+                    return {
+                        "verified": ClaimResult(
+                            claim=claim,
+                            verdict=verdict,
+                            confidence=proof.confidence,
+                            retrieved_doc_ids=[passage.document.doc_id for passage in passages],
+                        ),
+                        "stated_prediction": (verdict.label, proof.confidence),
+                        "critique": None,
+                        "proof_citations": verdict.citations,
+                        "proof_cache_hit": True,
+                    }
+
+            checked = await active_verifier.verify_sources(claim, state["context"])
             run.add_outputs(
                 {**checked.verdict.model_dump(mode="json"), "confidence": checked.confidence}
             )
@@ -155,6 +232,10 @@ def build_claim_graph(
         return {
             "verified": result,
             "stated_prediction": checked.stated_prediction,
+            "proof_cache_hit": False,
+            "proof_cache_key": key,
+            "verifier_usage": checked.usage,
+            "verifier_tier": active_verifier.tier,
             "usage": [checked.usage] if checked.usage else [],
         }
 
@@ -172,7 +253,7 @@ def build_claim_graph(
         ) as run:
             if verdict.label == "not_enough_info":
                 run.add_outputs({"skipped": True, "reason": "No proof to check."})
-                return {"critique": None, "proof_citations": []}
+                return {"critique": None, "proof_citations": [], "critic_usage": None}
 
             checked = await critic.check(verified.claim, verdict)
             critique = checked.content
@@ -195,6 +276,7 @@ def build_claim_graph(
                 "proof_citations": kept,
                 "critic_checks": 1,
                 "critic_rejections": int(not critique.holds),
+                "critic_usage": checked.usage,
                 "usage": [checked.usage],
             }
 
@@ -214,6 +296,16 @@ def build_claim_graph(
         return None
 
     def after_self_check(state: ClaimState) -> str:
+        if verification_mode == "routed" and state["verifier_tier"] == "fast":
+            reason = escalation_reason(
+                state["verified"],
+                state["stated_prediction"],
+                state["critique"],
+                escalation_threshold,
+            )
+            if state["verifier_usage"] is not None and reason is not None:
+                with trace("Escalate verification", inputs={"reason": reason}):
+                    return "verify_strong"
         if state["retries"] < max_retries and evidence_failure(state) is not None:
             return "rewrite"
         return "finalize"
@@ -233,7 +325,7 @@ def build_claim_graph(
             "usage": [rewritten.usage],
         }
 
-    def finalize(state: ClaimState) -> ClaimUpdate:
+    async def finalize(state: ClaimState) -> ClaimUpdate:
         verified = state["verified"]
         reason = evidence_failure(state)
         evidence_passed = reason is None
@@ -256,6 +348,24 @@ def build_claim_graph(
                 }
             )
 
+        if (
+            proof_cache is not None
+            and not state.get("proof_cache_hit", False)
+            and (key := state.get("proof_cache_key")) is not None
+            and reason is None
+            and (verifier_usage := state["verifier_usage"]) is not None
+            and (critic_usage := state["critic_usage"]) is not None
+        ):
+            await proof_cache.put(
+                key,
+                state["context"],
+                verdict,
+                verified.confidence,
+                verifier_usage,
+                critic_usage,
+                verifier_tier=state["verifier_tier"],
+            )
+
         with trace(
             "Finalize claim",
             metadata={"claim_id": verified.claim.id},
@@ -265,6 +375,10 @@ def build_claim_graph(
             },
         ) as run:
             run.add_outputs(result.model_dump(mode="json"))
+        reporter = review_progress.get()
+        version = llm_call_context.get().version
+        if reporter is not None and version is not None:
+            reporter.finish_claim(version, verified.claim.id)
         return {"results": [result], "evidence_passed": evidence_passed}
 
     check_claim = StateGraph(ClaimState, input_schema=ClaimInput, output_schema=ClaimOutput)
@@ -278,8 +392,20 @@ def build_claim_graph(
     check_claim.add_edge("retrieve", "assemble")
     check_claim.add_edge("assemble", "verify")
     if self_check_enabled:
-        check_claim.add_edge("verify", "self_check")
-        check_claim.add_conditional_edges("self_check", after_self_check, ["rewrite", "finalize"])
+        if proof_cache is None:
+            check_claim.add_edge("verify", "self_check")
+        else:
+
+            def after_verify(state: ClaimState) -> str:
+                return "finalize" if state["proof_cache_hit"] else "self_check"
+
+            check_claim.add_conditional_edges("verify", after_verify, ["self_check", "finalize"])
+        destinations = ["rewrite", "finalize"]
+        if verification_mode == "routed":
+            check_claim.add_node("verify_strong", partial(verify, escalated=True))
+            check_claim.add_edge("verify_strong", "self_check")
+            destinations.append("verify_strong")
+        check_claim.add_conditional_edges("self_check", after_self_check, destinations)
     else:
         check_claim.add_edge("verify", "finalize")
     check_claim.add_edge("rewrite", "retrieve")
@@ -298,6 +424,9 @@ def build_fact_check_graph(
     max_retries: int = DEFAULT_MAX_RETRIES,
     reranker_relevance_threshold: float = DEFAULT_RERANKER_RELEVANCE_THRESHOLD,
     confidence_threshold: float | None = None,
+    verdict_cache: VerdictCache | None = None,
+    verification_mode: VerificationMode = "strong",
+    escalation_threshold: float = 0.8,
 ) -> FactCheckGraph:
     """Compile claim extraction, claim checking and result collection."""
     extractor = ClaimExtractor(llm, max_claims=max_claims)
@@ -309,11 +438,18 @@ def build_fact_check_graph(
         max_retries=max_retries,
         reranker_relevance_threshold=reranker_relevance_threshold,
         confidence_threshold=confidence_threshold,
+        verdict_cache=verdict_cache,
+        verification_mode=verification_mode,
+        escalation_threshold=escalation_threshold,
     )
 
     # --- the whole draft ---
     async def extract_claims(state: FactCheckState) -> FactCheckUpdate:
         extracted = await extractor.extract(state["article"])
+        reporter = review_progress.get()
+        version = llm_call_context.get().version
+        if reporter is not None and version is not None:
+            reporter.start_claims(version, len(extracted.content))
         return {"claims": extracted.content, "usage": [extracted.usage]}
 
     def send_each_claim(state: FactCheckState) -> list[Send] | str:

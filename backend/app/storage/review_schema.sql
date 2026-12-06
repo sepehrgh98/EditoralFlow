@@ -8,6 +8,14 @@ CREATE TABLE IF NOT EXISTS reviews (
     updated_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+ALTER TABLE reviews
+    ADD COLUMN IF NOT EXISTS claimed_by uuid,
+    ADD COLUMN IF NOT EXISTS heartbeat_at timestamptz,
+    ADD COLUMN IF NOT EXISTS attempts integer NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+    ADD COLUMN IF NOT EXISTS last_error text,
+    ADD COLUMN IF NOT EXISTS progress jsonb,
+    ADD COLUMN IF NOT EXISTS progress_written_at timestamptz;
+
 CREATE TABLE IF NOT EXISTS review_versions (
     review_id uuid NOT NULL REFERENCES reviews (id),
     version integer NOT NULL CHECK (version > 0),

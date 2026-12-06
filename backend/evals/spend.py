@@ -3,10 +3,16 @@
 from collections.abc import Iterator
 from contextlib import contextmanager
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.llm.base import Usage, usage_listener
 from evals.progress import report_spend
+
+
+class ModelTokens(BaseModel):
+    calls: int = 0
+    input_tokens: int = 0
+    output_tokens: int = 0
 
 
 class Spend(BaseModel):
@@ -18,7 +24,13 @@ class Spend(BaseModel):
     cost_usd: float = 0.0
     unpriced_calls: int = 0  # calls whose model has no price (for example local Ollama)
 
+    by_model: dict[str, ModelTokens] = Field(default_factory=dict)
+
     def add(self, usage: Usage) -> None:
+        model = self.by_model.setdefault(usage.model, ModelTokens())
+        model.calls += 1
+        model.input_tokens += usage.input_tokens
+        model.output_tokens += usage.output_tokens
         self.calls += 1
         self.input_tokens += usage.input_tokens
         self.output_tokens += usage.output_tokens
@@ -35,7 +47,7 @@ def track_spend(stage: str) -> Iterator[Spend]:
 
     def listen(usage: Usage) -> None:
         spend.add(usage)
-        report_spend(stage, spend.model_copy())
+        report_spend(stage, spend.model_copy(deep=True))
 
     token = usage_listener.set(listen)
     try:

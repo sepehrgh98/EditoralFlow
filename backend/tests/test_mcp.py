@@ -17,6 +17,7 @@ from mcp.client.streamable_http import streamable_http_client
 from app import main
 from app.agents.claim_extractor import ExtractedClaims
 from app.main import create_app
+from app.observability.ledger import Ledger
 from tests.fakes import FakeAnswer, FakeCall, FakeLLM
 from tests.test_api import make_settings
 from tests.test_api_fact_check import fact_check_steps
@@ -49,7 +50,7 @@ def saved_reviews(monkeypatch: pytest.MonkeyPatch) -> JobRepository:
     repository = Repository()
     monkeypatch.setattr(main, "ReviewRepository", lambda _url: repository)
     monkeypatch.setattr(main, "open_review_checkpointer", checkpointer)
-    monkeypatch.setattr(main.ReviewWorker, "run", idle_worker)
+    monkeypatch.setattr(Ledger, "run", idle_worker)
     return repository
 
 

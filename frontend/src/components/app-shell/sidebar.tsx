@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpen, FileText, Inbox, Plus, Settings, Zap } from "lucide-react";
+import { BookOpen, FileText, Gauge, Inbox, Plus, Settings, Zap } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -14,6 +14,7 @@ const MAIN = [
   { href: "/reviews", label: "All reviews", icon: FileText, match: (p: string) => p === "/reviews" || /^\/reviews\/(?!new)/.test(p) },
   { href: "/quick-check", label: "Quick check", icon: Zap, match: (p: string) => p.startsWith("/quick-check") },
   { href: "/library", label: "Library", icon: BookOpen, match: (p: string) => p.startsWith("/library") },
+  { href: "/dashboard", label: "Dashboard", icon: Gauge, match: (p: string) => p.startsWith("/dashboard") },
 ];
 
 /** Left navigation for every app page (ADR 0034). */

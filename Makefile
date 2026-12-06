@@ -1,4 +1,4 @@
-.PHONY: start stop restart rebuild logs ps dev check test-live test-integration hooks data embed eval-retrieval eval-ablation eval eval-compare
+.PHONY: start stop restart rebuild logs ps dev worker check test-live test-integration hooks data embed eval-retrieval eval-ablation eval eval-compare
 
 start:
 	$(MAKE) -C backend start
@@ -20,6 +20,9 @@ ps:
 
 dev:
 	$(MAKE) -C backend dev
+
+worker:
+	$(MAKE) -C backend worker
 
 check:
 	$(MAKE) -C backend check

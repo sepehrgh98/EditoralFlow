@@ -18,6 +18,7 @@ from app.agents.style import StyleAgent
 from app.agents.style_guide import StyleGuideAgent
 from app.core.tracing import graph_tracing
 from app.llm.base import LLMClient, Usage
+from app.llm.context import call_context, llm_call_context
 from app.models.review import EditorialReviewResponse, ReviewResponse
 from app.workflows.editor_pause import await_editor
 from app.workflows.editorial_brief import build_editorial_brief
@@ -186,7 +187,10 @@ def build_review_graph(
             targets = revision_targets(draft, state["response"])
             if notes is None or not targets:
                 raise ValueError("Revision requires editor notes and flagged draft sentences.")
-            result = await reviser.revise(draft, notes, targets)
+            context = llm_call_context.get()
+            version = state.get("review_version", context.version) if context.review_id else None
+            with call_context(version=version):
+                result = await reviser.revise(draft, notes, targets)
             return {"revised_draft": result.content, "usage": [result.usage]}
 
         async def save_revision(state: ReviewState, config: RunnableConfig) -> ReviewUpdate:

@@ -1,5 +1,6 @@
 """Initialize the durable LangGraph checkpointer for editorial jobs."""
 
+import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -16,7 +17,16 @@ async def open_review_checkpointer(database_url: str) -> AsyncIterator[AsyncPost
         database_url, autocommit=True, prepare_threshold=0, row_factory=dict_row, connect_timeout=5
     ) as conn:
         saver = AsyncPostgresSaver(conn)
-        await conn.execute("SELECT pg_advisory_lock(%s)", (_CHECKPOINT_SCHEMA_LOCK,))
+        # Checkpointer setup uses concurrent indexes. Waiting in a SQL statement
+        # would leave a transaction active that the index build may wait on.
+        while True:
+            cursor = await conn.execute(
+                "SELECT pg_try_advisory_lock(%s) AS acquired", (_CHECKPOINT_SCHEMA_LOCK,)
+            )
+            row = await cursor.fetchone()
+            if row is not None and row["acquired"]:
+                break
+            await asyncio.sleep(0.05)
         try:
             await saver.setup()
         finally:

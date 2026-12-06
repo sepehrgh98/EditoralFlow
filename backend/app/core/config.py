@@ -21,6 +21,7 @@ DEFAULT_FACT_CHECK_TOP_K = 5
 DEFAULT_MAX_RETRIES = 1
 DEFAULT_RERANKER_RELEVANCE_THRESHOLD = 0.0
 DEFAULT_QDRANT_URL = "http://localhost:6333"
+VerificationMode = Literal["strong", "fast", "routed"]
 RetrieverMode = Literal["bm25", "vector", "hybrid", "bm25_rerank", "hybrid_rerank"]
 
 
@@ -59,6 +60,9 @@ class Settings(BaseSettings):
     llm_max_tokens: int = Field(default=16000, gt=0)
 
     # Fact-checking
+    verification_mode: VerificationMode = "strong"
+    verification_escalation_threshold: float = Field(default=0.8, ge=0, le=1)
+    fact_check_cache_enabled: bool = True
     retriever: RetrieverMode = "bm25_rerank"
     embedding_model: str = DEFAULT_EMBEDDING_MODEL
     reranker_model: str = DEFAULT_RERANKER_MODEL

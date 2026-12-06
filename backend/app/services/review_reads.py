@@ -95,6 +95,7 @@ async def list_review_summaries(
                 created_at=row.created_at,
                 updated_at=row.updated_at,
                 preview=row.preview,
+                progress=row.progress,
                 title=derive_title(row.head),
                 findings=count_findings(results),
             )
@@ -133,6 +134,8 @@ async def read_review(
         current_version=job.current_version,
         created_at=job.created_at,
         updated_at=job.updated_at,
+        last_error=job.last_error if job.status == "failed" else None,
+        progress=job.progress,
         version=version,
         versions=versions,
         results=results,

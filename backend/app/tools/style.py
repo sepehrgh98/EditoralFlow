@@ -2,7 +2,9 @@
 
 from pydantic import BaseModel, Field
 
+from app.llm.context import call_context
 from app.models.review import StyleRuleCitation
+from app.observability.ledger import measure_step
 from app.retrieval.base import Retriever
 from app.retrieval.corpus import Corpus
 from app.tools.registry import Nonblank, ToolInput
@@ -23,7 +25,8 @@ async def lookup_style_rule(
     if exact is not None:
         documents = [exact]
     else:
-        passages = await retriever.search(request.query)
+        with call_context(agent="lookup_style_rule"), measure_step("retrieval"):
+            passages = await retriever.search(request.query)
         documents = [
             rule for item in passages if (rule := guide.get(item.document.doc_id)) is not None
         ]

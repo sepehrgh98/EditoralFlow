@@ -5,6 +5,9 @@ export type Verdict = "supported" | "contradicted" | "not_enough_info";
 export type Action = "approve" | "send_back" | "reject";
 export type Override = { claim_id: string; label: Verdict; reason: string };
 
+export type ReviewStage = "grammar" | "style" | "fact_check";
+export type SectionProgress = { stage: ReviewStage; label: string; done: number; total: number };
+
 export type ReviewJob = {
   id: string;
   status: Status;
@@ -12,6 +15,7 @@ export type ReviewJob = {
   created_at: string;
   updated_at: string;
   preview?: string;
+  progress?: Partial<Record<ReviewStage, SectionProgress>> | null;
   /** Derived by the list endpoint (ADR 0035); absent on single-review responses. */
   title?: string;
   /** Finding counts once results exist, otherwise null (ADR 0035). */
@@ -79,6 +83,7 @@ export type DecisionRecord = {
   created_at: string;
 };
 export type ReviewDetail = ReviewJob & {
+  last_error?: string | null;
   version: DraftVersion;
   versions: DraftVersion[];
   decisions: DecisionRecord[];

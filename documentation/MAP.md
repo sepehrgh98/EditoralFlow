@@ -2,7 +2,7 @@
 title: Documentation map
 summary: Start here. Index of all EditoralFlow documentation for humans and AI agents, plus the rules for keeping it current.
 status: current
-updated: 2026-12-02
+updated: 2026-12-05
 ---
 
 # Documentation map
@@ -19,7 +19,7 @@ Start here. Every documentation file is listed below with what it answers. Files
 | [product/roadmap.md](product/roadmap.md) | What gets built in which phase, and when is a phase done? Includes the answer-quality follow-ups from the Phase 6.5 live test and the future Connectors idea (EditoralFlow as an MCP client). | agreed |
 | [product/concept-priorities.md](product/concept-priorities.md) | Which AI engineering concepts matter, and where does each appear? | agreed |
 | [architecture/target-architecture.md](architecture/target-architecture.md) | What will the finished system look like, and with which stack? | agreed |
-| [architecture/current-state.md](architecture/current-state.md) | How do draft review, fact-checking, evaluation, and saved editorial review jobs work today? Includes the Inbox home screen, Quick check, the Library, Settings → Integrations, the shared tools and MCP transports, and the saved-review assistant, and how its citations are linked and scored. | current |
+| [architecture/current-state.md](architecture/current-state.md) | How do draft review, fact-checking, evaluation, and saved editorial review jobs work today? Includes the Inbox home screen, Quick check, the Library, Settings → Integrations, the shared tools and MCP transports, saved-review assistant citations, and the Postgres call ledger, metrics API and dashboard. | current |
 | [House style guide](../backend/app/data/house_style.json) | Which numbered writing rules does Style check in saved reviews? | current |
 | [decisions/](decisions/) | Why was each significant choice made? (ADRs, numbered) | ongoing |
 | [phases/](phases/) | Detailed design and outcome of each phase | ongoing |
@@ -64,6 +64,9 @@ Start here. Every documentation file is listed below with what it answers. Files
 | [0034](decisions/0034-app-shell-and-document-centric-review.md) | Sidebar app shell and document-centric review workspace | accepted |
 | [0035](decisions/0035-read-only-api-additions-for-ux.md) | Read-only API additions for the product UI | accepted |
 | [0036](decisions/0036-filter-citations-and-editorial-findings.md) | Filter citations and editorial findings | accepted |
+| [0037](decisions/0037-postgres-review-queue.md) | Use Postgres for the review queue | accepted |
+| [0038](decisions/0038-model-call-ledger-and-dashboard.md) | Record model usage in a Postgres ledger | accepted |
+| [0039](decisions/0039-exact-caches-and-verification-routing.md) | Use exact caches and keep routing opt-in | accepted |
 
 ### Phases
 
@@ -79,7 +82,7 @@ Start here. Every documentation file is listed below with what it answers. Files
 | 6 MCP server and editor's assistant | [phase-6-mcp-and-assistant.md](phases/phase-6-mcp-and-assistant.md) | merged |
 | 6.5 Product UI and UX | [phase-6.5-product-ux.md](phases/phase-6.5-product-ux.md) | done on `phase-6.5` |
 | 6.6 Answer quality | [phase-6.6-answer-quality.md](phases/phase-6.6-answer-quality.md) | implemented on `phase-6.6`, SciFact dev-100 deferred, hosted eval blocked |
-| 7 Production hardening (7a service, 7b public) | [phase-7-production-hardening.md](phases/phase-7-production-hardening.md) | proposed; owner's answers recorded, public deployment deferred |
+| 7 Production hardening (7a service, 7b public) | [phase-7-production-hardening.md](phases/phase-7-production-hardening.md) | 7a complete locally on `phase-7a`, 7b planned, public deployment deferred |
 
 ## Status values
 

@@ -5,6 +5,7 @@ from collections.abc import Sequence
 from typing import Protocol
 
 from app.core.config import DEFAULT_RERANKER_MODEL
+from app.observability.ledger import measure_step
 from app.retrieval.base import Passage, Retriever
 
 
@@ -52,7 +53,8 @@ class RerankingRetriever(Retriever):
             return []
 
         pairs = [(query, f"{hit.document.title} {hit.document.text}") for hit in passages]
-        scores = await asyncio.to_thread(self.reranker.score, pairs)
+        with measure_step("reranking"):
+            scores = await asyncio.to_thread(self.reranker.score, pairs)
         results = [
             Passage(document=hit.document, score=score)
             for hit, score in zip(passages, scores, strict=True)

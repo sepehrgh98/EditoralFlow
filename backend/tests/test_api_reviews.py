@@ -85,6 +85,7 @@ class JobRepository(MemoryRepository):
             overrides=decision.overrides if isinstance(decision, ApproveDecision) else [],
             created_at=datetime.now(UTC),
         )
+        self.attempts[review_id] = 0
         self.decisions.setdefault(review_id, []).append(saved)
         return saved
 
@@ -136,7 +137,7 @@ async def test_create_list_and_poll_jobs_with_in_memory_checkpoint() -> None:
         assert queued["results"] is None
         assert llm.calls == []
 
-        worker = ReviewWorker(repository, graph, concurrency=1)
+        worker = ReviewWorker(repository, graph, concurrency=1, poll_interval=0.02)
         async with worker.run(), asyncio.timeout(5):
             while True:
                 prepared = (await client.get(location)).json()
@@ -194,7 +195,7 @@ async def test_waiting_job_resumes_one_saved_decision_after_restart(action: str)
             request["reason"] = "Needs a new draft."
 
         assert (await client.post(endpoint, json=request)).status_code == 409
-        worker = ReviewWorker(repository, graph, concurrency=1)
+        worker = ReviewWorker(repository, graph, concurrency=1, poll_interval=0.02)
         async with worker.run():
             await wait_until(lambda: repository.jobs[job.id].status == "waiting_for_editor")
         config: RunnableConfig = {"configurable": {"thread_id": str(job.id)}}
@@ -225,7 +226,7 @@ async def test_waiting_job_resumes_one_saved_decision_after_restart(action: str)
             # Simulate a restart after the graph finished but before its status was projected.
             await graph.ainvoke(Command(resume=request), config, durability="sync")
         restarted = build_review_graph(FakeLLM(), checkpointer=saver, editorial=True)
-        async with ReviewWorker(repository, restarted, concurrency=1).run():
+        async with ReviewWorker(repository, restarted, concurrency=1, poll_interval=0.02).run():
             await wait_until(lambda: repository.jobs[job.id].status == result_status)
 
         final = (await client.get(location)).json()

@@ -8,6 +8,8 @@ from qdrant_client import AsyncQdrantClient
 
 from app.agents.context import ContextAssembler
 from app.agents.style_guide import StyleGuideAgent, load_style_guide
+from app.cache.retrieval import CachedRetriever
+from app.cache.storage import PostgresCache, cache_key
 from app.core.config import Settings
 from app.llm.base import LLMClient
 from app.retrieval.base import Retriever
@@ -21,6 +23,8 @@ from app.retrieval.vector import VectorRetriever, collection_name
 
 async def build_context_assembler(settings: Settings, retriever: Retriever) -> ContextAssembler:
     """Reuse the document reranker when the retrieval mode already has one."""
+    if isinstance(retriever, CachedRetriever):
+        retriever = retriever.inner
     reranker = (
         retriever.reranker
         if isinstance(retriever, RerankingRetriever)
@@ -38,7 +42,7 @@ async def build_style_guide_agent(settings: Settings, llm: LLMClient) -> StyleGu
 
 @asynccontextmanager
 async def build_retriever(
-    settings: Settings, corpus: Corpus | None = None
+    settings: Settings, corpus: Corpus | None = None, *, cache: PostgresCache | None = None
 ) -> AsyncIterator[Retriever]:
     if corpus is None:
         corpus = load_corpus(settings.corpus_path)
@@ -65,6 +69,34 @@ async def build_retriever(
             reranker = await asyncio.to_thread(CrossEncoderReranker, settings.reranker_model)
             retriever = RerankingRetriever(
                 retriever, reranker, candidates=settings.rerank_candidates
+            )
+        if cache is not None:
+            settings_key = cache_key(
+                mode,
+                settings.embedding_model,
+                settings.reranker_model,
+                settings.rerank_candidates,
+                settings.qdrant_url if client else None,
+            )
+            index_version = None
+            if client is not None:
+                vector_client = client
+                alias = collection_name(settings.embedding_model)
+
+                async def published_version() -> str | None:
+                    try:
+                        aliases = (await vector_client.get_aliases()).aliases
+                    except Exception:
+                        # The index could change without a verifiable version. Search directly.
+                        return None
+                    return next(
+                        (item.collection_name for item in aliases if item.alias_name == alias),
+                        None,
+                    )
+
+                index_version = published_version
+            retriever = CachedRetriever(
+                retriever, corpus, cache, settings_key=settings_key, index_version=index_version
             )
         yield retriever
     finally:

@@ -1,20 +1,20 @@
-.PHONY: start stop restart rebuild logs ps dev data embed install hooks lint format typecheck test test-live test-integration check eval-retrieval eval-ablation eval eval-compare
+.PHONY: start stop restart rebuild logs ps dev worker data embed install hooks lint format typecheck test test-live test-integration check eval-retrieval eval-ablation eval eval-compare
 
 # --- Docker ---
 start:
-	docker compose up -d backend
+	docker compose up -d backend worker
 
 stop:
-	docker compose stop backend qdrant postgres
+	docker compose stop backend worker qdrant postgres
 
 restart:
-	docker compose restart backend
+	docker compose restart backend worker
 
 rebuild:
-	docker compose up -d --build backend
+	docker compose up -d --build backend worker
 
 logs:
-	docker compose logs -f backend
+	docker compose logs -f backend worker
 
 ps:
 	docker compose ps
@@ -23,6 +23,9 @@ ps:
 # Run the backend without Docker, reloading on code changes
 dev:
 	uv run --extra embeddings uvicorn --factory evals.web:create_app --reload --port 8000
+
+worker:
+	uv run --extra embeddings python -m app.worker
 
 # Download the SciFact corpus once into data/ (gitignored)
 data:

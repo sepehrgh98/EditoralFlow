@@ -13,6 +13,7 @@ from langsmith import trace
 from pydantic import BaseModel
 
 from app.llm.base import LLMClient, LLMResponse, ModelTier
+from app.llm.context import call_context
 from app.models.review import AgentResult
 
 PROMPTS_DIR = Path(__file__).resolve().parent / "prompts"
@@ -62,11 +63,14 @@ class BaseAgent[R: BaseModel]:
     async def run(self, **values: str) -> LLMResponse[R]:
         """Fill the slots and ask the LLM. Returns the answer and the usage of the call."""
         prompt = self.build_user_prompt(**values)
-        with trace(
-            "Generate structured answer",
-            run_type="llm",
-            inputs={"system": self.system_prompt, "prompt": prompt},
-        ) as run:
+        with (
+            trace(
+                "Generate structured answer",
+                run_type="llm",
+                inputs={"system": self.system_prompt, "prompt": prompt},
+            ) as run,
+            call_context(agent=self.name),
+        ):
             result = await self._llm.generate_structured(
                 prompt,
                 self.output_schema,

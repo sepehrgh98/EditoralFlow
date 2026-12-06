@@ -11,7 +11,7 @@ from app.main import create_app
 from evals import web
 from evals.progress import report_progress, spend_callback
 from evals.report import render_markdown
-from evals.spend import Spend, total_cost, track_spend
+from evals.spend import ModelTokens, Spend, total_cost, track_spend
 from tests.fakes import FakeLLM
 from tests.test_api import make_settings
 
@@ -33,10 +33,19 @@ def test_track_spend_adds_calls_and_reports_live() -> None:
         spend_callback.reset(token)
 
     assert spend == Spend(
-        calls=2, input_tokens=200, output_tokens=40, cost_usd=0.01, unpriced_calls=1
+        calls=2,
+        input_tokens=200,
+        output_tokens=40,
+        cost_usd=0.01,
+        unpriced_calls=1,
+        by_model={
+            "claude-sonnet-5-5": ModelTokens(calls=1, input_tokens=100, output_tokens=20),
+            "qwen3:14b": ModelTokens(calls=1, input_tokens=100, output_tokens=20),
+        },
     )
     assert [stage for stage, _ in reports] == ["verifier", "verifier"]
     assert reports[0][1].calls == 1  # each report is a snapshot, not the live object
+    assert set(reports[0][1].by_model) == {"claude-sonnet-5-5"}
     assert usage_listener.get() is None
 
 
