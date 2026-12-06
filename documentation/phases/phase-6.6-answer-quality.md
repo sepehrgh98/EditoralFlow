@@ -88,7 +88,7 @@ One commit at a time: explain before, explain module by module after, then stop 
 | 3 | **Focused citations.** Critic `evidence_sentences`, drop the rest, verifier prompt line, tests | Fewer, better citations | complete, dev-100 deferred |
 | 4 | **Finding filters in code.** Unchanged and missing quotes, `applies_if` on house rules, tests | Obvious false findings gone | complete |
 | 5 | **Finding critic.** One fast-tier pass per section in saved reviews, tests, eval run | Remaining false findings gone | complete, local scores unchanged |
-| 6 | **Hosted run and docs.** Hosted-model runs after approval, ADR, current-state, roadmap, MAP, Outcome | Before and after table | planned |
+| 6 | **Hosted run and docs.** Hosted-model runs after approval, ADR, current-state, roadmap, MAP, Outcome | Before and after table | docs complete, hosted eval blocked |
 
 ## Ollama baselines
 
@@ -143,4 +143,18 @@ Both evals used the same fixtures and model settings as the baseline and cost $0
 
 ## Outcome
 
-To be filled in at the end.
+The implementation is complete. The table compares the commit 1 local baseline with the applicable after runs. All Ollama runs used the same fixture sets, model settings, and scoring, at $0 total model cost.
+
+| Measure | Ollama before | Ollama after | Anthropic before and after |
+| --- | ---: | ---: | --- |
+| Assistant questions passed | 23/26 | 25/26 | Blocked |
+| Assistant fresh-check disagreement | 0/1 | 1/1 | Blocked |
+| Grammar precision / recall | 92.86% / 81.25% | 92.86% / 81.25% | Blocked |
+| Style precision / recall | 100% / 100% | 100% / 100% | Blocked |
+| Full SciFact dev-100 citation precision, recall, verdict accuracy and flip rate | Deferred | Deferred | Deferred |
+
+Anthropic rejected the first baseline grammar request because the configured API account had insufficient credits. No hosted result was produced. The baseline ref is `5e45c44` and the final implementation ref is `c9df7bc`. Those refs preserve the before and after code and use the same case files.
+
+The local assistant target passed. The grammar and style evals preserved recall and did not show a precision gain. The live-test draft has not been rerun end to end for Phase 6.6. Tests verify the proof and finding filters. The full citation comparison and hosted results are still needed to assess the remaining quality gates.
+
+See [ADR 0036](../decisions/0036-filter-citations-and-editorial-findings.md) for the citation and finding filters.
