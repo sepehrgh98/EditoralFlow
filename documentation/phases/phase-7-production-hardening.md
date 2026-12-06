@@ -106,7 +106,7 @@ A new **Dashboard** page in the sidebar, reading three new read-only endpoints (
 - **Cache**: hit rate and money saved.
 - Filters: last 24 h / 7 d / 30 d, provider.
 
-On each review page, the top bar gets a small **cost and time** label ("$0.004 · 52 s") that opens a per-agent breakdown for that review.
+On each review page, the top bar gets a small **cost and time** label ("$0.004 · 52 s") that opens a per-agent breakdown across that review's versions. The dashboard can refresh its figures on demand, and shows unavailable measurements separately from zero model charges.
 
 With local Ollama, cost shows as $0 and the dashboard still shows tokens and latency. Next to it, an **"on Claude this would cost"** estimate applies the price table to the same tokens, so the 7b budget can be set from measured numbers before any money is spent. It is labelled as an estimate, since token counts differ between models.
 
@@ -254,7 +254,7 @@ One commit at a time: explain before, explain module by module after, then stop 
 | 2 | **Separate worker.** `app.worker`, `SKIP LOCKED` claim, heartbeat, attempts, NOTIFY, Compose service | Two workers process ten jobs once each; killed worker's job resumes | complete |
 | 2b | **Live progress.** Progress events from the graph, `progress` on the job API, review page and Inbox | "Checking claim 3 of 7" while a review runs | complete |
 | 3 | **Metrics API.** Summary, per-agent and per-review endpoints | JSON with cost per article and per agent | complete |
-| 4 | **Dashboard and review cost label.** New page, charts, top-bar label | Dashboard page in the app | planned |
+| 4 | **Dashboard and review cost label.** New page, charts, top-bar label | Dashboard page in the app | complete |
 | 5 | **Caches.** Retrieval and verdict caches, keys with versions, ledger `cache_hit` | Second identical review is faster and cheaper; dashboard shows savings | planned |
 | 6 | **Routing.** Fast-first verification with escalation rules; eval comparison of three setups | Scorecard: accuracy and cost for fast, strong, routed | planned |
 | 7 | **Docs.** current-state, target architecture, ADRs 0036–0038, roadmap, MAP, Outcome | 7a documented | planned |

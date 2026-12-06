@@ -6,6 +6,7 @@ import { useParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
+import { ReviewCostLabel } from "@/components/metrics/review-cost-label";
 import { ArticleView } from "@/components/review/article-view";
 import { AssistantChat } from "@/components/review/assistant-chat";
 import { DecisionBar, MAX_SEND_BACK_VERSION } from "@/components/review/decision-bar";
@@ -150,6 +151,12 @@ export default function SavedReviewPage() {
               }}
             />
             <span role="status"><StatusBadge status={job.status} /></span>
+            <ReviewCostLabel
+              key={job.id}
+              reviewId={job.id}
+              updatedAt={job.updated_at}
+              active={activeStatuses.has(job.status)}
+            />
             {previous && (
               <Button variant="ghost" size="sm" aria-pressed={comparing} onClick={() => setComparing((value) => !value)} className={waiting ? "" : "ml-auto"}>
                 <GitCompare />

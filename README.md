@@ -93,6 +93,8 @@ npm run dev
 
 **6. Open http://localhost:3000** to see the Inbox. Click **New review** in the sidebar to submit a draft, then reopen it from the list to compare versions and record editor decisions. Saved reviews require Postgres and a worker, both started by `make start`. For native development, set `DATABASE_URL` to the same reachable Postgres database for `make dev` and `make worker`, then run them in separate terminals. Quick check can run with `make dev` alone.
 
+Open **Dashboard** to see review cost, agent timing, and queue health. A saved review's header opens its own cost and time breakdown. With Ollama, the dashboard shows the local model charge and a separate estimate based on Claude's prices.
+
 Use **Quick check** in the sidebar for a one-off check that is not saved; **Save as review** turns it into a saved review. With `REVIEW_INCLUDE_FACT_CHECK=true`, Quick check also checks claims against SciFact. **Try a sample draft** on New review or Quick check fills in a short example. **Library** searches the papers and lists the house style rules, and **Settings → Integrations** shows the MCP server status and setup.
 
 ### Fact-check an article through the API
