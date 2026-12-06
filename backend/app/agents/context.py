@@ -5,6 +5,7 @@ import re
 import string
 from dataclasses import dataclass, field, replace
 
+from app.observability.ledger import measure_step
 from app.retrieval.base import Passage
 from app.retrieval.corpus import Document
 from app.retrieval.rerank import Reranker
@@ -86,7 +87,8 @@ class ContextAssembler:
         pairs = [(claim, documents[paper].sentences[index]) for paper, index in candidates]
         if not pairs:
             return NumberedSources(text="", sentences={})
-        scores = await asyncio.to_thread(self._reranker.score, pairs)
+        with measure_step("reranking"):
+            scores = await asyncio.to_thread(self._reranker.score, pairs)
         ranked = sorted(zip(candidates, scores, strict=True), key=lambda pair: -pair[1])
 
         selected: list[set[int]] = [set() for _ in documents]

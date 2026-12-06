@@ -12,6 +12,7 @@ from langgraph.types import Command
 from psycopg import OperationalError
 
 from app.core.tracing import graph_tracing
+from app.llm.context import call_context
 from app.models.editor_decision import RecordedDecision
 from app.storage.reviews import ReviewJob, ReviewStatus, ReviewVersion
 from app.workflows.review_graph import ReviewGraph
@@ -91,7 +92,8 @@ class ReviewWorker:
             "run_name": "EditoralFlow Editorial Job",
         }
         try:
-            status = await self._advance(job, config)
+            with call_context(source="review", review_id=job.id, version=job.current_version):
+                status = await self._advance(job, config)
         except OperationalError:
             # A database connection failure leaves the job running for a retry.
             raise

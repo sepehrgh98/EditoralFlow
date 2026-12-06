@@ -7,6 +7,7 @@ from pydantic import ValidationError
 from starlette.types import Receive, Scope, Send
 
 from app.llm.base import LLMError
+from app.llm.context import call_context
 from app.tools.registry import ToolError, ToolRegistry
 from mcp import types
 from mcp.server import Server
@@ -37,7 +38,8 @@ def create_server(registry: ToolRegistry, *, allow_write: bool = False) -> Serve
         name: str, arguments: dict[str, Any]
     ) -> dict[str, Any] | types.CallToolResult:
         try:
-            result = await registry.call(name, arguments, allow_write=allow_write)
+            with call_context(source="mcp"):
+                result = await registry.call(name, arguments, allow_write=allow_write)
             return result.model_dump(mode="json")
         except ToolError as exc:
             message = str(exc)

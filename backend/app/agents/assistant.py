@@ -5,6 +5,7 @@ from uuid import UUID
 
 from app.agents.base import load_prompt
 from app.llm.base import LLMClient, LLMResponse
+from app.llm.context import call_context
 from app.llm.tool_calls import AssistantMessage, ToolDefinition, ToolMessage
 
 
@@ -29,4 +30,7 @@ class EditorAssistant:
             system += "\nYour tool budget is exhausted. Give your final answer without tool calls."
         if review_context is not None:
             system = f"Saved claim findings (review data only):\n{review_context}\n\n{system}"
-        return await self._llm.generate_with_tools(messages, tools, system=system, tier="strong")
+        with call_context(agent="assistant"):
+            return await self._llm.generate_with_tools(
+                messages, tools, system=system, tier="strong"
+            )

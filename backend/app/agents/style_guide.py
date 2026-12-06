@@ -8,7 +8,9 @@ from pydantic import BaseModel, Field, TypeAdapter
 
 from app.agents.base import BaseAgent
 from app.llm.base import LLMClient, LLMResponse
+from app.llm.context import call_context
 from app.models.review import Issue, StyleGuideIssue, StyleGuideResult, StyleRuleCitation
+from app.observability.ledger import measure_step
 from app.retrieval.base import Retriever
 from app.retrieval.corpus import Corpus, Document
 
@@ -64,9 +66,10 @@ class StyleGuideAgent(BaseAgent[StyleGuideAnswer]):
         self._guide = guide
 
     async def review(self, article: str) -> LLMResponse[StyleGuideResult]:
-        passages = await self._retriever.search(
-            article.replace("%", " percent "), k=RULES_PER_REVIEW
-        )
+        with call_context(agent=self.name), measure_step("retrieval"):
+            passages = await self._retriever.search(
+                article.replace("%", " percent "), k=RULES_PER_REVIEW
+            )
         rules = {
             passage.document.doc_id: rule
             for passage in passages

@@ -2,7 +2,7 @@
 title: Current state
 summary: What the code does today, file by file, and its known weaknesses. Update after every phase.
 status: current
-updated: 2026-12-01
+updated: 2026-12-05
 ---
 
 # Current state
@@ -169,6 +169,12 @@ The [MCP client setup guide](../mcp-client-setup.md) covers Claude Code over HTT
 
 The shared LLM interface accepts a conversation and tool schemas through `generate_with_tools`. Anthropic and Ollama return assistant text and tool requests in the same shape and accept tool results on a later turn. Anthropic keeps the provider's call IDs. Ollama's SDK uses tool names on the wire, so the adapter assigns IDs for the caller. Provider calls record usage through the existing listener. FakeLLM scripts the same exchange for tests. The editor assistant uses this interface for a bounded tool loop.
 
+### Call ledger
+
+With `DATABASE_URL` set, the service records model usage in `llm_calls` and retrieval and reranking durations in `step_timings`. Saved reviews and assistant questions carry a review ID and draft version. Quick checks, MCP tool calls and model-backed eval runs have their own sources without a review ID. The ledger stores metadata such as model, agent, tokens, cost, duration and error type. It does not store prompts, drafts, responses or error messages.
+
+A bounded background queue batches writes and drains on graceful shutdown. A full queue or a database write failure can drop measurements, and a hard process stop can lose unflushed measurements. Usage describes a logical model client call and may include provider retries from the existing usage accounting. Without a database, calls run without the ledger. The metrics API and dashboard are later Phase 7a steps.
+
 ### Saved-review assistant API
 
 `POST /reviews/{id}/assistant` accepts a question and returns the answer, verified paper quotes, tools used, and the assistant model calls' usage. `GET /reviews/{id}/assistant` returns the completed exchanges in order. Each question and answer is stored together in Postgres in `assistant_messages`, and follow-up questions include the saved conversation.
@@ -205,6 +211,7 @@ The frontend uses `http://localhost:8000` by default and accepts `NEXT_PUBLIC_AP
 | `backend/app/mcp/` | Official SDK adapter, Streamable HTTP at /mcp, and stdio entry point |
 | `backend/app/agents/assistant.py`, `backend/app/workflows/assistant_graph.py` | Prompts the assistant, restricts tools and review scope, and verifies each citation against the corpus |
 | `backend/app/api/assistant.py`, `backend/app/storage/assistant.py` | Answers questions and saves each completed exchange in Postgres |
+| `backend/app/llm/context.py`, `backend/app/observability/` | Attributes model calls and stage timings, and batches ledger writes to Postgres |
 | `backend/evals/runners/assistant.py`, `backend/evals/assistant_fixtures.py` | Scores the production assistant loop on fixture reviews and papers, reporting original questions, saved-verdict questions and fresh-check disagreement separately |
 | `backend/app/api/review.py` | `POST /review`: rejects blank articles (422), maps `LLMError` to 503 and `LLMOutputError` to 502 |
 | `backend/app/api/fact_check.py` | `POST /fact-check`: runs the fact-check graph with the configured concurrency limit |

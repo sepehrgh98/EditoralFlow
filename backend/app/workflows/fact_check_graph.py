@@ -26,7 +26,9 @@ from app.core.config import (
 )
 from app.core.tracing import graph_tracing
 from app.llm.base import LLMClient, Usage
+from app.llm.context import call_context
 from app.models.fact_check import ClaimResult, FactCheckResponse, Verdict
+from app.observability.ledger import measure_step
 from app.retrieval.base import Retriever
 from app.retrieval.fusion import reciprocal_rank_fusion
 from app.workflows.fact_check_state import (
@@ -74,12 +76,16 @@ def build_claim_graph(
         claim = state["claim"]
         retries = state.get("retries", 0)
         queries = state.get("rewritten_queries", [])
-        with trace(
-            "Search evidence",
-            run_type="retriever",
-            metadata={"claim_id": claim.id, "retries": retries},
-            inputs={"query": claim.text, "rewritten_queries": queries, "top_k": top_k},
-        ) as run:
+        with (
+            trace(
+                "Search evidence",
+                run_type="retriever",
+                metadata={"claim_id": claim.id, "retries": retries},
+                inputs={"query": claim.text, "rewritten_queries": queries, "top_k": top_k},
+            ) as run,
+            call_context(agent="verifier"),
+            measure_step("retrieval"),
+        ):
             if queries:
                 alternative_rankings = await asyncio.gather(
                     *(retriever.search(query, k=top_k) for query in queries)
@@ -103,11 +109,14 @@ def build_claim_graph(
     async def assemble(state: ClaimState) -> ClaimUpdate:
         claim = state["claim"]
         passages = state["passages"]
-        with trace(
-            "Assemble context",
-            metadata={"claim_id": claim.id},
-            inputs={"doc_ids": [hit.document.doc_id for hit in passages]},
-        ) as run:
+        with (
+            trace(
+                "Assemble context",
+                metadata={"claim_id": claim.id},
+                inputs={"doc_ids": [hit.document.doc_id for hit in passages]},
+            ) as run,
+            call_context(agent="verifier"),
+        ):
             context = (
                 await context_assembler.assemble(claim.text, passages)
                 if context_assembler is not None

@@ -12,6 +12,9 @@ from dataclasses import dataclass
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.middleware.base import RequestResponseEndpoint
+from starlette.requests import Request
+from starlette.responses import Response
 from starlette.routing import Route
 
 from app.agents.assistant import EditorAssistant
@@ -23,6 +26,8 @@ from app.core.logging import setup_logging
 from app.llm.base import LLMClient
 from app.llm.factory import build_llm_client
 from app.mcp.server import MCPHTTP, create_http_manager
+from app.observability.client import observe_client
+from app.observability.ledger import capture_timings
 from app.retrieval.base import Retriever
 from app.retrieval.bm25 import BM25Retriever
 from app.retrieval.corpus import Corpus, CorpusError, load_corpus
@@ -155,8 +160,12 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None) -
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        client = llm or build_llm_client(settings)
-        async with open_services(settings, client) as services, AsyncExitStack() as resources:
+        async with (
+            observe_client(llm or build_llm_client(settings), settings) as (client, ledger),
+            open_services(settings, client) as services,
+            AsyncExitStack() as resources,
+        ):
+            app.state.ledger = ledger
             app.state.settings = settings
             app.state.review_repository = services.repository
             app.state.fact_check_graph = services.fact_check_graph
@@ -201,6 +210,15 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None) -
         allow_methods=["*"],
         allow_headers=["*"],
     )
+    if settings.database_url:
+
+        @app.middleware("http")
+        async def record_step_timings(
+            request: Request, call_next: RequestResponseEndpoint
+        ) -> Response:
+            with capture_timings(request.app.state.ledger):
+                return await call_next(request)
+
     app.include_router(assistant.router)
     app.include_router(library.router)
     app.include_router(review.router)

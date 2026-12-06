@@ -2,7 +2,7 @@
 title: Phase 7 design - Production hardening
 summary: Turn EditoralFlow into a small real service - separate workers with live progress, an LLM cost ledger and dashboard, caching and model routing, prompt-injection defence, PII masking, an audit log, per-visitor workspaces with limits, and a public demo on one server.
 status: proposed
-updated: 2026-12-02
+updated: 2026-12-05
 ---
 
 # Phase 7: Production hardening
@@ -93,7 +93,7 @@ Every model call is written to a new table, `llm_calls`:
 
 Non-model steps that take real time (retrieval, reranking) are recorded in a smaller `step_timings` table, so latency per stage is complete.
 
-The ledger stores **numbers only, never prompt text**, so it is safe to keep.
+The ledger stores numeric and attribution metadata, without prompt, draft or response text. A bounded background queue batches inserts and drains on graceful shutdown. If Postgres rejects a batch or the queue is full, the writer logs the loss and the review continues. An abrupt process stop can also lose queued rows. A row describes one logical model client call, including any retries captured by existing provider usage accounting. This is a best-effort observability ledger, so future spending limits need to account for pending and missing records.
 
 ## 3. Dashboard
 
@@ -248,7 +248,7 @@ One commit at a time: explain before, explain module by module after, then stop 
 
 | # | Commit | Visible result | Status |
 | --- | --- | --- | --- |
-| 1 | **Call ledger.** Call context, `llm_calls` and `step_timings` tables, batched writer, tests | Every model call of a review is stored with agent and cost | planned |
+| 1 | **Call ledger.** Call context, `llm_calls` and `step_timings` tables, batched writer, tests | Every model call of a review is stored with agent and cost | complete |
 | 2 | **Separate worker.** `app.worker`, `SKIP LOCKED` claim, heartbeat, attempts, NOTIFY, Compose service | Two workers process ten jobs once each; killed worker's job resumes | planned |
 | 2b | **Live progress.** Progress events from the graph, `progress` on the job API, review page and Inbox | "Checking claim 3 of 7" while a review runs | planned |
 | 3 | **Metrics API.** Summary, per-agent and per-review endpoints | JSON with cost per article and per agent | planned |

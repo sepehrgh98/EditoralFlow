@@ -11,7 +11,9 @@ from langsmith import tracing_context
 
 from app.agents.verifier import BaseVerifier, VerdictAnswer, Verifier
 from app.core.config import Settings
+from app.llm.context import call_context
 from app.llm.factory import build_llm_client
+from app.observability.client import observe_client
 from app.retrieval.corpus import load_corpus
 from app.retrieval.factory import build_context_assembler, build_retriever
 from app.workflows.fact_check_graph import build_claim_graph
@@ -164,9 +166,11 @@ async def _run_rows(
     print(f"Ablation directory: {directory}", flush=True)
     if pending:
         corpus = load_corpus(settings.corpus_path)
-        llm = build_llm_client(settings)
-        with tracing_context(enabled=False):
-            async with build_retriever(settings, corpus) as retriever:
+        with tracing_context(enabled=False), call_context(source="eval"):
+            async with (
+                observe_client(build_llm_client(settings), settings) as (llm, _),
+                build_retriever(settings, corpus) as retriever,
+            ):
                 assembler = (
                     await build_context_assembler(settings, retriever)
                     if any(variant.name != "base" for variant in pending)

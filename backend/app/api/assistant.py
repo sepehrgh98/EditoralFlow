@@ -7,9 +7,10 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 
 from app.api.deps import get_review_repository
 from app.api.errors import llm_errors_as_http
+from app.llm.context import call_context
 from app.models.assistant import AssistantExchange, AssistantQuestion
 from app.storage.assistant import AssistantRepository
-from app.storage.reviews import ReviewRepository
+from app.storage.reviews import ReviewJob, ReviewRepository
 from app.workflows.assistant_graph import AssistantGraph, ask_assistant
 
 router = APIRouter(prefix="/reviews/{review_id}/assistant", tags=["editor assistant"])
@@ -31,9 +32,11 @@ def get_assistant_graph(request: Request) -> AssistantGraph:
 
 async def require_review(
     review_id: UUID, reviews: Annotated[ReviewRepository, Depends(get_review_repository)]
-) -> None:
-    if await reviews.get_review(review_id) is None:
+) -> ReviewJob:
+    review = await reviews.get_review(review_id)
+    if review is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Review not found.")
+    return review
 
 
 @router.get("", dependencies=[Depends(require_review)])
@@ -43,14 +46,18 @@ async def assistant_history(
     return await repository.list_messages(review_id)
 
 
-@router.post("", dependencies=[Depends(require_review)])
+@router.post("")
 async def assistant_question(
     review_id: UUID,
     body: AssistantQuestion,
+    review: Annotated[ReviewJob, Depends(require_review)],
     graph: Annotated[AssistantGraph, Depends(get_assistant_graph)],
     repository: Annotated[AssistantRepository, Depends(get_assistant_repository)],
 ) -> AssistantExchange:
     history = await repository.list_messages(review_id)
-    with llm_errors_as_http("editor assistant"):
+    with (
+        llm_errors_as_http("editor assistant"),
+        call_context(source="assistant", review_id=review_id, version=review.current_version),
+    ):
         response = await ask_assistant(graph, review_id, body.question, history)
     return await repository.save_message(review_id, body.question, response)

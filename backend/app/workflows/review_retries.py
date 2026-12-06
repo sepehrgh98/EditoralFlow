@@ -8,6 +8,7 @@ from langgraph.runtime import get_runtime
 from langgraph.types import RetryPolicy
 
 from app.llm.base import LLMError, LLMOutputError, LLMTransientError
+from app.llm.context import call_context, llm_call_context
 from app.models.review import ReviewSection
 from app.workflows.state import ReviewState, ReviewUpdate
 
@@ -25,7 +26,10 @@ class ReviewStep(Protocol):
 def editorial_step(section: ReviewSection, step: ReviewStep) -> ReviewStep:
     async def run(state: ReviewState) -> ReviewUpdate:
         try:
-            return await step(state)
+            context = llm_call_context.get()
+            version = state.get("review_version", context.version) if context.review_id else None
+            with call_context(version=version):
+                return await step(state)
         except LLMError as exc:
             if isinstance(exc, LLMTransientError):
                 execution = get_runtime().execution_info
