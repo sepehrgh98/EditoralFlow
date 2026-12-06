@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field, ValidationError
 from app.agents.context import NumberedSources
 from app.cache.storage import PostgresCache, cache_key, normalized_text
 from app.core.config import Settings
-from app.llm.base import Usage
+from app.llm.base import ModelTier, Usage
 from app.models.fact_check import Citation, Verdict
 
 _VERDICT_CACHE_VERSION = 1
@@ -20,6 +20,7 @@ class CachedProof(BaseModel):
     confidence: float = Field(ge=0, le=1)
     sentence_numbers: list[int] = Field(min_length=1)
     verifier_usage: Usage
+    verifier_tier: ModelTier = "strong"
     critic_usage: Usage
 
     def restore(self, sources: NumberedSources) -> Verdict | None:
@@ -85,6 +86,8 @@ class VerdictCache:
         confidence: float,
         verifier_usage: Usage,
         critic_usage: Usage,
+        *,
+        verifier_tier: ModelTier = "strong",
     ) -> None:
         if verdict.label == "not_enough_info" or not verdict.citations:
             return
@@ -100,6 +103,7 @@ class VerdictCache:
                 numbers[(item.doc_id, item.sentence_index)] for item in verdict.citations
             ],
             verifier_usage=verifier_usage,
+            verifier_tier=verifier_tier,
             critic_usage=critic_usage,
         )
         await self._cache.put(

@@ -5,7 +5,7 @@ from typing import Annotated, TypedDict
 
 from app.agents.context import NumberedSources
 from app.agents.critic import CriticAnswer
-from app.llm.base import Usage
+from app.llm.base import ModelTier, Usage
 from app.models.fact_check import Citation, Claim, ClaimResult, FactCheckResponse, Label
 from app.retrieval.base import Passage
 
@@ -60,6 +60,7 @@ class ClaimState(ClaimInput, ClaimOutput):
     proof_citations: list[Citation]
     proof_cache_key: str | None
     proof_cache_hit: bool
+    verifier_tier: ModelTier
     verifier_usage: Usage | None
     critic_usage: Usage | None
 
@@ -76,6 +77,7 @@ class ClaimUpdate(TypedDict, total=False):
     proof_citations: list[Citation]
     proof_cache_key: str | None
     proof_cache_hit: bool
+    verifier_tier: ModelTier
     verifier_usage: Usage | None
     critic_usage: Usage | None
     stated_prediction: tuple[Label, float] | None

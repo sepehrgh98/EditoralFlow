@@ -79,7 +79,7 @@ Start here. Every documentation file is listed below with what it answers. Files
 | 6 MCP server and editor's assistant | [phase-6-mcp-and-assistant.md](phases/phase-6-mcp-and-assistant.md) | merged |
 | 6.5 Product UI and UX | [phase-6.5-product-ux.md](phases/phase-6.5-product-ux.md) | done on `phase-6.5` |
 | 6.6 Answer quality | [phase-6.6-answer-quality.md](phases/phase-6.6-answer-quality.md) | implemented on `phase-6.6`, SciFact dev-100 deferred, hosted eval blocked |
-| 7 Production hardening (7a service, 7b public) | [phase-7-production-hardening.md](phases/phase-7-production-hardening.md) | 7a in progress, ledger, separate worker, live progress, metrics API, dashboard and exact fact-check caches implemented; public deployment deferred |
+| 7 Production hardening (7a service, 7b public) | [phase-7-production-hardening.md](phases/phase-7-production-hardening.md) | 7a in progress, ledger, separate worker, live progress, metrics API, dashboard, exact fact-check caches and opt-in verification routing implemented; public deployment deferred |
 
 ## Status values
 

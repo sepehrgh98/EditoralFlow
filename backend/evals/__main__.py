@@ -95,8 +95,8 @@ def main(argv: list[str] | None = None) -> None:
     evaluations = run.add_subparsers(dest="evaluation", required=True)
     for name, description in {"all": "run all evaluations", **STAGES}.items():
         evaluation = evaluations.add_parser(name, help=description)
+        evaluation.add_argument("--output", type=Path, help="write to this JSON path")
         if name == "retrieval":
-            evaluation.add_argument("--output", type=Path, help="write to this JSON path")
             evaluation.add_argument(
                 "--ci-sample",
                 dest="limit",
@@ -387,6 +387,8 @@ async def _evaluate_stages(
             max_retries=settings.max_retries,
             reranker_relevance_threshold=settings.reranker_relevance_threshold,
             confidence_threshold=settings.confidence_threshold,
+            verification_mode=settings.verification_mode,
+            escalation_threshold=settings.verification_escalation_threshold,
         )
         await report_progress("claim_loop", 0, len(loop_claims))
         with track_spend("claim_loop") as spend:
@@ -401,6 +403,8 @@ async def _evaluate_stages(
                 "max_retries": settings.max_retries,
                 "reranker_relevance_threshold": settings.reranker_relevance_threshold,
                 "confidence_threshold": settings.confidence_threshold,
+                "verification_mode": settings.verification_mode,
+                "escalation_threshold": settings.verification_escalation_threshold,
                 "verifier_prompt_version": Verifier.prompt_version,
                 **await evaluate_claim_loop(claim_graph, loop_claims, examples=examples),
             }
@@ -442,6 +446,8 @@ async def _evaluate_stages(
                 max_retries=settings.max_retries,
                 reranker_relevance_threshold=settings.reranker_relevance_threshold,
                 confidence_threshold=settings.confidence_threshold,
+                verification_mode=settings.verification_mode,
+                escalation_threshold=settings.verification_escalation_threshold,
             )
             await report_progress("e2e", 0, len(paragraphs))
             results["e2e"] = {
@@ -449,6 +455,8 @@ async def _evaluate_stages(
                 "retriever": settings.retriever,
                 "top_k": settings.fact_check_top_k,
                 "max_concurrency": settings.fact_check_max_concurrency,
+                "verification_mode": settings.verification_mode,
+                "escalation_threshold": settings.verification_escalation_threshold,
                 "verifier_prompt_version": Verifier.prompt_version,
             }
             with track_spend("e2e") as spend:

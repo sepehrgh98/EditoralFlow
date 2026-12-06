@@ -64,6 +64,8 @@ def _fact_check_graph(
         max_retries=settings.max_retries,
         reranker_relevance_threshold=settings.reranker_relevance_threshold,
         confidence_threshold=settings.confidence_threshold,
+        verification_mode=settings.verification_mode,
+        escalation_threshold=settings.verification_escalation_threshold,
         max_claims=max_claims,
         verdict_cache=verdict_cache,
     )

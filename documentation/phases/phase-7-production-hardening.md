@@ -136,6 +136,33 @@ Grammar, style and claim extraction stay on the fast tier; revision and the assi
 
 **Kept only if measured:** run the existing `claim_loop` and end-to-end evals for three setups (always fast, always strong, routed) and record accuracy, citation quality and cost per claim. Routing is kept if it is at least 30 % cheaper than always-strong with no more than 1 point accuracy loss. Otherwise it stays off and the result is written up. Either outcome is a good story.
 
+### Routing comparison
+
+The local comparison uses Ollama with `qwen3:8b` as fast and `qwen3:14b` as strong, BM25 plus MiniLM reranking, seed 42, temperature 0, and the default 0.8 escalation threshold. It checks six fixed dev-100 cases (13, 50, 54, 56, 57, 70) and the first end-to-end paragraph (`publishing`, two gold claims) in all three modes. Cache reuse and tracing are off. From `backend/`, run the following for each `VERIFICATION_MODE` value (`strong`, `fast`, `routed`):
+
+```sh
+LLM_PROVIDER=ollama VERIFICATION_MODE=routed FACT_CHECK_MAX_CONCURRENCY=1 \
+  uv run --extra embeddings python -m evals run claim_loop --retriever bm25_rerank --limit 6
+LLM_PROVIDER=ollama VERIFICATION_MODE=routed FACT_CHECK_MAX_CONCURRENCY=1 \
+  uv run --extra embeddings python -m evals run e2e --retriever bm25_rerank --limit 1
+```
+
+The local model charge is $0. The hosted-cost estimate applies the existing application price table for Haiku and Sonnet to the local fast- and strong-model token counts. The estimate describes these measured tokens and cannot establish how hosted models would answer or how many tokens they would use.
+
+| Verification mode | Correct claims | Citation precision / recall (5 cases with gold evidence) | Mean seconds per claim | Model calls | Estimated hosted USD per claim |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Strong-only | 4/6 | 40% / 40% | 24.59 | 13 | $0.006033 |
+| Fast-only | 4/6 | 40% / 40% | 8.84 | 13 | $0.000363 |
+| Routed | 4/6 | 40% / 40% | 22.06 | 19 | $0.002991 |
+
+| Verification mode | Correct end-to-end verdicts | Model calls including judge | Estimated hosted USD per gold claim including judge |
+| --- | ---: | ---: | ---: |
+| Strong-only | 2/2 | 7 | $0.005250 |
+| Fast-only | 2/2 | 7 | $0.000672 |
+| Routed | 2/2 | 9 | $0.003104 |
+
+The routed claim loop used three strong model calls and reduced estimated hosted cost by 50.4% compared with strong-only. All three modes tied on claim accuracy and citation quality. Six claims cannot establish a one-percentage-point accuracy margin, so strong-only remains the default and routing is opt-in.
+
 ---
 
 # Part 7b: Safe to put online
@@ -258,7 +285,7 @@ One commit at a time: explain before, explain module by module after, then stop 
 | 3 | **Metrics API.** Summary, per-agent and per-review endpoints | JSON with cost per article and per agent | complete |
 | 4 | **Dashboard and review cost label.** New page, charts, top-bar label | Dashboard page in the app | complete |
 | 5 | **Caches.** Retrieval and verdict caches, keys with versions, ledger `cache_hit` | Second identical review is faster and cheaper; dashboard shows savings | complete |
-| 6 | **Routing.** Fast-first verification with escalation rules; eval comparison of three setups | Scorecard: accuracy and cost for fast, strong, routed | planned |
+| 6 | **Routing.** Fast-first verification with escalation rules; eval comparison of three setups | Scorecard: accuracy and cost for fast, strong, routed | complete |
 | 7 | **Docs.** current-state, target architecture, ADRs 0036–0038, roadmap, MAP, Outcome | 7a documented | planned |
 
 ### 7b (branch `phase-7b`)

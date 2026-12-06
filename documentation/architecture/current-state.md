@@ -189,6 +189,8 @@ The rolling `window` accepts `24h`, `7d` or `30d` and defaults to seven days. A 
 
 With Postgres, fact-checking reuses exact retrieval and verdict results. Retrieval stores ranked paper IDs and scores for seven days, keyed by query, settings and index version. Verdicts expire after 24 hours and are keyed by claim, ordered evidence, model settings and prompts. Only decisive, proof-checked verdicts that clear the review threshold are reused. The current evidence supplies the paper IDs and sentence indexes for the returned citations. Cache keys are hashed and verdict payloads include the model explanation. A miss, an expired entry, or a cache error uses normal fact-checking. Set `FACT_CHECK_CACHE_ENABLED=false` to disable both caches. Evaluation runners use uncached fact-checking.
 
+Verification defaults to the strong model. Set `VERIFICATION_MODE=fast` or `VERIFICATION_MODE=routed` to compare other modes. Routed verification tries fast first and checks its proof. A low confidence score, rejected proof, failed citation guard, or Contradicted verdict triggers a strong verification on the same evidence. Each retrieval attempt can escalate once. The normal search retry stays bounded. The escalation threshold defaults to 0.8 and rises to the configured final confidence threshold when that is higher. Verdict cache keys distinguish the verification policies, and the ledger records the model tier that produced each reused verdict.
+
 
 ### Saved-review assistant API
 

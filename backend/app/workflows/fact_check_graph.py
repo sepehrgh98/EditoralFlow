@@ -8,6 +8,7 @@ A rejected proof or off-topic abstention can loop back through query rewriting o
 import asyncio
 import logging
 from collections import Counter
+from functools import partial
 from time import perf_counter
 
 from langgraph.graph import END, START, StateGraph
@@ -26,10 +27,12 @@ from app.core.config import (
     DEFAULT_FACT_CHECK_TOP_K,
     DEFAULT_MAX_RETRIES,
     DEFAULT_RERANKER_RELEVANCE_THRESHOLD,
+    VerificationMode,
 )
 from app.core.tracing import graph_tracing
 from app.llm.base import LLMClient, Usage
 from app.llm.context import call_context, llm_call_context
+from app.llm.router import FastVerifier, escalation_reason
 from app.models.fact_check import ClaimResult, FactCheckResponse, Verdict
 from app.observability.ledger import measure_step, record_cached_usage
 from app.retrieval.base import Retriever
@@ -68,20 +71,31 @@ def build_claim_graph(
     verifier: BaseVerifier[VerdictAnswer] | None = None,
     self_check_enabled: bool = True,
     verdict_cache: VerdictCache | None = None,
+    verification_mode: VerificationMode = "strong",
+    escalation_threshold: float = 0.8,
 ) -> ClaimGraph:
     """Compile the evidence and verdict workflow for one already-extracted claim."""
     if max_retries not in (0, 1):
         raise ValueError("max_retries must be zero or one")
-    claim_verifier = verifier if verifier is not None else Verifier(llm)
+    if verification_mode == "routed" and not self_check_enabled:
+        raise ValueError("routed verification requires the proof critic")
+    if verifier is not None and verification_mode != "strong":
+        raise ValueError("a custom verifier requires the default verification mode")
+    strong_verifier = verifier if verifier is not None else Verifier(llm)
+    first_verifier = strong_verifier if verification_mode == "strong" else FastVerifier(llm)
+    escalation_threshold = max(escalation_threshold, confidence_threshold or 0.0)
     critic = ProofCritic(llm)
     rewriter = QueryRewriter(llm)
     proof_cache = verdict_cache if self_check_enabled else None
     prompt_key = (
         cache_key(
-            claim_verifier.prompt_version,
-            claim_verifier.system_prompt,
-            claim_verifier.user_template,
-            claim_verifier.tier,
+            first_verifier.prompt_version,
+            first_verifier.system_prompt,
+            first_verifier.user_template,
+            first_verifier.tier,
+            verification_mode,
+            escalation_threshold if verification_mode == "routed" else None,
+            confidence_threshold,
             critic.prompt_version,
             critic.system_prompt,
             critic.user_template,
@@ -153,17 +167,18 @@ def build_claim_graph(
             )
         return {"context": context}
 
-    async def verify(state: ClaimState) -> ClaimUpdate:
+    async def verify(state: ClaimState, *, escalated: bool = False) -> ClaimUpdate:
+        active_verifier = strong_verifier if escalated else first_verifier
         passages = state["passages"]
         claim = state["claim"]
         with trace(
             "Verify claim",
-            metadata={"claim_id": claim.id},
+            metadata={"claim_id": claim.id, "tier": active_verifier.tier},
             inputs={"claim": claim.model_dump(mode="json")},
         ) as run:
             context = state["context"]
-            key = None
-            if proof_cache is not None and context.sentences:
+            key = state.get("proof_cache_key") if escalated else None
+            if not escalated and proof_cache is not None and context.sentences:
                 key = proof_cache.key(claim.text, context, prompt_key)
                 started = perf_counter()
                 proof = await proof_cache.get(key)
@@ -171,8 +186,8 @@ def build_claim_graph(
                     record_cached_usage(
                         proof.verifier_usage,
                         provider=proof_cache.provider,
-                        agent=claim_verifier.name,
-                        tier=claim_verifier.tier,
+                        agent=first_verifier.name,
+                        tier=proof.verifier_tier,
                         latency_ms=(perf_counter() - started) * 1000,
                     )
                     record_cached_usage(
@@ -195,7 +210,7 @@ def build_claim_graph(
                         "proof_cache_hit": True,
                     }
 
-            checked = await claim_verifier.verify_sources(claim, state["context"])
+            checked = await active_verifier.verify_sources(claim, state["context"])
             run.add_outputs(
                 {**checked.verdict.model_dump(mode="json"), "confidence": checked.confidence}
             )
@@ -220,6 +235,7 @@ def build_claim_graph(
             "proof_cache_hit": False,
             "proof_cache_key": key,
             "verifier_usage": checked.usage,
+            "verifier_tier": active_verifier.tier,
             "usage": [checked.usage] if checked.usage else [],
         }
 
@@ -280,6 +296,16 @@ def build_claim_graph(
         return None
 
     def after_self_check(state: ClaimState) -> str:
+        if verification_mode == "routed" and state["verifier_tier"] == "fast":
+            reason = escalation_reason(
+                state["verified"],
+                state["stated_prediction"],
+                state["critique"],
+                escalation_threshold,
+            )
+            if state["verifier_usage"] is not None and reason is not None:
+                with trace("Escalate verification", inputs={"reason": reason}):
+                    return "verify_strong"
         if state["retries"] < max_retries and evidence_failure(state) is not None:
             return "rewrite"
         return "finalize"
@@ -331,7 +357,13 @@ def build_claim_graph(
             and (critic_usage := state["critic_usage"]) is not None
         ):
             await proof_cache.put(
-                key, state["context"], verdict, verified.confidence, verifier_usage, critic_usage
+                key,
+                state["context"],
+                verdict,
+                verified.confidence,
+                verifier_usage,
+                critic_usage,
+                verifier_tier=state["verifier_tier"],
             )
 
         with trace(
@@ -368,7 +400,12 @@ def build_claim_graph(
                 return "finalize" if state["proof_cache_hit"] else "self_check"
 
             check_claim.add_conditional_edges("verify", after_verify, ["self_check", "finalize"])
-        check_claim.add_conditional_edges("self_check", after_self_check, ["rewrite", "finalize"])
+        destinations = ["rewrite", "finalize"]
+        if verification_mode == "routed":
+            check_claim.add_node("verify_strong", partial(verify, escalated=True))
+            check_claim.add_edge("verify_strong", "self_check")
+            destinations.append("verify_strong")
+        check_claim.add_conditional_edges("self_check", after_self_check, destinations)
     else:
         check_claim.add_edge("verify", "finalize")
     check_claim.add_edge("rewrite", "retrieve")
@@ -388,6 +425,8 @@ def build_fact_check_graph(
     reranker_relevance_threshold: float = DEFAULT_RERANKER_RELEVANCE_THRESHOLD,
     confidence_threshold: float | None = None,
     verdict_cache: VerdictCache | None = None,
+    verification_mode: VerificationMode = "strong",
+    escalation_threshold: float = 0.8,
 ) -> FactCheckGraph:
     """Compile claim extraction, claim checking and result collection."""
     extractor = ClaimExtractor(llm, max_claims=max_claims)
@@ -400,6 +439,8 @@ def build_fact_check_graph(
         reranker_relevance_threshold=reranker_relevance_threshold,
         confidence_threshold=confidence_threshold,
         verdict_cache=verdict_cache,
+        verification_mode=verification_mode,
+        escalation_threshold=escalation_threshold,
     )
 
     # --- the whole draft ---
