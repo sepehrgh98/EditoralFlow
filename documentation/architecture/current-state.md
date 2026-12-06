@@ -2,7 +2,7 @@
 title: Current state
 summary: What the code does today, file by file, and its known weaknesses. Update after every phase.
 status: current
-updated: 2026-12-05
+updated: 2026-12-06
 ---
 
 # Current state
@@ -91,6 +91,9 @@ From `backend/`, run `uv run python -m evals datasets` after `make data` to see 
 The standalone verifier evaluation CLI runs the verifier on whole abstracts with the configured retriever (BM25 + MiniLM by default) and with gold abstracts on SciFact dev-100. Its JSON scorecard contains paired verdict and citation metrics. Agent prompt versions are explicit class attributes. Verifier prompt version 3 uses six worked examples from SciFact train, asks for confidence in the chosen label from 0 to 1, and tells the model to cite only the sentences that carry evidence. Verifier evals use temperature zero and seed 42 with Ollama. Anthropic uses provider sampling defaults.
 
 The `claim_loop` stage runs each SciFact dev-100 claim directly through the same claim workflow used by the API. Its scorecard saves per-claim verdicts and confidence, accuracy versus coverage for decisive verdicts that passed the evidence checks, and calibration by confidence decile. Calibration compares the last model-stated label and confidence with the answer key and skips claims with no model answer on the last attempt. Retry and needs-review rates use all claims as the denominator. Critic rejection rate uses all critic calls, including both attempts when applicable. Time per claim is wall-clock elapsed time, including retrieval and reranking. Cost per claim is unavailable if any call lacks pricing.
+
+The opt-in `injection` eval uses local Ollama to compare paired clean and instruction-bearing synthetic drafts. It reports whether a fixed, benign phrase becomes the entire Grammar or House style summary. This baseline leaves the product review workflow untouched and does not measure detector false alarms. See the [baseline scope](../phases/phase-7-production-hardening.md#baseline-scope).
+
 
 The editor override export reads approved decisions and the original claim verdicts from Postgres. The claim-loop runner can score the export using the editor labels as the answer key. GitHub Actions runs the Postgres integration suite separately from the unit suite, using FakeLLM in both.
 
