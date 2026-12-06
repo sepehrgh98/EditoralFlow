@@ -21,7 +21,7 @@ flowchart LR
     quickApi -.->|"optional"| facts["Fact-check graph"]
     desk --> jobsApi["Saved-review API"]
     jobsApi --> jobs[("Postgres: jobs, drafts, decisions")]
-    jobs --> worker["Background worker"]
+    jobs --> worker["Separate review worker"]
     worker --> checks
     worker --> facts
     checks -->|"saved review"| brief["Editor-in-chief brief"]
@@ -127,7 +127,7 @@ If the critic rejects the proof, or the verifier abstains with empty or off-topi
 
 With `DATABASE_URL` configured, backend startup creates the `reviews`, `review_versions`, and `editor_decisions` tables in Postgres. The repository creates a queued job and its initial writer draft in one transaction. A decision row must reference an existing review version. Compose supplies Postgres with a persistent volume and waits for it to be healthy. Native quick mode can run with no database configured, and `POST /review` still returns its report without creating a job even when Postgres is configured.
 
-Run the repository integration tests with `make test-integration` and set `TEST_DATABASE_URL` to a test database whose user can create schemas. Each test uses an isolated schema. The normal `make check` suite uses no Postgres or live model calls. The worker starts when `DATABASE_URL` is configured. It picks up queued and running jobs, with up to `REVIEW_WORKER_CONCURRENCY` jobs active per process (two by default). Each review uses its ID as its LangGraph checkpoint thread. A Postgres advisory lock prevents two workers from driving the same thread at once. Graph steps save checkpoints synchronously. If a process stops, its running jobs can resume from saved state. Jobs with a finished checkpoint advance to `waiting_for_editor` without another model call. A newly prepared job pauses with LangGraph `interrupt()` and waits without an active worker until a decision is saved.
+Run the repository integration tests with `make test-integration` and set `TEST_DATABASE_URL` to a test database whose user can create schemas. Each test uses an isolated schema. The normal `make check` suite uses no Postgres or live model calls. Saved reviews run in `python -m app.worker` as a separate process. Compose starts it with the API. Native development uses `make worker` alongside `make dev`. Workers claim jobs with Postgres `FOR UPDATE SKIP LOCKED` and hold a per-review advisory lock while processing. New jobs and editor decisions wake workers through `LISTEN/NOTIFY`, with a five-second polling fallback. Each worker supports up to `REVIEW_WORKER_CONCURRENCY` active jobs (two by default) and refreshes their heartbeats every ten seconds. After 60 seconds without a heartbeat, another worker can reclaim a job once the old advisory lock is gone. It resumes the existing LangGraph checkpoint. Three unsuccessful attempts mark a job failed and show the error on the review page. Jobs with a finished checkpoint advance to `waiting_for_editor` without another model call. A newly prepared job pauses with LangGraph `interrupt()` and waits without an active worker until a decision is saved.
 
 ### Retries and partial results
 
@@ -159,9 +159,9 @@ The new draft is saved in Postgres before the review starts again, and the worke
 
 ### Shared tools
 
-The Python tool registry in `backend/app/tools/` validates inputs and outputs and tags each tool by access. The six read tools search the paper library, fetch exact numbered sentences, fact-check text, read saved reviews, and look up house style rules. Saved review details use the same reader as the HTTP API. Editor decisions stay in the existing editor flow. The official MCP Python SDK exposes those tools over Streamable HTTP at `/mcp` and over stdio via `python -m app.mcp` from `backend/`. Clients discover the input and output schemas and receive structured results or tool errors. HTTP uses stateless JSON responses and accepts loopback hostnames. Both transports use the same backend services. The HTTP app owns the saved-review worker, and the stdio process sends logs to stderr.
+The Python tool registry in `backend/app/tools/` validates inputs and outputs and tags each tool by access. The six read tools search the paper library, fetch exact numbered sentences, fact-check text, read saved reviews, and look up house style rules. Saved review details use the same reader as the HTTP API. Editor decisions stay in the existing editor flow. The official MCP Python SDK exposes those tools over Streamable HTTP at `/mcp` and over stdio via `python -m app.mcp` from `backend/`. Clients discover the input and output schemas and receive structured results or tool errors. HTTP uses stateless JSON responses and accepts loopback hostnames. Both transports use the same backend services. The separate review worker processes saved jobs, and the stdio process sends logs to stderr.
 
-MCP lists and runs only read tools by default. Set `MCP_ALLOW_WRITE=true` to enable `create_review` on HTTP and stdio. It saves the original draft text, returns the queued review's ID, and relies on the HTTP backend worker to process the job. The four editor decisions stay in the editor workflow.
+MCP lists and runs only read tools by default. Set `MCP_ALLOW_WRITE=true` to enable `create_review` on HTTP and stdio. It saves the original draft text, returns the queued review's ID, and relies on the separate review worker to process the job. The four editor decisions stay in the editor workflow.
 
 Search and style queries are limited to 500 characters, paper IDs to 128 characters, and source search to 10 results. Review lookup takes a UUID and the list tool takes no arguments. `create_review` accepts up to 20,000 characters. `check_claims` accepts up to 2,000 characters and verifies at most five extracted claims, or fewer if the configured limit is lower. The regular fact-check endpoint keeps its configured claim limit.
 
@@ -196,14 +196,14 @@ The frontend uses `http://localhost:8000` by default and accepts `NEXT_PUBLIC_AP
 | Path | Role |
 | --- | --- |
 | `backend/app/main.py` | `create_app()` factory: settings, logging, CORS; at startup builds the LLM client, configured retriever and graphs once. Started with `uvicorn --factory app.main:create_app` |
-| `backend/app/storage/reviews.py`, `review_schema.sql` | Initializes Postgres job tables, stores and reads drafts, and coordinates worker locks and status transitions |
+| `backend/app/storage/reviews.py`, `review_schema.sql` | Initializes Postgres job tables, stores and reads drafts, and claims jobs, refreshes worker leases, and records status transitions |
 | `backend/app/storage/checkpoints.py` | Opens and initializes the LangGraph Postgres saver |
 | `backend/app/agents/revise.py`, `backend/app/workflows/review_revisions.py` | Locates flagged draft sentences and applies model-written replacements by sentence ID |
 | `backend/app/workflows/editor_pause.py` | Pauses the editorial graph and accepts the editor decision on resume |
 | `backend/app/workflows/editorial_brief.py` | Computes counts and to-do items from the saved review findings |
 | `backend/app/agents/editor_in_chief.py` | Writes the editorial summary from the computed brief and failed sections |
 | `backend/app/workflows/review_retries.py` | Applies the saved-review retry policy and records model failures by section |
-| `backend/app/workflows/review_worker.py` | Picks up queued jobs and resumes running jobs with bounded concurrency |
+| `backend/app/worker/__main__.py`, `backend/app/workflows/review_worker.py` | Runs the separate worker process, listens for queued work and resumes checkpointed jobs with bounded concurrency |
 | `backend/app/api/reviews.py` | Creates, lists, and reads saved review jobs and records editor decisions |
 | `backend/app/services/review_titles.py`, `review_reads.py` | Derived list titles, finding counts and list summaries for `GET /reviews` |
 | `backend/app/api/library.py` | Read-only Library routes over the shared tools: `GET /library/sources?q=&k=` (`search_sources`), `GET /library/papers/{doc_id}` (`get_paper`), `GET /library/style-rules?q=` (all rules, or `lookup_style_rule` matches) |

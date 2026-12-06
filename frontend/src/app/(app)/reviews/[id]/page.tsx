@@ -242,7 +242,7 @@ export default function SavedReviewPage() {
               <TabsContent value="issues" className="min-h-0 flex-1 overflow-y-auto">
                 {job.status === "failed" && (
                   <p role="alert" className="mx-5 mt-4 rounded-lg bg-contradicted-bg px-3 py-2 text-sm text-contradicted">
-                    The background review failed.
+                    {job.last_error ?? "The background review failed."}
                   </p>
                 )}
                 <IssuesPanel

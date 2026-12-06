@@ -52,9 +52,9 @@ Added to the job row:
 - `claimed_by`, `heartbeat_at`: the worker writes a heartbeat every 10 s. A job whose heartbeat is older than 60 s is considered abandoned and is picked up again from its checkpoint (resuming already works).
 - `attempts`, `last_error`: a job that fails 3 times moves to `failed` with the error shown in the UI, instead of retrying forever.
 
-New jobs wake workers immediately with Postgres `LISTEN/NOTIFY`; a 5 s poll is the fallback.
+New jobs and editor decisions wake workers through Postgres `LISTEN/NOTIFY`. A five-second poll covers missed notifications. A lease can be reclaimed after the heartbeat expires and the previous session's advisory lock is released. Each new editor decision starts a fresh attempt count.
 
-**Why not Redis + arq** (the target architecture's plan): the job state already lives in Postgres, and a second store means two sources of truth to keep in step, another service to host and back up, and no gain at demo scale. `SKIP LOCKED` queues are a standard production pattern. This replaces the Queue row in the target architecture (ADR 0036). If load ever needs it, the claim function is the only code that would change.
+**Why not Redis + arq** (the target architecture's plan): the job state already lives in Postgres, and a second store means two sources of truth to keep in step, another service to host and back up, and no gain at demo scale. `SKIP LOCKED` queues are a standard production pattern. This replaces the Queue row in the target architecture. The ADR will be numbered in the 7a documentation commit. If load ever needs it, the claim function is the only code that would change.
 
 **Scaling:** `docker compose up --scale worker=3`. `REVIEW_WORKER_CONCURRENCY` stays per process.
 
@@ -249,7 +249,7 @@ One commit at a time: explain before, explain module by module after, then stop 
 | # | Commit | Visible result | Status |
 | --- | --- | --- | --- |
 | 1 | **Call ledger.** Call context, `llm_calls` and `step_timings` tables, batched writer, tests | Every model call of a review is stored with agent and cost | complete |
-| 2 | **Separate worker.** `app.worker`, `SKIP LOCKED` claim, heartbeat, attempts, NOTIFY, Compose service | Two workers process ten jobs once each; killed worker's job resumes | planned |
+| 2 | **Separate worker.** `app.worker`, `SKIP LOCKED` claim, heartbeat, attempts, NOTIFY, Compose service | Two workers process ten jobs once each; killed worker's job resumes | complete |
 | 2b | **Live progress.** Progress events from the graph, `progress` on the job API, review page and Inbox | "Checking claim 3 of 7" while a review runs | planned |
 | 3 | **Metrics API.** Summary, per-agent and per-review endpoints | JSON with cost per article and per agent | planned |
 | 4 | **Dashboard and review cost label.** New page, charts, top-bar label | Dashboard page in the app | planned |

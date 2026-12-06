@@ -1,10 +1,11 @@
 import asyncio
 from pathlib import Path
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import pytest
 from langchain_core.runnables import RunnableConfig
 from langgraph.types import Command
+from psycopg import AsyncConnection
 
 from app.agents.revise import RevisionAnswer
 from app.agents.style_guide import StyleGuideAnswer
@@ -15,10 +16,20 @@ from app.storage.reviews import ReviewRepository
 from app.workflows.review_graph import build_review_graph
 from evals.editor_overrides import export_editor_overrides, load_editor_overrides
 from tests.fakes import FakeAnswer, FakeCall, FakeLLM
+from tests.integration.worker_support import client_with_worker
 from tests.test_api import by_agent, client_with
 from tests.test_api_fact_check import fact_check_steps
 
 pytestmark = pytest.mark.integration
+
+
+async def test_api_only_queues_reviews_without_running_model_calls(database_url: str) -> None:
+    llm = FakeLLM()
+    with client_with(llm, database_url=database_url) as client:
+        created = client.post("/reviews", json={"article": "A queued draft."})
+        assert created.status_code == 202
+        assert client.get(created.headers["Location"]).json()["status"] == "queued"
+    assert not llm.calls
 
 
 async def test_startup_worker_picks_up_jobs_and_reuses_finished_checkpoints(
@@ -40,7 +51,9 @@ async def test_startup_worker_picks_up_jobs_and_reuses_finished_checkpoints(
 
     # Keep this integration test focused on persisted worker state and its FakeLLM calls.
     llm = FakeLLM(responder=by_agent)
-    with client_with(llm, database_url=database_url, corpus_path=tmp_path / "missing") as client:
+    with client_with_worker(
+        llm, database_url=database_url, corpus_path=tmp_path / "missing"
+    ) as client:
         assert client.get("/health").status_code == 200
         async with asyncio.timeout(5):
             while await repository.pending_reviews():
@@ -61,7 +74,7 @@ async def test_startup_worker_picks_up_jobs_and_reuses_finished_checkpoints(
 
     # A job prepared before the editor pause was added can still be decided.
     using_legacy_job = FakeLLM()
-    with client_with(
+    with client_with_worker(
         using_legacy_job, database_url=database_url, corpus_path=tmp_path / "missing"
     ) as client:
         location = f"/reviews/{finished.id}"
@@ -94,6 +107,54 @@ async def test_repository_job_lock_excludes_other_sessions(database_url: str) ->
         assert locked_after_release
 
 
+async def test_attempt_limit_and_error_are_visible_in_the_api(database_url: str) -> None:
+    async def broken(_call: FakeCall) -> FakeAnswer:
+        raise RuntimeError("private failure detail")
+
+    with client_with_worker(FakeLLM(responder=broken), database_url=database_url) as client:
+        created = client.post("/reviews", json={"article": "A failing draft."})
+        location = created.headers["Location"]
+        async with asyncio.timeout(8):
+            while (detail := client.get(location).json())["status"] != "failed":
+                await asyncio.sleep(0.02)
+        assert detail["last_error"] == "The worker could not complete this review."
+
+    async with await AsyncConnection.connect(database_url) as conn:
+        rows = await (
+            await conn.execute("SELECT attempts, claimed_by, heartbeat_at FROM reviews")
+        ).fetchall()
+    assert rows == [(3, None, None)]
+
+
+async def test_stale_heartbeat_cannot_override_a_live_worker_lock(database_url: str) -> None:
+    repository = ReviewRepository(database_url)
+    await repository.initialize()
+    queued = await repository.create_review("Draft.")
+    owner = uuid4()
+    async with repository.claim_review(owner, 60) as claimed:
+        assert claimed is not None and claimed.id == queued.id
+        assert await repository.heartbeat(queued.id, owner)
+        assert not await repository.heartbeat(queued.id, uuid4())
+        async with repository.claim_review(uuid4(), 0) as competing:
+            assert competing is None
+
+
+async def test_postgres_notifies_workers_when_a_review_is_queued(database_url: str) -> None:
+    repository = ReviewRepository(database_url)
+    await repository.initialize()
+    ready = asyncio.Event()
+    listener = asyncio.create_task(repository.listen_for_reviews(ready.set))
+    try:
+        async with asyncio.timeout(5):
+            await ready.wait()
+            ready.clear()
+            await repository.create_review("New draft.")
+            await ready.wait()
+    finally:
+        listener.cancel()
+        await asyncio.gather(listener, return_exceptions=True)
+
+
 async def test_jobs_api_creates_and_reads_a_prepared_postgres_job(
     database_url: str, tmp_path: Path
 ) -> None:
@@ -103,7 +164,7 @@ async def test_jobs_api_creates_and_reads_a_prepared_postgres_job(
         return await fact_check_steps(call)
 
     llm = FakeLLM(responder=respond)
-    with client_with(llm, database_url=database_url) as client:
+    with client_with_worker(llm, database_url=database_url) as client:
         created = client.post("/reviews", json={"article": "Statins cut heart deaths."})
         assert created.status_code == 202
         location = created.headers["Location"]
@@ -204,7 +265,7 @@ async def test_restart_reuses_revision_saved_before_checkpoint(
     assert len([call for call in llm.calls if call.schema is RevisionAnswer]) == 1
     assert [version.text for version in await repository.list_versions(job.id)] == [draft, revised]
     resumed_llm = FakeLLM(responder=by_agent)
-    with client_with(
+    with client_with_worker(
         resumed_llm, database_url=database_url, corpus_path=tmp_path / "missing"
     ) as client:
         async with asyncio.timeout(5):

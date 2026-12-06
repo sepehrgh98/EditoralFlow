@@ -1,8 +1,8 @@
 """Postgres storage for durable review jobs and draft versions."""
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 from typing import Literal, LiteralString, cast
@@ -23,6 +23,7 @@ from app.models.editor_decision import (
 _SCHEMA_PATH = Path(__file__).with_name("review_schema.sql")
 # Serialize schema initialization across app instances on the same database.
 _SCHEMA_LOCK = 46991
+_MAX_ATTEMPTS = 3
 
 type ReviewStatus = Literal[
     "queued", "running", "waiting_for_editor", "revising", "approved", "rejected", "failed"
@@ -36,6 +37,7 @@ class ReviewJob:
     current_version: int
     created_at: datetime
     updated_at: datetime
+    last_error: str | None = field(default=None, kw_only=True)
 
 
 @dataclass(frozen=True)
@@ -96,6 +98,7 @@ class ReviewRepository:
                 """,
                 (review_id, text),
             )
+            await conn.execute("NOTIFY editoralflow_review_jobs")
         return job
 
     async def get_review(self, review_id: UUID) -> ReviewJob | None:
@@ -105,7 +108,7 @@ class ReviewRepository:
         ):
             await cursor.execute(
                 """
-                SELECT id, status, current_version, created_at, updated_at
+                SELECT id, status, current_version, created_at, updated_at, last_error
                 FROM reviews WHERE id = %s
                 """,
                 (review_id,),
@@ -125,6 +128,115 @@ class ReviewRepository:
                 (review_id,),
             )
             return await cursor.fetchall()
+
+    @asynccontextmanager
+    async def claim_review(
+        self, worker_id: UUID, lease_seconds: float
+    ) -> AsyncIterator[ReviewJob | None]:
+        async with (
+            await AsyncConnection.connect(
+                self._database_url, connect_timeout=5, autocommit=True
+            ) as conn,
+            conn.cursor(row_factory=class_row(ReviewJob)) as jobs,
+        ):
+            excluded: list[UUID] = []
+            job = None
+            while True:
+                async with conn.transaction():
+                    candidate = await conn.execute(
+                        """
+                        SELECT id, attempts FROM reviews
+                        WHERE status IN ('queued', 'running', 'revising')
+                          AND (heartbeat_at IS NULL
+                               OR heartbeat_at <= now() - make_interval(secs => %s))
+                          AND id <> ALL(%s::uuid[])
+                        ORDER BY heartbeat_at NULLS FIRST, created_at, id
+                        LIMIT 1 FOR UPDATE SKIP LOCKED
+                        """,
+                        (lease_seconds, excluded),
+                    )
+                    row = await candidate.fetchone()
+                    if row is None:
+                        break
+                    review_id, attempts = row
+                    locked = await conn.execute(
+                        "SELECT pg_try_advisory_lock(hashtextextended(%s, 0))",
+                        (str(review_id),),
+                    )
+                    if await locked.fetchone() != (True,):
+                        excluded.append(review_id)
+                        continue
+                    if attempts >= _MAX_ATTEMPTS:
+                        await conn.execute(
+                            """
+                            UPDATE reviews SET status = 'failed', claimed_by = NULL,
+                                heartbeat_at = NULL, updated_at = now(),
+                                last_error = COALESCE(
+                                    last_error, 'The review worker stopped repeatedly.'
+                                )
+                            WHERE id = %s
+                            """,
+                            (review_id,),
+                        )
+                        await conn.execute(
+                            "SELECT pg_advisory_unlock(hashtextextended(%s, 0))",
+                            (str(review_id),),
+                        )
+                        continue
+                    await jobs.execute(
+                        """
+                        UPDATE reviews SET claimed_by = %s, heartbeat_at = now(),
+                            status = CASE WHEN status = 'queued' THEN 'running' ELSE status END,
+                            attempts = attempts + 1, updated_at = now()
+                        WHERE id = %s
+                        RETURNING id, status, current_version, created_at, updated_at, last_error
+                        """,
+                        (worker_id, review_id),
+                    )
+                    job = await jobs.fetchone()
+                break
+            yield job
+
+    async def heartbeat(self, review_id: UUID, worker_id: UUID) -> bool:
+        async with await AsyncConnection.connect(self._database_url, connect_timeout=5) as conn:
+            result = await conn.execute(
+                """
+                UPDATE reviews SET heartbeat_at = now()
+                WHERE id = %s AND claimed_by = %s
+                """,
+                (review_id, worker_id),
+            )
+            return result.rowcount == 1
+
+    async def finish_claim(
+        self,
+        review_id: UUID,
+        worker_id: UUID,
+        *,
+        status: ReviewStatus | None = None,
+        error: str | None = None,
+    ) -> None:
+        async with await AsyncConnection.connect(self._database_url, connect_timeout=5) as conn:
+            await conn.execute(
+                """
+                UPDATE reviews SET status = CASE
+                        WHEN %s::text IS NOT NULL AND attempts >= %s THEN 'failed'
+                        ELSE COALESCE(%s, status)
+                    END,
+                    claimed_by = NULL, heartbeat_at = NULL, last_error = %s, updated_at = now()
+                WHERE id = %s AND claimed_by = %s
+                """,
+                (error, _MAX_ATTEMPTS, status, error, review_id, worker_id),
+            )
+
+    async def listen_for_reviews(self, wake: Callable[[], None]) -> None:
+        async with await AsyncConnection.connect(
+            self._database_url, connect_timeout=5, autocommit=True
+        ) as conn:
+            await conn.execute("LISTEN editoralflow_review_jobs")
+            wake()
+            async for _ in conn.notifies():
+                wake()
 
     async def pending_reviews(self) -> list[UUID]:
         async with await AsyncConnection.connect(self._database_url, connect_timeout=5) as conn:
@@ -207,7 +319,8 @@ class ReviewRepository:
         ):
             updated = await conn.execute(
                 """
-                UPDATE reviews SET status = %s, updated_at = CURRENT_TIMESTAMP
+                UPDATE reviews SET status = %s, updated_at = CURRENT_TIMESTAMP,
+                    attempts = 0, claimed_by = NULL, heartbeat_at = NULL, last_error = NULL
                 WHERE id = %s AND current_version = %s AND status = 'waiting_for_editor'
                 """,
                 (
@@ -247,6 +360,7 @@ class ReviewRepository:
             )
             saved = await cursor.fetchone()
             assert saved is not None
+            await conn.execute("NOTIFY editoralflow_review_jobs")
             return saved
 
     async def list_decisions(self, review_id: UUID) -> list[RecordedDecision]:

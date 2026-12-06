@@ -50,7 +50,6 @@ def saved_reviews(monkeypatch: pytest.MonkeyPatch) -> JobRepository:
     repository = Repository()
     monkeypatch.setattr(main, "ReviewRepository", lambda _url: repository)
     monkeypatch.setattr(main, "open_review_checkpointer", checkpointer)
-    monkeypatch.setattr(main.ReviewWorker, "run", idle_worker)
     monkeypatch.setattr(Ledger, "run", idle_worker)
     return repository
 

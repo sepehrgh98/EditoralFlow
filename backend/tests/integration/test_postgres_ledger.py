@@ -7,7 +7,8 @@ import pytest
 from psycopg import AsyncConnection
 
 from tests.fakes import FakeAnswer, FakeCall, FakeLLM
-from tests.test_api import by_agent, client_with
+from tests.integration.worker_support import client_with_worker
+from tests.test_api import by_agent
 
 pytestmark = pytest.mark.integration
 
@@ -19,7 +20,7 @@ async def test_service_records_calls_and_step_timings(database_url: str) -> None
         return await by_agent(call)
 
     llm = FakeLLM(responder=respond)
-    with client_with(llm, database_url=database_url, corpus_path="missing") as client:
+    with client_with_worker(llm, database_url=database_url, corpus_path="missing") as client:
         article = "Their private draft."
         assert client.post("/review", json={"article": article}).status_code == 200
         job = client.post("/reviews", json={"article": article})

@@ -27,23 +27,46 @@ class MemoryRepository:
             for review_id in (uuid4() for _ in range(count))
         }
         self.locked: set[UUID] = set()
+        self.attempts: dict[UUID, int] = {}
         self.decisions: dict[UUID, list[RecordedDecision]] = {}
 
-    async def pending_reviews(self) -> list[UUID]:
-        return [
-            job.id for job in self.jobs.values() if job.status in ("queued", "running", "revising")
-        ]
-
     @asynccontextmanager
-    async def lock_review(self, review_id: UUID) -> AsyncIterator[bool]:
-        if review_id in self.locked:
-            yield False
+    async def claim_review(
+        self, worker_id: UUID, lease_seconds: float
+    ) -> AsyncIterator[ReviewJob | None]:
+        for job in self.jobs.values():
+            if job.id in self.locked or job.status not in ("queued", "running", "revising"):
+                continue
+            self.locked.add(job.id)
+            self.attempts[job.id] = self.attempts.get(job.id, 0) + 1
+            if job.status == "queued":
+                job = replace(job, status="running")
+                self.jobs[job.id] = job
+            try:
+                yield job
+            finally:
+                self.locked.remove(job.id)
             return
-        self.locked.add(review_id)
-        try:
-            yield True
-        finally:
-            self.locked.remove(review_id)
+        yield None
+
+    async def heartbeat(self, review_id: UUID, worker_id: UUID) -> bool:
+        return review_id in self.locked
+
+    async def listen_for_reviews(self, wake: Callable[[], None]) -> None:
+        await asyncio.Event().wait()
+
+    async def finish_claim(
+        self,
+        review_id: UUID,
+        worker_id: UUID,
+        *,
+        status: ReviewStatus | None = None,
+        error: str | None = None,
+    ) -> None:
+        job = self.jobs[review_id]
+        if error and self.attempts[review_id] >= 3:
+            status = "failed"
+        self.jobs[review_id] = replace(job, status=status or job.status, last_error=error)
 
     async def get_review(self, review_id: UUID) -> ReviewJob | None:
         return self.jobs.get(review_id)
@@ -152,7 +175,11 @@ async def test_worker_finalizes_a_completed_checkpoint_without_model_calls() -> 
 async def test_worker_marks_unexpected_preparation_failure_and_releases_job_lock() -> None:
     repository = MemoryRepository()
     [review_id] = repository.jobs
-    llm = FakeLLM([RuntimeError("Broken step"), RuntimeError("Broken step")])
+
+    async def broken(_call: FakeCall) -> FakeAnswer:
+        raise RuntimeError("Broken step")
+
+    llm = FakeLLM(responder=broken)
     worker = ReviewWorker(
         repository,
         build_review_graph(llm, checkpointer=InMemorySaver(), editorial=True),
@@ -160,6 +187,7 @@ async def test_worker_marks_unexpected_preparation_failure_and_releases_job_lock
     )
     async with worker.run():
         await wait_until(lambda: repository.jobs[review_id].status == "failed")
+    assert repository.attempts[review_id] == 3
     assert not repository.locked
 
 

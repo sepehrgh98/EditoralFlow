@@ -1,26 +1,33 @@
+x-app: &app
+  depends_on:
+    qdrant:
+      condition: service_started
+    postgres:
+      condition: service_healthy
+  build:
+    context: .
+  env_file:
+    - ./.env
+  environment:
+    # Ollama runs natively on the Mac (Docker on macOS cannot use the GPU);
+    # inside the container, localhost would be the container itself.
+    RETRIEVER: ${RETRIEVER:-bm25_rerank}
+    DATABASE_URL: ${DATABASE_URL:-postgresql://editoralflow:editoralflow@postgres:5432/editoralflow}
+    QDRANT_URL: ${QDRANT_URL:-http://qdrant:6333}
+    OLLAMA_HOST: http://host.docker.internal:11434
+  volumes:
+    - .:/app
+    - retrieval-models:/root/.cache/huggingface
+
 services:
   backend:
-    depends_on:
-      qdrant:
-        condition: service_started
-      postgres:
-        condition: service_healthy
-    build:
-      context: .
-    env_file:
-      - ./.env
-    environment:
-      # Ollama runs natively on the Mac (Docker on macOS cannot use the GPU);
-      # inside the container, localhost would be the container itself.
-      RETRIEVER: ${RETRIEVER:-bm25_rerank}
-      DATABASE_URL: ${DATABASE_URL:-postgresql://editoralflow:editoralflow@postgres:5432/editoralflow}
-      QDRANT_URL: ${QDRANT_URL:-http://qdrant:6333}
-      OLLAMA_HOST: http://host.docker.internal:11434
+    <<: *app
     ports:
       - "8000:8000"
-    volumes:
-      - .:/app
-      - retrieval-models:/root/.cache/huggingface
+  worker:
+    <<: *app
+    command: ["python", "-m", "app.worker"]
+
   qdrant:
     image: qdrant/qdrant:v1.20.0
     ports:

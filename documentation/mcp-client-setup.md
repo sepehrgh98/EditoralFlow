@@ -2,7 +2,7 @@
 title: Connect Claude Code and Claude Desktop to EditoralFlow
 summary: Set up the local MCP server over Streamable HTTP or stdio and verify a cited verdict.
 status: guide
-updated: 2026-12-01
+updated: 2026-12-05
 ---
 
 # Connect a Claude client to EditoralFlow
@@ -65,4 +65,4 @@ The client and server exchange JSON-RPC 2.0 messages. The client first calls `in
 - **HTTP connection fails.** Check the backend is running, then check the URL ends in `/mcp`.
 - **Paper lookup or fact-check is unavailable.** Run `make data` and restart the backend or Claude Desktop. HTTP users can check `http://127.0.0.1:8000/health` for `fact_check: ready`.
 - **Fact-check reaches the server but the model call fails.** Check that `ollama list` shows the configured models and that Ollama is running.
-- **Saved review reads are unavailable.** Set `DATABASE_URL` in `backend/.env` to a reachable Postgres database and restart the server. Stdio can read from the same database. The HTTP backend's worker processes queued reviews.
+- **Saved review reads are unavailable.** Set `DATABASE_URL` in `backend/.env` to a reachable Postgres database and restart the server. Stdio can read from the same database. The separate review worker processes queued reviews. Run `make worker` for native development or `make start` for Compose.

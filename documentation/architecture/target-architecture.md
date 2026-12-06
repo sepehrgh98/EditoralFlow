@@ -2,7 +2,7 @@
 title: Target architecture
 summary: The end-state system design after Phase 7: components and how they connect.
 status: agreed
-updated: 2026-11-27
+updated: 2026-12-05
 ---
 
 # Target architecture
@@ -14,7 +14,9 @@ flowchart TD
     web[Editor web app<br/>Next.js review screen] --> api
     mcp[MCP clients<br/>Claude, Cursor, any tool] --> api
     evals[Eval harness<br/>runs in CI on SciFact] --> api
-    api[FastAPI + job queue + workers] --> wf
+    api[FastAPI] --> queue[(Postgres job queue)]
+    queue --> worker[Review workers]
+    worker --> wf
 
     subgraph wf[LangGraph editorial workflow, checkpointed and resumable]
         grammar[Grammar] --> eic
@@ -53,7 +55,7 @@ Each tool is added only in the phase that needs it. Recorded in [ADR 0002](../de
 | Orchestration | LangGraph (graph from Phase 0, Postgres checkpointer from Phase 5) | 0, 5 |
 | Database | Postgres (SQLAlchemy 2 + Alembic) | 5 |
 | MCP | Hand-written JSON-RPC server | 6 |
-| Queue | Redis + arq | 7 |
+| Queue | Postgres job rows, `SKIP LOCKED` claims and separate workers | 7a |
 | Frontend | Next.js + TypeScript + Tailwind | existing |
 | Deploy | Docker Compose locally; Vercel + Fly/Render + managed Postgres + Qdrant Cloud | 7 |
 

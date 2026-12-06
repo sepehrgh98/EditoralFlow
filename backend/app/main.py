@@ -41,7 +41,6 @@ from app.tools.registry import ToolRegistry
 from app.workflows.assistant_graph import build_assistant_graph
 from app.workflows.fact_check_graph import FactCheckGraph, build_fact_check_graph
 from app.workflows.review_graph import ReviewGraph, build_review_graph
-from app.workflows.review_worker import ReviewWorker
 
 logger = logging.getLogger(__name__)
 
@@ -189,13 +188,6 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None) -
                 app.state.assistant_graph = build_assistant_graph(
                     EditorAssistant(client), services.tools, services.corpus
                 )
-            if services.repository is not None and services.editorial_graph is not None:
-                worker = ReviewWorker(
-                    services.repository,
-                    services.editorial_graph,
-                    concurrency=settings.review_worker_concurrency,
-                )
-                await resources.enter_async_context(worker.run())
             mcp_http = create_http_manager(services.tools, allow_write=settings.mcp_allow_write)
             await resources.enter_async_context(mcp_http.run())
             app.state.mcp_http = mcp_http

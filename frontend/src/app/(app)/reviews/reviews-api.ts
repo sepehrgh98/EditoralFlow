@@ -79,6 +79,7 @@ export type DecisionRecord = {
   created_at: string;
 };
 export type ReviewDetail = ReviewJob & {
+  last_error?: string | null;
   version: DraftVersion;
   versions: DraftVersion[];
   decisions: DecisionRecord[];

@@ -20,7 +20,7 @@ from app.llm.context import CallContext, llm_call_context
 
 logger = logging.getLogger(__name__)
 _SCHEMA_PATH = Path(__file__).with_name("observability_schema.sql")
-_SCHEMA_LOCK = 46992
+_SCHEMA_LOCK = 46993
 _BATCH_SIZE = 100
 _QUEUE_SIZE = 4096
 type TimedStep = Literal["retrieval", "reranking"]
