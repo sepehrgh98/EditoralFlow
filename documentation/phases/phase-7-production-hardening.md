@@ -62,7 +62,7 @@ New jobs and editor decisions wake workers through Postgres `LISTEN/NOTIFY`. A f
 
 ## 1b. Live progress
 
-**Today** a running review shows "Checking" until it is done, often for minutes on a local model.
+**Before this step,** a running review showed "Checking" until it was done, often for minutes on a local model.
 
 **Change:** the review graph reports progress as it runs, and the worker saves it on the job row (written at most once per second):
 
@@ -72,7 +72,7 @@ New jobs and editor decisions wake workers through Postgres `LISTEN/NOTIFY`. A f
 | `label` | "Checking claim 3 of 7" |
 | `done`, `total` | 3, 7 |
 
-Grammar, Style and Fact-check report separately, since they run at the same time. The review page shows one short line per section; the Inbox row shows the slowest one. `GET /reviews/{id}` gains a `progress` object that the existing 3-second polling picks up, so no new connection type is needed.
+Grammar, Style and Fact-check report separately, since they run at the same time. The review page shows one short line per section; the Inbox row shows the slowest one. `GET /reviews/{id}` gains a `progress` object that the existing 3-second polling picks up, so no new connection type is needed. The list API returns the same snapshot. Progress writes belong to the active worker claim and draft version, and clear on a new draft or when processing ends.
 
 ## 2. LLM call ledger
 
@@ -250,7 +250,7 @@ One commit at a time: explain before, explain module by module after, then stop 
 | --- | --- | --- | --- |
 | 1 | **Call ledger.** Call context, `llm_calls` and `step_timings` tables, batched writer, tests | Every model call of a review is stored with agent and cost | complete |
 | 2 | **Separate worker.** `app.worker`, `SKIP LOCKED` claim, heartbeat, attempts, NOTIFY, Compose service | Two workers process ten jobs once each; killed worker's job resumes | complete |
-| 2b | **Live progress.** Progress events from the graph, `progress` on the job API, review page and Inbox | "Checking claim 3 of 7" while a review runs | planned |
+| 2b | **Live progress.** Progress events from the graph, `progress` on the job API, review page and Inbox | "Checking claim 3 of 7" while a review runs | complete |
 | 3 | **Metrics API.** Summary, per-agent and per-review endpoints | JSON with cost per article and per agent | planned |
 | 4 | **Dashboard and review cost label.** New page, charts, top-bar label | Dashboard page in the app | planned |
 | 5 | **Caches.** Retrieval and verdict caches, keys with versions, ledger `cache_hit` | Second identical review is faster and cheaper; dashboard shows savings | planned |

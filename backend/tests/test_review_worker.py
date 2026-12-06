@@ -11,6 +11,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 
 from app.llm.base import LLMError, LLMOutputError, LLMTransientError
 from app.models.editor_decision import RecordedDecision
+from app.models.progress import ReviewProgress
 from app.models.review import EditorialReviewResponse
 from app.storage.reviews import ReviewJob, ReviewStatus, ReviewVersion
 from app.workflows.review_graph import build_review_graph
@@ -52,6 +53,15 @@ class MemoryRepository:
     async def heartbeat(self, review_id: UUID, worker_id: UUID) -> bool:
         return review_id in self.locked
 
+    async def save_progress(
+        self, review_id: UUID, worker_id: UUID, version: int, progress: ReviewProgress
+    ) -> bool:
+        job = self.jobs[review_id]
+        if job.current_version == version and job.status in ("running", "revising"):
+            self.jobs[review_id] = replace(job, progress=progress)
+            return True
+        return False
+
     async def listen_for_reviews(self, wake: Callable[[], None]) -> None:
         await asyncio.Event().wait()
 
@@ -66,7 +76,9 @@ class MemoryRepository:
         job = self.jobs[review_id]
         if error and self.attempts[review_id] >= 3:
             status = "failed"
-        self.jobs[review_id] = replace(job, status=status or job.status, last_error=error)
+        self.jobs[review_id] = replace(
+            job, status=status or job.status, last_error=error, progress=None
+        )
 
     async def get_review(self, review_id: UUID) -> ReviewJob | None:
         return self.jobs.get(review_id)

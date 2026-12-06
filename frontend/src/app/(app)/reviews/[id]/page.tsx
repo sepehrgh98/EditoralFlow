@@ -23,6 +23,7 @@ import { deriveTitle, splitHeadline } from "@/lib/title";
 
 import { reviewRequest, type Action, type Override, type ReviewDetail } from "../reviews-api";
 
+const reviewStages = ["grammar", "style", "fact_check"] as const;
 const activeStatuses = new Set(["queued", "running", "revising"]);
 const TONE_PHRASE = { supported: "marked supported", contradicted: "marked contradicted", review: "flagged for review" };
 
@@ -209,9 +210,18 @@ export default function SavedReviewPage() {
               onSelect={select}
               note={
                 activeStatuses.has(job.status) && isCurrent ? (
-                  <span className="inline-flex items-center gap-1.5 text-running">
-                    <Loader2 className="size-3.5 animate-spin" />
-                    {job.status === "revising" ? "Revising the flagged sentences…" : "Checking claims, grammar and house style…"}
+                  <span role="status" className="inline-flex items-start gap-1.5 text-running">
+                    <Loader2 aria-hidden className="mt-0.5 size-3.5 shrink-0 animate-spin" />
+                    <span>
+                      {job.progress && Object.keys(job.progress).length > 0
+                        ? reviewStages.map((stage) => {
+                            const section = job.progress?.[stage];
+                            return section && <span className="block" key={stage}>{section.label}</span>;
+                          })
+                        : job.status === "revising"
+                          ? "Revising the flagged sentences…"
+                          : job.status === "queued" ? "Waiting for a worker…" : "Starting checks…"}
+                    </span>
                   </span>
                 ) : (
                   <>

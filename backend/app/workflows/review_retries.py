@@ -10,6 +10,7 @@ from langgraph.types import RetryPolicy
 from app.llm.base import LLMError, LLMOutputError, LLMTransientError
 from app.llm.context import call_context, llm_call_context
 from app.models.review import ReviewSection
+from app.workflows.progress import review_progress
 from app.workflows.state import ReviewState, ReviewUpdate
 
 logger = logging.getLogger(__name__)
@@ -25,11 +26,14 @@ class ReviewStep(Protocol):
 
 def editorial_step(section: ReviewSection, step: ReviewStep) -> ReviewStep:
     async def run(state: ReviewState) -> ReviewUpdate:
+        context = llm_call_context.get()
+        version = state.get("review_version", context.version) if context.review_id else None
+        reporter = review_progress.get()
+        if reporter is not None and version is not None and section != "editor_in_chief":
+            reporter.start_section(version, section)
         try:
-            context = llm_call_context.get()
-            version = state.get("review_version", context.version) if context.review_id else None
             with call_context(version=version):
-                return await step(state)
+                result = await step(state)
         except LLMError as exc:
             if isinstance(exc, LLMTransientError):
                 execution = get_runtime().execution_info
@@ -42,6 +46,11 @@ def editorial_step(section: ReviewSection, step: ReviewStep) -> ReviewStep:
                 if isinstance(exc, LLMOutputError)
                 else "The model could not complete this section."
             )
+            if reporter is not None and version is not None and section != "editor_in_chief":
+                reporter.finish_section(version, section, failed=True)
             return {"failed_sections": {section: message}}
+        if reporter is not None and version is not None and section != "editor_in_chief":
+            reporter.finish_section(version, section)
+        return result
 
     return run

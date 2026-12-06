@@ -26,7 +26,7 @@ from app.core.config import (
 )
 from app.core.tracing import graph_tracing
 from app.llm.base import LLMClient, Usage
-from app.llm.context import call_context
+from app.llm.context import call_context, llm_call_context
 from app.models.fact_check import ClaimResult, FactCheckResponse, Verdict
 from app.observability.ledger import measure_step
 from app.retrieval.base import Retriever
@@ -40,6 +40,7 @@ from app.workflows.fact_check_state import (
     FactCheckState,
     FactCheckUpdate,
 )
+from app.workflows.progress import review_progress
 
 logger = logging.getLogger(__name__)
 
@@ -274,6 +275,10 @@ def build_claim_graph(
             },
         ) as run:
             run.add_outputs(result.model_dump(mode="json"))
+        reporter = review_progress.get()
+        version = llm_call_context.get().version
+        if reporter is not None and version is not None:
+            reporter.finish_claim(version, verified.claim.id)
         return {"results": [result], "evidence_passed": evidence_passed}
 
     check_claim = StateGraph(ClaimState, input_schema=ClaimInput, output_schema=ClaimOutput)
@@ -323,6 +328,10 @@ def build_fact_check_graph(
     # --- the whole draft ---
     async def extract_claims(state: FactCheckState) -> FactCheckUpdate:
         extracted = await extractor.extract(state["article"])
+        reporter = review_progress.get()
+        version = llm_call_context.get().version
+        if reporter is not None and version is not None:
+            reporter.start_claims(version, len(extracted.content))
         return {"claims": extracted.content, "usage": [extracted.usage]}
 
     def send_each_claim(state: FactCheckState) -> list[Send] | str:

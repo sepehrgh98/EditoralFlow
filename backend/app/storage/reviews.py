@@ -19,6 +19,7 @@ from app.models.editor_decision import (
     RejectDecision,
     SendBackDecision,
 )
+from app.models.progress import ReviewProgress
 
 _SCHEMA_PATH = Path(__file__).with_name("review_schema.sql")
 # Serialize schema initialization across app instances on the same database.
@@ -38,6 +39,7 @@ class ReviewJob:
     created_at: datetime
     updated_at: datetime
     last_error: str | None = field(default=None, kw_only=True)
+    progress: ReviewProgress | None = field(default=None, kw_only=True)
 
 
 @dataclass(frozen=True)
@@ -108,7 +110,7 @@ class ReviewRepository:
         ):
             await cursor.execute(
                 """
-                SELECT id, status, current_version, created_at, updated_at, last_error
+                SELECT id, status, current_version, created_at, updated_at, last_error, progress
                 FROM reviews WHERE id = %s
                 """,
                 (review_id,),
@@ -170,7 +172,7 @@ class ReviewRepository:
                         await conn.execute(
                             """
                             UPDATE reviews SET status = 'failed', claimed_by = NULL,
-                                heartbeat_at = NULL, updated_at = now(),
+                                heartbeat_at = NULL, updated_at = now(), progress = NULL,
                                 last_error = COALESCE(
                                     last_error, 'The review worker stopped repeatedly.'
                                 )
@@ -189,7 +191,8 @@ class ReviewRepository:
                             status = CASE WHEN status = 'queued' THEN 'running' ELSE status END,
                             attempts = attempts + 1, updated_at = now()
                         WHERE id = %s
-                        RETURNING id, status, current_version, created_at, updated_at, last_error
+                        RETURNING id, status, current_version, created_at, updated_at,
+                            last_error, progress
                         """,
                         (worker_id, review_id),
                     )
@@ -223,11 +226,31 @@ class ReviewRepository:
                         WHEN %s::text IS NOT NULL AND attempts >= %s THEN 'failed'
                         ELSE COALESCE(%s, status)
                     END,
-                    claimed_by = NULL, heartbeat_at = NULL, last_error = %s, updated_at = now()
+                    claimed_by = NULL, heartbeat_at = NULL, last_error = %s, updated_at = now(),
+                    progress = CASE
+                        WHEN %s::text IS NOT NULL OR attempts >= %s THEN NULL
+                        ELSE progress
+                    END
                 WHERE id = %s AND claimed_by = %s
                 """,
-                (error, _MAX_ATTEMPTS, status, error, review_id, worker_id),
+                (error, _MAX_ATTEMPTS, status, error, status, _MAX_ATTEMPTS, review_id, worker_id),
             )
+
+    async def save_progress(
+        self, review_id: UUID, worker_id: UUID, version: int, progress: ReviewProgress
+    ) -> bool:
+        async with await AsyncConnection.connect(self._database_url, connect_timeout=5) as conn:
+            result = await conn.execute(
+                """
+                UPDATE reviews SET progress = %s, progress_written_at = statement_timestamp()
+                WHERE id = %s AND claimed_by = %s AND current_version = %s
+                  AND status IN ('running', 'revising')
+                  AND (progress_written_at IS NULL
+                       OR progress_written_at <= statement_timestamp() - interval '1 second')
+                """,
+                (Jsonb(progress), review_id, worker_id, version),
+            )
+            return result.rowcount == 1
 
     async def listen_for_reviews(self, wake: Callable[[], None]) -> None:
         async with await AsyncConnection.connect(
@@ -282,7 +305,7 @@ class ReviewRepository:
         ):
             await cursor.execute(
                 """
-                SELECT r.id, r.status, r.current_version, r.created_at, r.updated_at,
+                SELECT r.id, r.status, r.current_version, r.created_at, r.updated_at, r.progress,
                        left(trim(regexp_replace(v.text, '[[:space:]]+', ' ', 'g')), 160) AS preview
                 FROM reviews r
                 JOIN review_versions v ON v.review_id = r.id AND v.version = r.current_version
@@ -299,7 +322,7 @@ class ReviewRepository:
         ):
             await cursor.execute(
                 """
-                SELECT r.id, r.status, r.current_version, r.created_at, r.updated_at,
+                SELECT r.id, r.status, r.current_version, r.created_at, r.updated_at, r.progress,
                        left(trim(regexp_replace(v.text, '[[:space:]]+', ' ', 'g')), 160) AS preview,
                        left(v.text, 400) AS head
                 FROM reviews r
@@ -320,7 +343,8 @@ class ReviewRepository:
             updated = await conn.execute(
                 """
                 UPDATE reviews SET status = %s, updated_at = CURRENT_TIMESTAMP,
-                    attempts = 0, claimed_by = NULL, heartbeat_at = NULL, last_error = NULL
+                    attempts = 0, claimed_by = NULL, heartbeat_at = NULL, last_error = NULL,
+                    progress = NULL
                 WHERE id = %s AND current_version = %s AND status = 'waiting_for_editor'
                 """,
                 (
@@ -408,7 +432,7 @@ class ReviewRepository:
             )
             await conn.execute(
                 """
-                UPDATE reviews SET current_version = %s, status = 'running',
+                UPDATE reviews SET current_version = %s, status = 'running', progress = NULL,
                     updated_at = CURRENT_TIMESTAMP WHERE id = %s
                 """,
                 (version, review_id),

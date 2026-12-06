@@ -13,7 +13,9 @@ from langgraph.types import Command
 from app.core.tracing import graph_tracing
 from app.llm.context import call_context
 from app.models.editor_decision import RecordedDecision
+from app.models.progress import ReviewProgress
 from app.storage.reviews import ReviewJob, ReviewStatus, ReviewVersion
+from app.workflows.progress import ReviewProgressReporter, review_progress
 from app.workflows.review_graph import ReviewGraph
 
 logger = logging.getLogger(__name__)
@@ -25,6 +27,10 @@ class WorkerRepository(Protocol):
     ) -> AbstractAsyncContextManager[ReviewJob | None]: ...
 
     async def heartbeat(self, review_id: UUID, worker_id: UUID) -> bool: ...
+
+    async def save_progress(
+        self, review_id: UUID, worker_id: UUID, version: int, progress: ReviewProgress
+    ) -> bool: ...
 
     async def listen_for_reviews(self, wake: Callable[[], None]) -> None: ...
 
@@ -116,8 +122,18 @@ class ReviewWorker:
             "configurable": {"thread_id": str(job.id)},
             "run_name": "EditoralFlow Editorial Job",
         }
-        with call_context(source="review", review_id=job.id, version=job.current_version):
-            processing = asyncio.create_task(self._advance(job, config))
+
+        async def save(version: int, progress: ReviewProgress) -> bool:
+            return await self._repository.save_progress(job.id, self._worker_id, version, progress)
+
+        reporter = ReviewProgressReporter(job.current_version, job.progress, save)
+        token = review_progress.set(reporter)
+        try:
+            with call_context(source="review", review_id=job.id, version=job.current_version):
+                processing = asyncio.create_task(self._advance(job, config))
+        finally:
+            review_progress.reset(token)
+        publishing = asyncio.create_task(reporter.run())
         heartbeat = asyncio.create_task(self._heartbeat(job.id))
         try:
             done, _ = await asyncio.wait(
@@ -133,10 +149,10 @@ class ReviewWorker:
         else:
             error = None
         finally:
-            for task in (processing, heartbeat):
+            for task in (processing, heartbeat, publishing):
                 if not task.done():
                     task.cancel()
-            await asyncio.gather(processing, heartbeat, return_exceptions=True)
+            await asyncio.gather(processing, heartbeat, publishing, return_exceptions=True)
         await self._repository.finish_claim(job.id, self._worker_id, status=status, error=error)
 
     async def _advance(self, job: ReviewJob, config: RunnableConfig) -> ReviewStatus:
