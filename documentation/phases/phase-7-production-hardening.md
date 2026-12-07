@@ -215,7 +215,7 @@ Drafts may contain names, emails and phone numbers. The product must store the d
 - A masking function replaces emails, phone numbers, URLs with tokens, card-like and ID-like numbers with placeholders (`[EMAIL]`, `[PHONE]`…).
 - It runs in the logging formatter and in the existing LangSmith filter (`app/core/tracing.py`), so full-content traces (ADR 0012) stay useful without personal data.
 - Person names: pattern masking cannot find them reliably. A small named-entity model is optional (`PII_NER=true`) and measured on a handful of test drafts; it stays off by default.
-- Tests assert that a draft containing planted PII never appears in captured logs or trace payloads.
+- Tests verify that planted values are masked in captured logs, exception text and nested trace payloads. The optional name detector was deferred. Pattern masking leaves the rest of the draft visible in telemetry.
 
 ## 8. Audit log
 
@@ -322,7 +322,7 @@ One commit at a time: explain before, explain module by module after, then stop 
 | --- | --- | --- | --- |
 | 8 | **Injection eval first.** 30 attack and 30 clean drafts, scorecard | Baseline attack success rate, before any defence | complete (summary steering) |
 | 9 | **Injection defence.** Spotlighting helper in all prompts, detector, canary, output checks, warning banner | Attack success rate drops; warning shown on a planted draft | complete |
-| 10 | **PII masking.** Masking function in logs and traces, tests | Planted email and phone never reach logs or LangSmith | planned |
+| 10 | **PII masking.** Masking function in logs and traces, tests | Planted email and phone never reach logs or LangSmith | complete |
 | 11 | **Audit log.** Append-only table and trigger, events, admin Audit tab | Decisions and overrides listed; UPDATE refused | planned |
 | 12 | **Workspaces and admin login.** Cookie workspace, scoping, TTL cleanup, samples, admin session | Two browsers see separate inboxes | planned |
 | 13 | **Limits and budget.** Rate limits, per-workspace quotas, daily budget from ledger, MCP token | Budget stop message when the cap is reached | planned |

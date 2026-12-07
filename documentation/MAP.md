@@ -39,7 +39,7 @@ Start here. Every documentation file is listed below with what it answers. Files
 | [0009](decisions/0009-bm25-baseline.md) | BM25 baseline | accepted |
 | [0010](decisions/0010-fact-check-subgraph.md) | Fact-check as a subgraph | accepted |
 | [0011](decisions/0011-opt-in-langsmith-tracing.md) | Opt-in LangSmith tracing | superseded by 0012 |
-| [0012](decisions/0012-full-content-langsmith-traces.md) | Full-content LangSmith traces | accepted |
+| [0012](decisions/0012-full-content-langsmith-traces.md) | Full-content LangSmith traces | accepted, amended with pattern masking |
 | [0013](decisions/0013-own-eval-runner-with-langsmith-experiments.md) | Own eval runner with optional LangSmith experiments | accepted |
 | [0014](decisions/0014-step-wise-evaluation.md) | Step-wise evaluation with oracle mode | accepted |
 | [0015](decisions/0015-ci-eval-gate.md) | CI eval gate on retrieval | accepted (triggers updated by 0016, sample size by 0022) |
@@ -82,7 +82,7 @@ Start here. Every documentation file is listed below with what it answers. Files
 | 6 MCP server and editor's assistant | [phase-6-mcp-and-assistant.md](phases/phase-6-mcp-and-assistant.md) | merged |
 | 6.5 Product UI and UX | [phase-6.5-product-ux.md](phases/phase-6.5-product-ux.md) | done on `phase-6.5` |
 | 6.6 Answer quality | [phase-6.6-answer-quality.md](phases/phase-6.6-answer-quality.md) | implemented on `phase-6.6`, SciFact dev-100 deferred, hosted eval blocked |
-| 7 Production hardening (7a service, 7b public) | [phase-7-production-hardening.md](phases/phase-7-production-hardening.md) | 7a merged, 7b draft-instruction protections on `phase-7b`, public deployment deferred |
+| 7 Production hardening (7a service, 7b public) | [phase-7-production-hardening.md](phases/phase-7-production-hardening.md) | 7a merged, 7b draft-instruction protections and telemetry masking on `phase-7b`, public deployment deferred |
 
 ## Status values
 

@@ -78,7 +78,7 @@ Per claim, the normal path makes 2 LLM calls (Verify, Self-check); a retry adds 
 
 This snapshot includes Phase 7a on `phase-7a`. The fact-check workflow includes a bounded verification loop, confidence evaluation, a verification ablation runner, and review badges. The measured comparison, default confidence cutoff, and new baseline are pending. The Inbox is the home screen, inside the Phase 6.5 sidebar shell. The sidebar links to synchronous Quick check. When fact-checking is enabled in review, it also displays highlighted draft sentences and citations. The API exposes standalone fact-checking through `POST /fact-check`.
 
-With LangSmith tracing enabled in the backend process, the graph run is named `EditoralFlow Review`. Traces include full inputs, outputs and error messages (ADR 0012), plus span metadata such as claim ID, retrieved documents, model, latency, verdict and citation IDs. Search, verification and structured model calls add child spans under the graph nodes.
+With LangSmith tracing enabled in the backend process, the graph run is named `EditoralFlow Review`. Traces include inputs, outputs and error messages with recognizable personal identifiers masked (ADR 0012), plus span metadata such as claim ID, retrieved documents, model, latency, verdict and citation IDs. Search, verification and structured model calls add child spans under the graph nodes.
 
 The public SciFact trace command in `backend/scripts/trace_scifact.py` runs a dataset claim by ID and records full inputs and outputs for that run.
 
@@ -173,6 +173,10 @@ Search and style queries are limited to 500 characters, paper IDs to 128 charact
 The [MCP client setup guide](../mcp-client-setup.md) covers Claude Code over HTTP and Claude Desktop over stdio. The live Claude Code demo is recorded in the [README](../../README.md#connect-claude-using-mcp).
 
 The shared LLM interface accepts a conversation and tool schemas through `generate_with_tools`. Anthropic and Ollama return assistant text and tool requests in the same shape and accept tool results on a later turn. Anthropic keeps the provider's call IDs. Ollama's SDK uses tool names on the wire, so the adapter assigns IDs for the caller. Provider calls record usage through the existing listener. FakeLLM scripts the same exchange for tests. The editor assistant uses this interface for a bounded tool loop.
+
+### Telemetry masking
+
+Application log formatting masks recognizable email addresses, phone numbers, web URLs, card-like numbers and hyphenated US Social Security number patterns, including details in exception text. The opt-in LangSmith client applies the same rules to graph and child span inputs, outputs, metadata, events and errors before sending them. Original drafts and review results keep their text. Pattern matching can miss names and identifiers in other formats. No name-detection model runs.
 
 ### Call ledger
 
