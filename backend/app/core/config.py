@@ -83,6 +83,8 @@ class Settings(BaseSettings):
 
     # Durable editorial reviews
     database_url: SecretStr | None = None
+    audit_local_enabled: bool = False
+    audit_ip_hash_key: SecretStr | None = None
     review_worker_concurrency: int = Field(default=2, gt=0)
 
     # MCP exposes only read tools unless explicitly enabled.

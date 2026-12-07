@@ -20,6 +20,7 @@ from app.core.tracing import graph_tracing
 from app.llm.base import LLMClient, Usage
 from app.llm.context import call_context, llm_call_context
 from app.models.review import EditorialReviewResponse, ReviewResponse
+from app.security.audit import AuditRepository
 from app.security.injection_detector import InjectionDetector
 from app.workflows.editor_pause import await_editor
 from app.workflows.editorial_brief import build_editorial_brief
@@ -93,6 +94,7 @@ def build_review_graph(
     editorial: bool = False,
     style_guide: StyleGuideAgent | None = None,
     revision_store: RevisionStore | None = None,
+    audit: AuditRepository | None = None,
 ) -> ReviewGraph:
     """Build and compile the graph once; it can then run any number of reviews.
 
@@ -129,6 +131,15 @@ def build_review_graph(
         async def prepare_editorial(state: ReviewInput) -> ReviewUpdate:
             update = prepare_draft(state)
             warnings, usage = await detector.detect(update["article"])
+            review_id = llm_call_context.get().review_id
+            if warnings and audit is not None and review_id is not None:
+                await audit.record(
+                    "injection_detected",
+                    actor="worker",
+                    review_id=review_id,
+                    version=state.get("review_version", 1),
+                    details={"count": len(warnings)},
+                )
             return {**update, "instruction_warnings": warnings, "usage": usage}
 
         graph.add_node("prepare_draft", prepare_editorial)

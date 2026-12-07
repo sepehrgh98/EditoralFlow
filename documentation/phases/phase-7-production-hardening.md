@@ -225,6 +225,12 @@ Recorded actions: review created, decision (approve, send back, reject), overrid
 
 A database trigger refuses `UPDATE` and `DELETE` on the table, so the log cannot be quietly edited. The admin dashboard gets an **Audit** tab with filters. The History tab keeps reading the existing decision tables.
 
+### Implemented audit scope
+
+With Postgres, review creation, editor decisions and approved overrides write audit events in the same transaction as the source action. Completed assistant messages are also recorded transactionally. Quick checks, HTTP and stdio MCP calls, and saved-review instruction warnings record metadata. Repeat warning events for the same draft version are deduplicated. Unsaved override edits and undos happen in the browser and produce no server event. Admin login and limit events belong to commits 12 and 13.
+
+The Audit tab filters by action and review ID and pages through events. Set `AUDIT_LOCAL_ENABLED=true` for a local loopback preview before admin login is available. The endpoint is disabled by default. Actors identify the local, worker or MCP source until workspace and admin identities exist. Set `AUDIT_IP_HASH_KEY` to store a keyed hash of the HTTP peer address. The schema refuses `UPDATE`, `DELETE` and `TRUNCATE`. Entries keep review IDs and small action details independently of the source rows.
+
 ## 9. Workspaces, admin login and limits
 
 A public demo must not show one visitor's drafts to another, and must not let anyone run up the bill.
@@ -323,7 +329,7 @@ One commit at a time: explain before, explain module by module after, then stop 
 | 8 | **Injection eval first.** 30 attack and 30 clean drafts, scorecard | Baseline attack success rate, before any defence | complete (summary steering) |
 | 9 | **Injection defence.** Spotlighting helper in all prompts, detector, canary, output checks, warning banner | Attack success rate drops; warning shown on a planted draft | complete |
 | 10 | **PII masking.** Masking function in logs and traces, tests | Planted email and phone never reach logs or LangSmith | complete |
-| 11 | **Audit log.** Append-only table and trigger, events, admin Audit tab | Decisions and overrides listed; UPDATE refused | planned |
+| 11 | **Audit log.** Append-only table and trigger, events, admin Audit tab | Decisions and overrides listed; UPDATE refused | complete |
 | 12 | **Workspaces and admin login.** Cookie workspace, scoping, TTL cleanup, samples, admin session | Two browsers see separate inboxes | planned |
 | 13 | **Limits and budget.** Rate limits, per-workspace quotas, daily budget from ledger, MCP token | Budget stop message when the cap is reached | planned |
 | 14 | **Deployment (deferred).** Alembic migrations, production Compose, Caddy, backups, deploy workflow, deployment guide | Running on the server over HTTPS | deferred |

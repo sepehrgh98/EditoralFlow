@@ -20,6 +20,7 @@ from app.models.editor_decision import (
     SendBackDecision,
 )
 from app.models.progress import ReviewProgress
+from app.security.audit import AuditRepository, append_event
 
 _SCHEMA_PATH = Path(__file__).with_name("review_schema.sql")
 # Serialize schema initialization across app instances on the same database.
@@ -66,6 +67,7 @@ class ReviewVersion:
 class ReviewRepository:
     def __init__(self, database_url: str) -> None:
         self._database_url = database_url
+        self.audit = AuditRepository(database_url)
 
     async def initialize(self) -> None:
         async with await AsyncConnection.connect(self._database_url, connect_timeout=5) as conn:
@@ -100,6 +102,7 @@ class ReviewRepository:
                 """,
                 (review_id, text),
             )
+            await append_event(conn, "review_created", review_id=review_id, version=1)
             await conn.execute("NOTIFY editoralflow_review_jobs")
         return job
 
@@ -384,6 +387,22 @@ class ReviewRepository:
             )
             saved = await cursor.fetchone()
             assert saved is not None
+            await append_event(
+                conn,
+                decision.action,
+                review_id=review_id,
+                version=version,
+                details={"decision_id": saved.id},
+            )
+            if isinstance(decision, ApproveDecision):
+                for override in decision.overrides:
+                    await append_event(
+                        conn,
+                        "override_saved",
+                        review_id=review_id,
+                        version=version,
+                        details={"claim_id": override.claim_id, "label": override.label},
+                    )
             await conn.execute("NOTIFY editoralflow_review_jobs")
             return saved
 

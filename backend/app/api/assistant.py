@@ -60,4 +60,6 @@ async def assistant_question(
         call_context(source="assistant", review_id=review_id, version=review.current_version),
     ):
         response = await ask_assistant(graph, review_id, body.question, history)
-    return await repository.save_message(review_id, body.question, response)
+    return await repository.save_message(
+        review_id, body.question, response, version=review.current_version
+    )

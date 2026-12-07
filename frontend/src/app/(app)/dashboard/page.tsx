@@ -1,6 +1,7 @@
 "use client";
 
 import { RefreshCw } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { DashboardState, type DashboardResult } from "@/components/metrics/dashboard-content";
@@ -32,6 +33,10 @@ export default function DashboardPage() {
 
   return (
     <main className="mx-auto w-full max-w-7xl px-5 py-8 sm:px-10 sm:py-10">
+      <nav className="mb-4 flex gap-4 text-sm" aria-label="Dashboard">
+        <span aria-current="page">Metrics</span>
+        <Link href="/dashboard/audit" className="text-muted-foreground hover:underline">Audit</Link>
+      </nav>
       <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <h1 className="text-2xl font-semibold tracking-tight">Dashboard</h1>
         <div className="flex flex-wrap items-end gap-2.5">

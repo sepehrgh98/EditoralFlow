@@ -5,6 +5,7 @@ startup the LLM client, the corpus search index and the graphs are built once an
 by all requests.
 """
 
+import hmac
 import logging
 from collections.abc import AsyncIterator
 from contextlib import AsyncExitStack, asynccontextmanager
@@ -20,7 +21,7 @@ from starlette.routing import Route
 from app.agents.assistant import EditorAssistant
 from app.agents.context import ContextAssembler
 from app.agents.style_guide import load_style_guide
-from app.api import assistant, fact_check, health, library, metrics, review, reviews
+from app.api import assistant, audit, fact_check, health, library, metrics, review, reviews
 from app.cache.storage import PostgresCache
 from app.cache.verdicts import VerdictCache
 from app.core.config import Settings, get_settings
@@ -34,6 +35,7 @@ from app.retrieval.base import Retriever
 from app.retrieval.bm25 import BM25Retriever
 from app.retrieval.corpus import Corpus, CorpusError, load_corpus
 from app.retrieval.factory import build_context_assembler, build_retriever, build_style_guide_agent
+from app.security.audit import Attribution, attribution
 from app.storage.assistant import AssistantRepository
 from app.storage.checkpoints import open_review_checkpointer
 from app.storage.reviews import ReviewRepository
@@ -157,6 +159,7 @@ async def open_services(settings: Settings, client: LLMClient) -> AsyncIterator[
                 checkpointer=checkpointer,
                 editorial=True,
                 revision_store=repository,
+                audit=repository.audit,
                 style_guide=await build_style_guide_agent(settings, client),
             )
 
@@ -191,6 +194,7 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None) -
             app.state.ledger = ledger
             app.state.settings = settings
             app.state.review_repository = services.repository
+            app.state.audit_repository = services.repository.audit if services.repository else None
             app.state.fact_check_graph = services.fact_check_graph
             app.state.fact_check_error = services.fact_check_error
             app.state.graph = build_review_graph(
@@ -212,7 +216,11 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None) -
                 app.state.assistant_graph = build_assistant_graph(
                     EditorAssistant(client), services.tools, services.corpus
                 )
-            mcp_http = create_http_manager(services.tools, allow_write=settings.mcp_allow_write)
+            mcp_http = create_http_manager(
+                services.tools,
+                allow_write=settings.mcp_allow_write,
+                audit=app.state.audit_repository,
+            )
             await resources.enter_async_context(mcp_http.run())
             app.state.mcp_http = mcp_http
             logger.info("EditoralFlow ready, LLM provider=%s", settings.llm_provider)
@@ -232,10 +240,28 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None) -
         async def record_step_timings(
             request: Request, call_next: RequestResponseEndpoint
         ) -> Response:
-            with capture_timings(request.app.state.ledger):
-                return await call_next(request)
+            ip_hash = None
+            if settings.audit_ip_hash_key and request.client:
+                ip_hash = hmac.digest(
+                    settings.audit_ip_hash_key.get_secret_value().encode(),
+                    request.client.host.encode(),
+                    "sha256",
+                ).hex()
+            token = attribution.set(Attribution(ip_hash=ip_hash))
+            try:
+                with capture_timings(request.app.state.ledger):
+                    response = await call_next(request)
+                if request.method == "POST" and request.url.path in {"/review", "/fact-check"}:
+                    await request.app.state.audit_repository.record(
+                        "quick_check",
+                        details={"route": request.url.path, "status": response.status_code},
+                    )
+                return response
+            finally:
+                attribution.reset(token)
 
     app.include_router(assistant.router)
+    app.include_router(audit.router)
     app.include_router(library.router)
     app.include_router(metrics.router)
     app.include_router(review.router)

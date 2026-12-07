@@ -5,6 +5,7 @@ import sys
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
+from unittest.mock import AsyncMock
 from uuid import UUID
 
 import httpx
@@ -36,6 +37,8 @@ READ_TOOLS = {
 @pytest.fixture
 def saved_reviews(monkeypatch: pytest.MonkeyPatch) -> JobRepository:
     class Repository(JobRepository):
+        audit = AsyncMock()
+
         async def initialize(self) -> None:
             pass
 

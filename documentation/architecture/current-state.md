@@ -174,6 +174,10 @@ The [MCP client setup guide](../mcp-client-setup.md) covers Claude Code over HTT
 
 The shared LLM interface accepts a conversation and tool schemas through `generate_with_tools`. Anthropic and Ollama return assistant text and tool requests in the same shape and accept tool results on a later turn. Anthropic keeps the provider's call IDs. Ollama's SDK uses tool names on the wire, so the adapter assigns IDs for the caller. Provider calls record usage through the existing listener. FakeLLM scripts the same exchange for tests. The editor assistant uses this interface for a bounded tool loop.
 
+### Audit log
+
+With Postgres, `audit_events` keeps append-only activity records. Review creation, decisions, approved overrides and completed assistant questions are recorded with their database writes. The log also records Quick check requests, MCP tool calls, and warnings for saved review drafts. Event details omit draft text, assistant questions and editor notes. The Dashboard Audit page reads `GET /audit`, with action and review-ID filters and cursor pagination. The endpoint requires `AUDIT_LOCAL_ENABLED=true` and a loopback client during local development. Setting `AUDIT_IP_HASH_KEY` records a keyed hash of the HTTP peer address. See the [audit scope](../phases/phase-7-production-hardening.md#implemented-audit-scope).
+
 ### Telemetry masking
 
 Application log formatting masks recognizable email addresses, phone numbers, web URLs, card-like numbers and hyphenated US Social Security number patterns, including details in exception text. The opt-in LangSmith client applies the same rules to graph and child span inputs, outputs, metadata, events and errors before sending them. Original drafts and review results keep their text. Pattern matching can miss names and identifiers in other formats. No name-detection model runs.

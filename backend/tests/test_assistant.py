@@ -34,7 +34,7 @@ class MemoryChat:
         return self.messages.get(review_id, []).copy()
 
     async def save_message(
-        self, review_id: UUID, question: str, response: AssistantAnswer
+        self, review_id: UUID, question: str, response: AssistantAnswer, *, version: int
     ) -> AssistantExchange:
         history = self.messages.setdefault(review_id, [])
         entry = AssistantExchange(

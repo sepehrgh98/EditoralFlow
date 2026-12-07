@@ -8,6 +8,7 @@ from starlette.types import Receive, Scope, Send
 
 from app.llm.base import LLMError
 from app.llm.context import call_context
+from app.security.audit import AuditRepository, mcp_actor
 from app.tools.registry import ToolError, ToolRegistry
 from mcp import types
 from mcp.server import Server
@@ -17,7 +18,9 @@ from mcp.server.transport_security import TransportSecuritySettings
 logger = logging.getLogger(__name__)
 
 
-def create_server(registry: ToolRegistry, *, allow_write: bool = False) -> Server:
+def create_server(
+    registry: ToolRegistry, *, allow_write: bool = False, audit: AuditRepository | None = None
+) -> Server:
     server = Server("EditoralFlow")
 
     @server.list_tools()
@@ -38,7 +41,12 @@ def create_server(registry: ToolRegistry, *, allow_write: bool = False) -> Serve
         name: str, arguments: dict[str, Any]
     ) -> dict[str, Any] | types.CallToolResult:
         try:
-            with call_context(source="mcp"):
+            with call_context(source="mcp"), mcp_actor():
+                if audit is not None:
+                    known = {tool.name for tool in registry.list_tools(allow_write=allow_write)}
+                    await audit.record(
+                        "mcp_tool", details={"tool": name if name in known else "unknown"}
+                    )
                 result = await registry.call(name, arguments, allow_write=allow_write)
             return result.model_dump(mode="json")
         except ToolError as exc:
@@ -59,10 +67,10 @@ def create_server(registry: ToolRegistry, *, allow_write: bool = False) -> Serve
 
 
 def create_http_manager(
-    registry: ToolRegistry, *, allow_write: bool = False
+    registry: ToolRegistry, *, allow_write: bool = False, audit: AuditRepository | None = None
 ) -> StreamableHTTPSessionManager:
     return StreamableHTTPSessionManager(
-        create_server(registry, allow_write=allow_write),
+        create_server(registry, allow_write=allow_write, audit=audit),
         stateless=True,
         json_response=True,
         security_settings=TransportSecuritySettings(

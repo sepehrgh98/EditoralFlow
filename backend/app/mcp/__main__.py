@@ -23,7 +23,11 @@ async def serve_stdio(settings: Settings, client: LLMClient) -> None:
                 observe_client(client, settings) as (observed, _),
                 open_services(settings, observed) as services,
             ):
-                server = create_server(services.tools, allow_write=settings.mcp_allow_write)
+                server = create_server(
+                    services.tools,
+                    allow_write=settings.mcp_allow_write,
+                    audit=services.repository.audit if services.repository else None,
+                )
                 await server.run(read, write, server.create_initialization_options())
 
 

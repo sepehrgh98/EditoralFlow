@@ -50,3 +50,31 @@ CREATE TABLE IF NOT EXISTS assistant_messages (
 );
 
 CREATE INDEX IF NOT EXISTS assistant_messages_review_id_idx ON assistant_messages (review_id, id);
+
+CREATE TABLE IF NOT EXISTS audit_events (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    actor text NOT NULL,
+    action text NOT NULL,
+    review_id uuid,
+    version integer CHECK (version > 0),
+    details jsonb NOT NULL DEFAULT '{}'::jsonb,
+    ip_hash text
+);
+
+CREATE INDEX IF NOT EXISTS audit_events_review_idx ON audit_events (review_id, id DESC);
+CREATE INDEX IF NOT EXISTS audit_events_action_idx ON audit_events (action, id DESC);
+CREATE UNIQUE INDEX IF NOT EXISTS audit_events_injection_idx
+    ON audit_events (review_id, version) WHERE action = 'injection_detected';
+
+CREATE OR REPLACE FUNCTION reject_audit_mutation() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+    RAISE EXCEPTION 'Audit events are append-only.' USING ERRCODE = '55000';
+END
+$$;
+
+DROP TRIGGER IF EXISTS audit_events_append_only ON audit_events;
+CREATE TRIGGER audit_events_append_only
+    BEFORE UPDATE OR DELETE OR TRUNCATE ON audit_events
+    FOR EACH STATEMENT EXECUTE FUNCTION reject_audit_mutation();
