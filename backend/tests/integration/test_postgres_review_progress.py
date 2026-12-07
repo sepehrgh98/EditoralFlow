@@ -13,7 +13,7 @@ from app.agents.verifier import VerifierAnswer
 from app.models.editor_decision import SendBackDecision
 from app.models.progress import ReviewProgress
 from app.storage.reviews import ReviewRepository
-from tests.fakes import FakeAnswer, FakeCall, FakeLLM
+from tests.fakes import FakeAnswer, FakeCall, FakeLLM, prompt_data
 from tests.integration.worker_support import client_with_worker
 from tests.test_api_fact_check import fact_check_steps
 
@@ -31,7 +31,7 @@ async def test_live_progress_reports_completed_claims_and_separate_sections(
         if call.schema is ExtractedClaims:
             return {"claims": [{"text": text, "source_sentence": text} for text in (first, second)]}
         if call.schema is StyleGuideAnswer or (
-            call.schema is VerifierAnswer and call.prompt.splitlines()[1] == second
+            call.schema is VerifierAnswer and prompt_data(call.prompt).splitlines()[1] == second
         ):
             while not release.is_set():
                 await asyncio.sleep(0.02)

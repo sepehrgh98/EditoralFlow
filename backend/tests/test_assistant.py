@@ -21,7 +21,7 @@ from app.retrieval.corpus import Corpus
 from app.tools.catalog import build_tools
 from app.workflows.assistant_graph import ask_assistant, build_assistant_graph
 from app.workflows.review_graph import build_review_graph
-from tests.fakes import FakeAnswer, FakeCall, FakeLLM
+from tests.fakes import FakeAnswer, FakeCall, FakeLLM, prompt_data
 from tests.test_api import make_settings
 from tests.test_api_reviews import JobRepository
 
@@ -125,7 +125,7 @@ async def test_assistant_api_checks_citations_and_preserves_review_history(corpu
 
     tool_result = llm.calls[1].messages[-1]
     assert isinstance(tool_result, ToolResultMessage)
-    assert json.loads(tool_result.text)["citation_labels"]["[S1]"] == citation
+    assert json.loads(prompt_data(tool_result.text))["citation_labels"]["[S1]"] == citation
     assert llm.calls[0].tier == "strong"
     assert str(job.id) in (llm.calls[0].system or "")
     assert [msg.text for msg in llm.calls[2].messages] == [
@@ -234,7 +234,7 @@ async def test_source_labels_are_reused_within_a_question_and_reset_between_ques
     assert [(c.doc_id, c.sentence_index) for c in answer.citations] == [("101", 0), ("102", 0)]
     repeated = llm.calls[2].messages[-1]
     assert isinstance(repeated, ToolResultMessage)
-    assert json.loads(repeated.text)["citation_labels"]["[S1]"]["doc_id"] == "101"
+    assert json.loads(prompt_data(repeated.text))["citation_labels"]["[S1]"]["doc_id"] == "101"
 
     next_answer = await ask_assistant(graph, review_id, "Ask again.", [])
     assert next_answer.citations == []

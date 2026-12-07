@@ -6,7 +6,7 @@ from app.agents.base import load_prompt
 from app.agents.claim_extractor import ClaimExtractor, ExtractedClaims
 from app.llm.base import LLMError, LLMOutputError
 from app.models.fact_check import Claim
-from tests.fakes import FakeLLM
+from tests.fakes import FakeLLM, prompt_data
 
 DRAFT = "Statins cut deaths by a quarter. Vitamin D did not prevent fractures."
 
@@ -26,8 +26,8 @@ async def test_sends_the_draft_on_the_fast_tier() -> None:
     await ClaimExtractor(llm).extract(DRAFT)
 
     call = llm.calls[0]
-    assert f"<draft>\n{DRAFT}\n</draft>" in call.prompt
-    assert call.system == load_prompt("claim_extractor", "system")
+    assert f"<draft>\n{DRAFT}\n</draft>" in prompt_data(call.prompt)
+    assert call.system and call.system.startswith(load_prompt("claim_extractor", "system"))
     assert call.schema is ExtractedClaims
     assert call.tier == "fast"
 

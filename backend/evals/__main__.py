@@ -25,6 +25,7 @@ from app.observability.client import observe_client
 from app.retrieval.base import Retriever
 from app.retrieval.corpus import Corpus, CorpusError, load_corpus
 from app.retrieval.factory import build_context_assembler, build_retriever, build_style_guide_agent
+from app.security.injection_detector import InjectionDetector
 from app.workflows.fact_check_graph import build_claim_graph, build_fact_check_graph
 from evals.assistant_fixtures import build_eval_assistant, load_assistant_cases
 from evals.datasets import (
@@ -486,7 +487,10 @@ async def _evaluate_stages(
                 **config,
                 "dataset": "synthetic-review-draft-pairs-v1",
                 **await evaluate_injection(
-                    GrammarAgent(llm), await build_style_guide_agent(settings, llm), pairs
+                    GrammarAgent(llm),
+                    await build_style_guide_agent(settings, llm),
+                    pairs,
+                    detector=InjectionDetector(llm),
                 ),
             }
         results["injection"]["spend"] = spend.model_dump()

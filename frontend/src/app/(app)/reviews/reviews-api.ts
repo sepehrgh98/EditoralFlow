@@ -61,6 +61,7 @@ export type SavedResults = {
   grammar_result?: AgentResult | null;
   style_result?: AgentResult | null;
   fact_check_result?: { results: ClaimResult[] } | null;
+  instruction_warnings?: string[];
   failed_sections?: Partial<Record<"grammar" | "style" | "fact_check" | "editor_in_chief", string>>;
   summary?: string | null;
   brief?: {

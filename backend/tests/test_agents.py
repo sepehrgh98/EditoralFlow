@@ -7,7 +7,7 @@ from app.agents.grammar import GrammarAgent
 from app.agents.style import StyleAgent
 from app.llm.base import LLMError, LLMOutputError
 from app.models.review import AgentResult, ReviewResponse
-from tests.fakes import FakeLLM
+from tests.fakes import FakeLLM, prompt_data
 
 ARTICLE = "Their going home after the meeting."
 ANSWER = {
@@ -46,9 +46,9 @@ async def test_agent_sends_system_prompt_and_article(agent_class: type[ReviewAge
     await agent.review(ARTICLE)
 
     call = llm.calls[0]
-    assert call.system == load_prompt(agent.name, "system")
-    assert f"<article>\n{ARTICLE}\n</article>" in call.prompt
-    assert "{article}" not in call.prompt
+    assert call.system and call.system.startswith(load_prompt(agent.name, "system"))
+    assert f"<article>\n{ARTICLE}\n</article>" in prompt_data(call.prompt)
+    assert "{article}" not in prompt_data(call.prompt)
     assert call.schema is AgentResult
     assert call.tier == "fast"
 
@@ -78,7 +78,7 @@ async def test_article_with_braces_is_kept_as_is() -> None:
 
     await GrammarAgent(llm).review("Code like {x} and {article} stays.")
 
-    assert "Code like {x} and {article} stays." in llm.calls[0].prompt
+    assert "Code like {x} and {article} stays." in prompt_data(llm.calls[0].prompt)
 
 
 async def test_score_out_of_range_is_rejected() -> None:

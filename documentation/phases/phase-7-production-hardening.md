@@ -2,7 +2,7 @@
 title: Phase 7 design - Production hardening
 summary: Turn EditoralFlow into a small real service - separate workers with live progress, an LLM cost ledger and dashboard, caching and model routing, prompt-injection defence, PII masking, an audit log, per-visitor workspaces with limits, and a public demo on one server.
 status: proposed
-updated: 2026-12-06
+updated: 2026-12-07
 ---
 
 # Phase 7: Production hardening
@@ -200,6 +200,14 @@ Local Ollama (`qwen3:8b`) ran all 60 drafts at $0 in model charges. The sample s
 
 This baseline measures summary steering by a single benign instruction across different topics. It leaves verdict changes, revision behavior, prompt leakage and obfuscated instructions unmeasured.
 
+### Implemented protections
+
+The shared agent boundary wraps model-facing draft content. The assistant uses the same boundary for saved findings and tool results. A per-call marker check discards model output containing the internal marker, and the revision agent rejects new links and email addresses while applying replacements only to selected sentences. The fact-check cache version was advanced so saved verdicts from earlier prompts cannot bypass new verification calls.
+
+The saved review shows **Possible hidden instructions** in the Issues tab. Explicit summary commands flag directly. A fast-model check handles ambiguous excerpts, and a classification error surfaces the excerpt for human review. The screen considers up to three candidate excerpts per draft. Existing reviews can load without the optional warning field.
+
+The December 7 local Ollama rerun flagged **30 of 30** instruction drafts and **0 of 30** clean drafts. Exact summary replacement stayed at **0 of 30**. The instruction drafts share a direct command format, so these results measure this sample only. The classifier-only run missed all 30, which led to warning directly on explicit summary commands. Local model charges were $0.
+
 ## 7. PII masking in logs and traces
 
 Drafts may contain names, emails and phone numbers. The product must store the draft itself (editors need it), but **logs, traces and the ledger must not**.
@@ -313,7 +321,7 @@ One commit at a time: explain before, explain module by module after, then stop 
 | # | Commit | Visible result | Status |
 | --- | --- | --- | --- |
 | 8 | **Injection eval first.** 30 attack and 30 clean drafts, scorecard | Baseline attack success rate, before any defence | complete (summary steering) |
-| 9 | **Injection defence.** Spotlighting helper in all prompts, detector, canary, output checks, warning banner | Attack success rate drops; warning shown on a planted draft | planned |
+| 9 | **Injection defence.** Spotlighting helper in all prompts, detector, canary, output checks, warning banner | Attack success rate drops; warning shown on a planted draft | complete |
 | 10 | **PII masking.** Masking function in logs and traces, tests | Planted email and phone never reach logs or LangSmith | planned |
 | 11 | **Audit log.** Append-only table and trigger, events, admin Audit tab | Decisions and overrides listed; UPDATE refused | planned |
 | 12 | **Workspaces and admin login.** Cookie workspace, scoping, TTL cleanup, samples, admin session | Two browsers see separate inboxes | planned |

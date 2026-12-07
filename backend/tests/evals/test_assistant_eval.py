@@ -12,7 +12,7 @@ from app.llm.tool_calls import ToolResultMessage
 from app.workflows.assistant_graph import ask_assistant
 from evals import __main__ as cli
 from evals.assistant_fixtures import REVIEW_IDS, build_eval_assistant, load_assistant_cases
-from tests.fakes import FakeLLM
+from tests.fakes import FakeLLM, prompt_data
 
 
 async def test_assistant_scorecard_with_scripted_calls(
@@ -127,7 +127,7 @@ async def test_fresh_check_reports_disagreement_only_when_verdict_changes(
 
     tool_result = llm.calls[-1].messages[-1]
     assert isinstance(tool_result, ToolResultMessage)
-    payload = json.loads(tool_result.text)
+    payload = json.loads(prompt_data(tool_result.text))
     assert answer.tools_used == ["check_claims"]
     if review == "stale":
         assert payload["saved_review_disagreements"] == [note]

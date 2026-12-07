@@ -1,6 +1,7 @@
 """Request replacements only for the draft sentences selected by code."""
 
 import json
+import re
 from dataclasses import dataclass
 
 from pydantic import BaseModel, Field
@@ -24,6 +25,9 @@ class Replacement(BaseModel):
 
 class RevisionAnswer(BaseModel):
     replacements: list[Replacement] = Field(min_length=1)
+
+
+_CONTACT = re.compile(r"(?:https?://|www\.)[^\s<>]+|[\w.+-]+@[\w.-]+\.[a-z]{2,}", re.I)
 
 
 class ReviseAgent(BaseAgent[RevisionAnswer]):
@@ -58,6 +62,9 @@ class ReviseAgent(BaseAgent[RevisionAnswer]):
         revised = draft
         for edit in sorted(edits, key=lambda item: item.sentence_id, reverse=True):
             target = targets[edit.sentence_id - 1]
+            original = revised[target.start : target.end]
+            if set(_CONTACT.findall(edit.text)) - set(_CONTACT.findall(original)):
+                raise LLMOutputError("Revision introduced a new link or email address.")
             revised = revised[: target.start] + edit.text + revised[target.end :]
         if revised == draft:
             raise LLMOutputError("Revision did not change any flagged sentences.")

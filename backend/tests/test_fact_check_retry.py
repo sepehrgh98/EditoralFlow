@@ -9,7 +9,7 @@ from app.models.fact_check import Claim
 from app.retrieval.base import Passage, Retriever
 from app.retrieval.corpus import Document
 from app.workflows.fact_check_graph import build_fact_check_graph, run_fact_check
-from tests.fakes import FakeAnswer, FakeLLM, FakeReranker
+from tests.fakes import FakeAnswer, FakeLLM, FakeReranker, prompt_data
 
 CLAIM = "The treatment reduces symptoms in children."
 QUERIES = ["pediatric trial symptom reduction", "therapy outcomes in children"]
@@ -91,7 +91,7 @@ async def test_rejected_proof_retries_with_fused_search_results(
         CriticAnswer,
     ]
     assert llm.calls[3].tier == "fast"
-    assert llm.calls[4].prompt.startswith(f"Claim:\n{CLAIM}\n")
+    assert prompt_data(llm.calls[4].prompt).startswith(f"Claim:\n{CLAIM}\n")
     if needs_review:
         assert result.verdict.label == "not_enough_info"
         assert result.verdict.citations == []

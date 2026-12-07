@@ -20,6 +20,7 @@ from app.core.tracing import graph_tracing
 from app.llm.base import LLMClient, Usage
 from app.llm.context import call_context, llm_call_context
 from app.models.review import EditorialReviewResponse, ReviewResponse
+from app.security.injection_detector import InjectionDetector
 from app.workflows.editor_pause import await_editor
 from app.workflows.editorial_brief import build_editorial_brief
 from app.workflows.fact_check_graph import (
@@ -36,7 +37,7 @@ logger = logging.getLogger(__name__)
 type ReviewGraph = CompiledStateGraph[ReviewState, None, ReviewInput, ReviewState]
 
 
-def prepare_draft(state: ReviewInput) -> ReviewUpdate:
+def prepare_draft(state: ReviewInput) -> ReviewInput:
     """Tidy the article before the agents see it."""
     article = state["article"].replace("\r\n", "\n").replace("\r", "\n").strip()
     return {"article": article}
@@ -76,6 +77,7 @@ def merge_editorial_results(state: ReviewState) -> ReviewUpdate:
             style_result=state.get("style_guide_result") or state.get("style_result"),
             fact_check_result=state.get("fact_check_result"),
             failed_sections=state["failed_sections"],
+            instruction_warnings=state.get("instruction_warnings", []),
             brief=state.get("editorial_brief"),
             summary=state.get("editorial_summary"),
         )
@@ -121,8 +123,15 @@ def build_review_graph(
         return {"style_result": response.content, "usage": [response.usage]}
 
     graph = StateGraph(ReviewState, input_schema=ReviewInput)
-    graph.add_node("prepare_draft", prepare_draft)
     if editorial:
+        detector = InjectionDetector(llm)
+
+        async def prepare_editorial(state: ReviewInput) -> ReviewUpdate:
+            update = prepare_draft(state)
+            warnings, usage = await detector.detect(update["article"])
+            return {**update, "instruction_warnings": warnings, "usage": usage}
+
+        graph.add_node("prepare_draft", prepare_editorial)
         editor = EditorInChief(llm)
 
         async def summarize(state: ReviewState) -> ReviewUpdate:
@@ -144,6 +153,7 @@ def build_review_graph(
         graph.add_node("style", editorial_step("style", style), retry_policy=EDITORIAL_RETRY_POLICY)
         graph.add_node("merge_results", merge_editorial_results)
     else:
+        graph.add_node("prepare_draft", prepare_draft)
         graph.add_node("grammar", grammar)
         graph.add_node("style", style)
         graph.add_node("merge_results", merge_results)

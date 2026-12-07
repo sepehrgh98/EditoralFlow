@@ -15,6 +15,7 @@ from pydantic import BaseModel
 from app.llm.base import LLMClient, LLMResponse, ModelTier
 from app.llm.context import call_context
 from app.models.review import AgentResult
+from app.security.untrusted import check_output, protected_system, untrusted
 
 PROMPTS_DIR = Path(__file__).resolve().parent / "prompts"
 # A slot is a lowercase name in braces, e.g. {article} or {passages}
@@ -62,7 +63,13 @@ class BaseAgent[R: BaseModel]:
 
     async def run(self, **values: str) -> LLMResponse[R]:
         """Fill the slots and ask the LLM. Returns the answer and the usage of the call."""
-        prompt = self.build_user_prompt(**values)
+        prompt = self.build_user_prompt(
+            **{
+                key: value if key in {"notes", "section", "label"} else untrusted(value)
+                for key, value in values.items()
+            }
+        )
+        system, marker = protected_system(self.system_prompt)
         with (
             trace(
                 "Generate structured answer",
@@ -74,9 +81,10 @@ class BaseAgent[R: BaseModel]:
             result = await self._llm.generate_structured(
                 prompt,
                 self.output_schema,
-                system=self.system_prompt,
+                system=system,
                 tier=self.tier,
             )
+            check_output(result.content.model_dump_json(), marker)
             run.add_metadata({"model": result.usage.model, "latency_ms": result.usage.latency_ms})
             run.add_outputs(result.content.model_dump(mode="json"))
         return result

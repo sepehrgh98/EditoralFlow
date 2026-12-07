@@ -14,7 +14,7 @@ from app.retrieval.bm25 import BM25Retriever
 from app.retrieval.corpus import Corpus
 from app.workflows.fact_check_graph import build_fact_check_graph, run_fact_check
 from app.workflows.review_graph import build_review_graph, run_review
-from tests.fakes import FakeAnswer, FakeCall, FakeLLM
+from tests.fakes import FakeAnswer, FakeCall, FakeLLM, prompt_data
 
 DRAFT = "Statins cut heart deaths. Vitamin D prevents fractures. Gluons bind quarks."
 
@@ -52,7 +52,7 @@ GRAMMAR = {"score": 90, "issues": [], "summary": "ok"}
 
 
 def is_extraction(call: FakeCall) -> bool:
-    return "<draft>" in call.prompt
+    return "<draft>" in prompt_data(call.prompt)
 
 
 def is_verification(call: FakeCall) -> bool:
@@ -71,7 +71,7 @@ async def by_step(call: FakeCall) -> FakeAnswer:
     if is_extraction(call):
         return CLAIMS
     if is_verification(call):
-        claim_line = call.prompt.splitlines()[1]
+        claim_line = prompt_data(call.prompt).splitlines()[1]
         return next(answer for key, answer in VERDICTS.items() if claim_line.startswith(key))
     return GRAMMAR  # grammar and style, in the review graph
 
@@ -116,7 +116,7 @@ async def test_a_claim_with_no_search_results_is_not_sent_to_the_verifier(
 
     _, usage = await run_fact_check(build_fact_check_graph(llm, retriever), DRAFT)
 
-    verified = [c.prompt.splitlines()[1] for c in llm.calls if is_verification(c)]
+    verified = [prompt_data(c.prompt).splitlines()[1] for c in llm.calls if is_verification(c)]
     assert sorted(verified) == [
         "Statin therapy reduces cardiovascular mortality.",
         "Vitamin D supplementation prevents hip fractures.",
@@ -161,7 +161,7 @@ async def test_results_stay_in_claim_order_when_branches_finish_out_of_order(
     retriever: BM25Retriever,
 ) -> None:
     async def statins_slow(call: FakeCall) -> FakeAnswer:
-        if is_verification(call) and "Statin" in call.prompt.splitlines()[1]:
+        if is_verification(call) and "Statin" in prompt_data(call.prompt).splitlines()[1]:
             await asyncio.sleep(0.05)  # c1 finishes last
         return await by_step(call)
 
@@ -177,7 +177,9 @@ async def test_claims_are_checked_at_the_same_time(retriever: BM25Retriever) -> 
 
     async def wait_for_each_other(call: FakeCall) -> FakeAnswer:
         if is_verification(call):
-            mine = next(k for k in started if call.prompt.splitlines()[1].startswith(k))
+            mine = next(
+                k for k in started if prompt_data(call.prompt).splitlines()[1].startswith(k)
+            )
             started[mine].set()
             # If the claims were checked one after the other, this would time out
             await asyncio.wait_for(asyncio.gather(*(e.wait() for e in started.values())), 2)
@@ -210,7 +212,7 @@ async def test_top_k_limits_the_abstracts_per_claim(retriever: BM25Retriever) ->
 
 async def test_one_failed_claim_fails_the_whole_fact_check(retriever: BM25Retriever) -> None:
     async def vitamin_fails(call: FakeCall) -> FakeAnswer:
-        if is_verification(call) and "Vitamin" in call.prompt:
+        if is_verification(call) and "Vitamin" in prompt_data(call.prompt):
             return LLMError("Ollama call to qwen3:14b timed out")
         return await by_step(call)
 

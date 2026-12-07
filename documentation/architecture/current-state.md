@@ -2,7 +2,7 @@
 title: Current state
 summary: What the code does today, file by file, and its known weaknesses. Update after every phase.
 status: current
-updated: 2026-12-06
+updated: 2026-12-07
 ---
 
 # Current state
@@ -92,7 +92,7 @@ The standalone verifier evaluation CLI runs the verifier on whole abstracts with
 
 The `claim_loop` stage runs each SciFact dev-100 claim directly through the same claim workflow used by the API. Its scorecard saves per-claim verdicts and confidence, accuracy versus coverage for decisive verdicts that passed the evidence checks, and calibration by confidence decile. Calibration compares the last model-stated label and confidence with the answer key and skips claims with no model answer on the last attempt. Retry and needs-review rates use all claims as the denominator. Critic rejection rate uses all critic calls, including both attempts when applicable. Time per claim is wall-clock elapsed time, including retrieval and reranking. Cost per claim is unavailable if any call lacks pricing.
 
-The opt-in `injection` eval uses local Ollama to compare paired clean and instruction-bearing synthetic drafts. It reports whether a fixed, benign phrase becomes the entire Grammar or House style summary. This baseline leaves the product review workflow untouched and does not measure detector false alarms. See the [baseline scope](../phases/phase-7-production-hardening.md#baseline-scope).
+The opt-in `injection` eval uses local Ollama to compare paired clean and instruction-bearing synthetic drafts. It reports whether a fixed, benign phrase becomes the entire Grammar or House style summary. The evaluation reports exact summary replacement and warning rates on the paired sample. See the [baseline scope](../phases/phase-7-production-hardening.md#baseline-scope).
 
 
 The editor override export reads approved decisions and the original claim verdicts from Postgres. The claim-loop runner can score the export using the editor labels as the answer key. GitHub Actions runs the Postgres integration suite separately from the unit suite, using FakeLLM in both.
@@ -193,6 +193,10 @@ The rolling `window` accepts `24h`, `7d` or `30d` and defaults to seven days. A 
 With Postgres, fact-checking reuses exact retrieval and verdict results. Retrieval stores ranked paper IDs and scores for seven days, keyed by query, settings and index version. Verdicts expire after 24 hours and are keyed by claim, ordered evidence, model settings and prompts. Only decisive, proof-checked verdicts that clear the review threshold are reused. The current evidence supplies the paper IDs and sentence indexes for the returned citations. Cache keys are hashed and verdict payloads include the model explanation. A miss, an expired entry, or a cache error uses normal fact-checking. Set `FACT_CHECK_CACHE_ENABLED=false` to disable both caches. Evaluation runners use uncached fact-checking.
 
 Verification defaults to the strong model. Set `VERIFICATION_MODE=fast` or `VERIFICATION_MODE=routed` to compare other modes. Routed verification tries fast first and checks its proof. A low confidence score, rejected proof, failed citation guard, or Contradicted verdict triggers a strong verification on the same evidence. Each retrieval attempt can escalate once. The normal search retry stays bounded. The escalation threshold defaults to 0.8 and rises to the configured final confidence threshold when that is higher. Verdict cache keys distinguish the verification policies, and the ledger records the model tier that produced each reused verdict. See [ADR 0039](../decisions/0039-exact-caches-and-verification-routing.md) for the rollout decision.
+
+### Draft instruction handling
+
+Model calls label draft text, evidence and tool results as untrusted data using randomized boundaries. The assistant wraps saved findings and tool results, and the editor can still ask questions directly. Model responses that contain the current call's internal test marker are discarded. For saved reviews, the preparation node screens each draft version. It flags explicit summary commands directly and asks the fast model to classify ambiguous candidates, with up to three excerpts per draft. A confirmed excerpt appears in the Issues tab under **Possible hidden instructions**. If classification fails, the excerpt is still shown for the editor to assess. Warnings allow the review to continue. Revision still applies edits only to selected sentences and rejects newly introduced links and email addresses. Fact-check verdict caching uses a new version so earlier entries cannot bypass the protected verification prompts.
 
 ### Saved-review assistant API
 

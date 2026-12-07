@@ -6,7 +6,7 @@ from app.agents.verifier import VerifierAnswer
 from app.cache.verdicts import VerdictCache
 from app.workflows.fact_check_graph import build_claim_graph
 from app.workflows.fact_check_state import ClaimInput
-from tests.fakes import FakeLLM
+from tests.fakes import FakeLLM, prompt_data
 from tests.test_api import make_settings
 from tests.test_exact_cache import CountingRetriever, MemoryCache, claim, paper
 
@@ -46,7 +46,7 @@ async def test_verifier_escalates_on_same_evidence(
     assert len(retriever.searches) == 1
     first, second = [call for call in llm.calls if call.schema is VerifierAnswer]
     assert (first.tier, second.tier) == ("fast", "strong")
-    assert first.prompt == second.prompt
+    assert prompt_data(first.prompt) == prompt_data(second.prompt)
     assert len(state["usage"]) == len(llm.calls)
 
 

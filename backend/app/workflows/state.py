@@ -42,6 +42,7 @@ class ReviewState(ReviewInput):
     decision_status: NotRequired[DecisionStatus | None]
     revision_notes: NotRequired[str | None]
     revised_draft: NotRequired[str | None]
+    instruction_warnings: NotRequired[list[str]]
     response: ReviewResponse | EditorialReviewResponse
 
 
@@ -53,6 +54,7 @@ class ReviewUpdate(TypedDict, total=False):
     review_version: int
     revision_notes: str | None
     revised_draft: str | None
+    instruction_warnings: list[str]
     grammar_result: AgentResult | None
     style_result: AgentResult | None
     style_guide_result: StyleGuideResult | None
