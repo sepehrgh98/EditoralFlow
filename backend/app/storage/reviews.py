@@ -21,6 +21,7 @@ from app.models.editor_decision import (
 )
 from app.models.progress import ReviewProgress
 from app.security.audit import AuditRepository, append_event
+from app.security.workspaces import restricted, workspace_id
 
 _SCHEMA_PATH = Path(__file__).with_name("review_schema.sql")
 # Serialize schema initialization across app instances on the same database.
@@ -87,11 +88,11 @@ class ReviewRepository:
         ):
             await cursor.execute(
                 """
-                INSERT INTO reviews (id, status, current_version)
-                VALUES (%s, 'queued', 1)
+                INSERT INTO reviews (id, status, current_version, workspace_id)
+                VALUES (%s, 'queued', 1, %s)
                 RETURNING id, status, current_version, created_at, updated_at
                 """,
-                (review_id,),
+                (review_id, workspace_id()),
             )
             job = await cursor.fetchone()
             assert job is not None
@@ -114,9 +115,9 @@ class ReviewRepository:
             await cursor.execute(
                 """
                 SELECT id, status, current_version, created_at, updated_at, last_error, progress
-                FROM reviews WHERE id = %s
+                FROM reviews WHERE id = %s AND (NOT %s OR workspace_id = %s)
                 """,
-                (review_id,),
+                (review_id, restricted(), workspace_id()),
             )
             return await cursor.fetchone()
 
@@ -312,8 +313,10 @@ class ReviewRepository:
                        left(trim(regexp_replace(v.text, '[[:space:]]+', ' ', 'g')), 160) AS preview
                 FROM reviews r
                 JOIN review_versions v ON v.review_id = r.id AND v.version = r.current_version
+                WHERE NOT %s OR r.workspace_id = %s
                 ORDER BY r.created_at DESC, r.id DESC
-                """
+                """,
+                (restricted(), workspace_id()),
             )
             return await cursor.fetchall()
 
@@ -330,8 +333,10 @@ class ReviewRepository:
                        left(v.text, 400) AS head
                 FROM reviews r
                 JOIN review_versions v ON v.review_id = r.id AND v.version = r.current_version
+                WHERE NOT %s OR r.workspace_id = %s
                 ORDER BY r.created_at DESC, r.id DESC
-                """
+                """,
+                (restricted(), workspace_id()),
             )
             return await cursor.fetchall()
 
@@ -349,11 +354,14 @@ class ReviewRepository:
                     attempts = 0, claimed_by = NULL, heartbeat_at = NULL, last_error = NULL,
                     progress = NULL
                 WHERE id = %s AND current_version = %s AND status = 'waiting_for_editor'
+                    AND (NOT %s OR workspace_id = %s)
                 """,
                 (
                     "revising" if isinstance(decision, SendBackDecision) else "running",
                     review_id,
                     version,
+                    restricted(),
+                    workspace_id(),
                 ),
             )
             if updated.rowcount != 1:

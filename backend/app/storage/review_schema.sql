@@ -78,3 +78,17 @@ DROP TRIGGER IF EXISTS audit_events_append_only ON audit_events;
 CREATE TRIGGER audit_events_append_only
     BEFORE UPDATE OR DELETE OR TRUNCATE ON audit_events
     FOR EACH STATEMENT EXECUTE FUNCTION reject_audit_mutation();
+
+CREATE TABLE IF NOT EXISTS workspaces (
+    id uuid PRIMARY KEY,
+    token_hash text NOT NULL UNIQUE,
+    expires_at timestamptz NOT NULL
+);
+CREATE INDEX IF NOT EXISTS workspaces_expiration_idx ON workspaces (expires_at);
+ALTER TABLE reviews ADD COLUMN IF NOT EXISTS workspace_id uuid REFERENCES workspaces (id);
+CREATE INDEX IF NOT EXISTS reviews_workspace_idx ON reviews (workspace_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS admin_sessions (
+    token_hash text PRIMARY KEY,
+    expires_at timestamptz NOT NULL
+);

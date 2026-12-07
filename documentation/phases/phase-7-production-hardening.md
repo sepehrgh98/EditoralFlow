@@ -244,6 +244,28 @@ A public demo must not show one visitor's drafts to another, and must not let an
   - **global daily budget** (`DAILY_BUDGET_USD`, default $1) and monthly budget, checked against the ledger. When the budget is used up, new reviews are refused with a friendly message and the samples still work. The provider console's own spend cap is set as a second line of defence.
 - **MCP over the internet** needs a bearer token (`MCP_TOKEN`) and the same limits; stdio is unchanged. ADR 0031 promised these limits.
 
+### Demo workspace configuration
+
+Set `DEMO_MODE=true` with a disposable Postgres database. The browser uses HTTP-only cookies for workspace and admin sessions. The secure flag is on by default. For localhost over plain HTTP, set `DEMO_SECURE_COOKIES=false`. Keep the frontend and API on the same site and include the frontend origin in `CORS_ORIGINS`. Existing local reviews without a workspace are visible only to the admin in demo mode.
+
+Visitors receive two prepared sample drafts with findings and can approve or reject either sample without a model call. Sending a sample back for revision uses the normal model-backed workflow. Workspace expiry removes the saved reviews, draft versions, assistant messages, decisions and graph checkpoints. It skips an actively locked review until a later cleanup pass. Metadata-only audit records are retained.
+
+Open `/admin` to sign in. The backend verifies the scrypt hash in `ADMIN_PASSWORD_HASH`, issues an eight-hour session, and revokes it on logout. To generate the hash for the environment, run this from `backend/` and enter the chosen password when prompted:
+
+```sh
+python - <<'PYTHON'
+from getpass import getpass
+from hashlib import scrypt
+from secrets import token_bytes
+
+salt = token_bytes(16)
+digest = scrypt(getpass().encode(), salt=salt, n=2**14, r=8, p=1, dklen=32)
+print(f"{salt.hex()}${digest.hex()}")
+PYTHON
+```
+
+Dashboard totals and Audit reads require an admin session in demo mode. A visitor can still see cost and time for their own saved reviews. Public HTTP MCP access is disabled in demo mode until bearer-token protection is implemented in commit 13. Local stdio is intended for the trusted operator. Public deployment remains deferred.
+
 ## 10. Lean deployment
 
 **One small server** running the same Docker Compose setup as local development, plus a production override:
@@ -330,7 +352,7 @@ One commit at a time: explain before, explain module by module after, then stop 
 | 9 | **Injection defence.** Spotlighting helper in all prompts, detector, canary, output checks, warning banner | Attack success rate drops; warning shown on a planted draft | complete |
 | 10 | **PII masking.** Masking function in logs and traces, tests | Planted email and phone never reach logs or LangSmith | complete |
 | 11 | **Audit log.** Append-only table and trigger, events, admin Audit tab | Decisions and overrides listed; UPDATE refused | complete |
-| 12 | **Workspaces and admin login.** Cookie workspace, scoping, TTL cleanup, samples, admin session | Two browsers see separate inboxes | planned |
+| 12 | **Workspaces and admin login.** Cookie workspace, scoping, TTL cleanup, samples, admin session | Two browsers see separate inboxes | complete |
 | 13 | **Limits and budget.** Rate limits, per-workspace quotas, daily budget from ledger, MCP token | Budget stop message when the cap is reached | planned |
 | 14 | **Deployment (deferred).** Alembic migrations, production Compose, Caddy, backups, deploy workflow, deployment guide | Running on the server over HTTPS | deferred |
 | 15 | **Public demo and docs (deferred).** URL in README, ADRs 0040–0042, current-state, roadmap, MAP, Outcome | Public demo URL works and dashboard shows cost per article | deferred |

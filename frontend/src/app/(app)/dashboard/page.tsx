@@ -36,6 +36,7 @@ export default function DashboardPage() {
       <nav className="mb-4 flex gap-4 text-sm" aria-label="Dashboard">
         <span aria-current="page">Metrics</span>
         <Link href="/dashboard/audit" className="text-muted-foreground hover:underline">Audit</Link>
+        <Link href="/admin" className="text-muted-foreground hover:underline">Admin</Link>
       </nav>
       <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <h1 className="text-2xl font-semibold tracking-tight">Dashboard</h1>

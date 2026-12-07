@@ -83,6 +83,10 @@ class Settings(BaseSettings):
 
     # Durable editorial reviews
     database_url: SecretStr | None = None
+    demo_mode: bool = False
+    demo_secure_cookies: bool = True
+    workspace_ttl_days: int = Field(default=7, ge=1)
+    admin_password_hash: SecretStr | None = None
     audit_local_enabled: bool = False
     audit_ip_hash_key: SecretStr | None = None
     review_worker_concurrency: int = Field(default=2, gt=0)
@@ -96,6 +100,8 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _require_provider_key(self) -> "Settings":
+        if self.demo_mode and not self.database_url:
+            raise ValueError("DEMO_MODE requires DATABASE_URL.")
         if self.llm_provider == "anthropic" and self.anthropic_api_key is None:
             raise ValueError(
                 "LLM_PROVIDER is 'anthropic' but ANTHROPIC_API_KEY is not set. "

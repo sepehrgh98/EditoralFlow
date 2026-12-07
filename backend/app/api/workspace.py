@@ -1,0 +1,138 @@
+"""Workspace bootstrap and admin sessions for demo mode."""
+
+import asyncio
+import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager, suppress
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from psycopg import Error
+from pydantic import BaseModel, Field
+from starlette.middleware.base import RequestResponseEndpoint
+from starlette.responses import JSONResponse
+
+from app.api.deps import get_settings_from_app
+from app.core.config import Settings
+from app.security.audit import attribution
+from app.security.workspaces import WorkspaceScope, valid_password, workspace_scope
+from app.storage.workspaces import ADMIN_TTL_SECONDS, WorkspaceRepository
+
+router = APIRouter(prefix="/workspace", tags=["workspace"])
+WORKSPACE_COOKIE = "editoralflow_workspace"
+ADMIN_COOKIE = "editoralflow_admin"
+logger = logging.getLogger(__name__)
+
+
+class Password(BaseModel):
+    password: str = Field(min_length=1, max_length=1024)
+
+
+def set_cookie(response: Response, name: str, token: str, max_age: int, settings: Settings) -> None:
+    response.set_cookie(
+        name,
+        token,
+        max_age=max_age,
+        secure=settings.demo_secure_cookies,
+        httponly=True,
+        samesite="lax",
+    )
+
+
+async def demo_request(request: Request, call_next: RequestResponseEndpoint) -> Response:
+    if request.method == "OPTIONS":
+        return await call_next(request)
+    settings: Settings = request.app.state.settings
+    repository: WorkspaceRepository = request.app.state.workspaces
+    path = request.url.path
+    if path == "/mcp" or path.startswith("/mcp/"):
+        return JSONResponse({"detail": "Public MCP access is unavailable."}, status_code=401)
+    if request.method not in {"GET", "HEAD"}:
+        origin = request.headers.get("origin")
+        if (
+            origin
+            and origin not in settings.cors_origins
+            and origin != str(request.base_url).rstrip("/")
+        ):
+            return JSONResponse({"detail": "Request origin is not allowed."}, status_code=403)
+    admin = await repository.is_admin(request.cookies.get(ADMIN_COOKIE))
+    workspace_id = await repository.active_workspace(request.cookies.get(WORKSPACE_COOKIE))
+    new_token = None
+    if workspace_id is None and request.method == "GET" and path in {"/workspace", "/reviews"}:
+        workspace_id, new_token = await repository.create(request.app.state.editorial_graph)
+    if workspace_id is None and not admin and (path == "/reviews" or path.startswith("/reviews/")):
+        return JSONResponse({"detail": "Review not found."}, status_code=404)
+    scope = workspace_scope.set(WorkspaceScope(workspace_id, admin))
+    current = attribution.get()
+    actor = "admin" if admin else str(workspace_id) if workspace_id else "visitor"
+    audit = attribution.set(type(current)(actor=actor, ip_hash=current.ip_hash))
+    try:
+        response = await call_next(request)
+        if new_token:
+            set_cookie(response, WORKSPACE_COOKIE, new_token, repository.ttl_seconds, settings)
+        return response
+    finally:
+        attribution.reset(audit)
+        workspace_scope.reset(scope)
+
+
+def require_admin(settings: Settings) -> None:
+    scope = workspace_scope.get()
+    if settings.demo_mode and (scope is None or not scope.admin):
+        raise HTTPException(403, "Admin login required.")
+
+
+@router.get("")
+async def session(settings: Annotated[Settings, Depends(get_settings_from_app)]) -> dict[str, bool]:
+    scope = workspace_scope.get()
+    return {"demo": settings.demo_mode, "admin": bool(scope and scope.admin)}
+
+
+@router.post("/admin")
+async def login(
+    body: Password,
+    request: Request,
+    response: Response,
+    settings: Annotated[Settings, Depends(get_settings_from_app)],
+) -> dict[str, bool]:
+    if not settings.demo_mode or not settings.admin_password_hash:
+        raise HTTPException(404, "Admin login is unavailable.")
+    encoded = settings.admin_password_hash.get_secret_value()
+    if not await asyncio.to_thread(valid_password, body.password, encoded):
+        raise HTTPException(401, "Incorrect password.")
+    repository: WorkspaceRepository = request.app.state.workspaces
+    token = await repository.admin_login()
+    set_cookie(response, ADMIN_COOKIE, token, ADMIN_TTL_SECONDS, settings)
+    return {"admin": True}
+
+
+@router.delete("/admin")
+async def logout(
+    request: Request,
+    response: Response,
+    settings: Annotated[Settings, Depends(get_settings_from_app)],
+) -> dict[str, bool]:
+    if settings.demo_mode:
+        repository: WorkspaceRepository = request.app.state.workspaces
+        await repository.admin_logout(request.cookies.get(ADMIN_COOKIE))
+    response.delete_cookie(ADMIN_COOKIE, secure=settings.demo_secure_cookies, httponly=True)
+    return {"admin": False}
+
+
+@asynccontextmanager
+async def cleanup_workspaces(repository: WorkspaceRepository) -> AsyncIterator[None]:
+    async def run() -> None:
+        while True:
+            try:
+                await repository.expire()
+            except Error:
+                logger.exception("Workspace expiry failed")
+            await asyncio.sleep(300)
+
+    task = asyncio.create_task(run())
+    try:
+        yield
+    finally:
+        task.cancel()
+        with suppress(asyncio.CancelledError):
+            await task

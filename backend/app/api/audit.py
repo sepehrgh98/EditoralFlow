@@ -7,6 +7,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 
 from app.api.deps import get_settings_from_app
+from app.api.workspace import require_admin
 from app.core.config import Settings
 from app.security.audit import AuditAction, AuditEvent, AuditRepository
 
@@ -30,7 +31,9 @@ async def list_events(
     before: Annotated[int | None, Query(gt=0)] = None,
 ) -> list[AuditEvent]:
     repository: AuditRepository | None = request.app.state.audit_repository
-    if not settings.audit_local_enabled or not loopback(request):
+    if settings.demo_mode:
+        require_admin(settings)
+    elif not settings.audit_local_enabled or not loopback(request):
         raise HTTPException(status.HTTP_403_FORBIDDEN, detail="Local audit access is disabled.")
     if repository is None:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, detail="Audit requires Postgres.")

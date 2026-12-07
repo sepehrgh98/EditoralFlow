@@ -7,6 +7,7 @@ import { API } from "@/app/(app)/reviews/reviews-api";
 import { Button } from "@/components/ui/button";
 
 const actions = {
+  admin_login: "Admin login",
   review_created: "Review created",
   approve: "Approved",
   reject: "Rejected",
@@ -45,7 +46,7 @@ export default function AuditPage() {
     if (before !== null) query.set("before", String(before));
     fetch(`${API}/audit?${query}`, { signal: controller.signal, credentials: "include" })
       .then(async (response) => {
-        if (response.status === 403) throw new Error("Local audit access is disabled.");
+        if (response.status === 403) throw new Error("Audit access requires an admin session or local audit access.");
         if (response.status === 422) throw new Error("Enter a valid review ID.");
         if (!response.ok) throw new Error("Could not load audit events.");
         return (await response.json()) as AuditEvent[];

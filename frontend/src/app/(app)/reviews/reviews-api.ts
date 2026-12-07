@@ -107,9 +107,24 @@ export type DecisionRequest = { editor_name: string } & (
   | { action: "reject"; reason: string }
 );
 
+let workspaceReady: Promise<unknown> | undefined;
+
+function ensureWorkspace() {
+  workspaceReady ??= fetch(`${API}/workspace`, { credentials: "include", cache: "no-store" })
+    .then((response) => {
+      if (!response.ok) throw new Error("Couldn’t initialize the workspace.");
+    })
+    .catch((error: unknown) => {
+      workspaceReady = undefined;
+      throw error;
+    });
+  return workspaceReady;
+}
+
 /** Any backend request; a failure throws the API's `detail` message when it has one. */
 export async function apiRequest<T>(path: string, options?: RequestInit, failure = "The request failed."): Promise<T> {
-  const response = await fetch(`${API}${path}`, { ...options, cache: "no-store" });
+  if (path.startsWith("/reviews")) await ensureWorkspace();
+  const response = await fetch(`${API}${path}`, { credentials: "include", ...options, cache: "no-store" });
   if (!response.ok) {
     const data = await response.json().catch(() => null);
     throw new Error(typeof data?.detail === "string" ? data.detail : failure);
