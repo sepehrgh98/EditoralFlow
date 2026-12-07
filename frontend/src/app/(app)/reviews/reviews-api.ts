@@ -111,8 +111,11 @@ let workspaceReady: Promise<unknown> | undefined;
 
 function ensureWorkspace() {
   workspaceReady ??= fetch(`${API}/workspace`, { credentials: "include", cache: "no-store" })
-    .then((response) => {
-      if (!response.ok) throw new Error("Couldn’t initialize the workspace.");
+    .then(async (response) => {
+      if (!response.ok) {
+        const error = await response.json().catch(() => null);
+        throw new Error(typeof error?.detail === "string" ? error.detail : "Couldn’t initialize the workspace.");
+      }
     })
     .catch((error: unknown) => {
       workspaceReady = undefined;

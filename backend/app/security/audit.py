@@ -22,6 +22,7 @@ type AuditAction = Literal[
     "mcp_tool",
     "injection_detected",
     "admin_login",
+    "limit_hit",
 ]
 
 

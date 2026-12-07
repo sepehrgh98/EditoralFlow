@@ -264,7 +264,15 @@ print(f"{salt.hex()}${digest.hex()}")
 PYTHON
 ```
 
-Dashboard totals and Audit reads require an admin session in demo mode. A visitor can still see cost and time for their own saved reviews. Public HTTP MCP access is disabled in demo mode until bearer-token protection is implemented in commit 13. Local stdio is intended for the trusted operator. Public deployment remains deferred.
+Dashboard totals and Audit reads require an admin session in demo mode. A visitor can still see cost and time for their own saved reviews. HTTP MCP in demo mode requires the bearer token described below. Local stdio is intended for the trusted operator. Public deployment remains deferred.
+
+### Usage and budget controls
+
+With demo mode enabled, Postgres enforces rolling per-workspace limits of 5 review submissions an hour, 20 a day, and 10 assistant questions per review. Admission counts requests that start work even when the model later fails. The 1,500-word draft limit covers saved reviews and quick checks. Write requests and first-time workspace creation share a rolling limit of 60 requests per peer IP per minute. Admin sign-in has an additional limit of 5 attempts per minute. The database serializes reservations for each quota bucket so concurrent requests share the same count.
+
+Before accepting model-backed work, the API checks recorded non-cache model spend. The default caps are $1 per UTC day and $30 per UTC calendar month. The API returns a friendly error and a `Retry-After` header when either cap is reached. Opening drafts and approving or rejecting samples stays available under the budget stop. This is an admission check against the ledger. Already queued or in-flight work and delayed or unavailable cost records can affect the final bill. Set a provider-level cap before public deployment.
+
+Set `MCP_TOKEN` to enable demo HTTP MCP bearer authentication. A token uses a dedicated workspace, so it cannot read browser workspaces. HTTP requests share IP limits, and model-backed tools share draft and budget checks. MCP review submission also shares the workspace submission quota. Local stdio retains the operator workflow. The Audit tab records limit hits without the request body. Defaults and overrides are in [backend/.env.example](../../backend/.env.example).
 
 ## 10. Lean deployment
 
@@ -353,7 +361,7 @@ One commit at a time: explain before, explain module by module after, then stop 
 | 10 | **PII masking.** Masking function in logs and traces, tests | Planted email and phone never reach logs or LangSmith | complete |
 | 11 | **Audit log.** Append-only table and trigger, events, admin Audit tab | Decisions and overrides listed; UPDATE refused | complete |
 | 12 | **Workspaces and admin login.** Cookie workspace, scoping, TTL cleanup, samples, admin session | Two browsers see separate inboxes | complete |
-| 13 | **Limits and budget.** Rate limits, per-workspace quotas, daily budget from ledger, MCP token | Budget stop message when the cap is reached | planned |
+| 13 | **Limits and budget.** Rate limits, per-workspace quotas, daily budget from ledger, MCP token | Budget stop message when the cap is reached | complete |
 | 14 | **Deployment (deferred).** Alembic migrations, production Compose, Caddy, backups, deploy workflow, deployment guide | Running on the server over HTTPS | deferred |
 | 15 | **Public demo and docs (deferred).** URL in README, ADRs 0040–0042, current-state, roadmap, MAP, Outcome | Public demo URL works and dashboard shows cost per article | deferred |
 

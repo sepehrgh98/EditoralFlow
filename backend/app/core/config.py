@@ -93,6 +93,17 @@ class Settings(BaseSettings):
 
     # MCP exposes only read tools unless explicitly enabled.
     mcp_allow_write: bool = False
+    mcp_token: SecretStr | None = None
+
+    # Demo admission limits
+    demo_max_draft_words: int = Field(default=1500, gt=0)
+    demo_reviews_per_hour: int = Field(default=5, gt=0)
+    demo_reviews_per_day: int = Field(default=20, gt=0)
+    demo_questions_per_review: int = Field(default=10, gt=0)
+    ip_writes_per_minute: int = Field(default=60, gt=0)
+    admin_logins_per_minute: int = Field(default=5, gt=0)
+    daily_budget_usd: float = Field(default=1.0, ge=0, allow_inf_nan=False)
+    monthly_budget_usd: float = Field(default=30.0, ge=0, allow_inf_nan=False)
 
     # App
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"

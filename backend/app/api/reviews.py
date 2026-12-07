@@ -8,6 +8,7 @@ from fastapi import APIRouter, Body, Depends, HTTPException, Response, status
 
 from app.api.deps import get_editorial_graph, get_review_repository
 from app.api.schemas import ArticleRequest
+from app.api.workspace import DemoLimitDependency
 from app.models.editor_decision import (
     MAX_REVISION_ROUNDS,
     ApproveDecision,
@@ -15,6 +16,7 @@ from app.models.editor_decision import (
     RecordedDecision,
     SendBackDecision,
 )
+from app.security.workspaces import workspace_id
 from app.services.review_reads import (
     ReviewDetails,
     ReviewNotFound,
@@ -40,7 +42,10 @@ async def create_review_job(
     body: ArticleRequest,
     response: Response,
     repository: Annotated[ReviewRepository, Depends(get_review_repository)],
+    limits: DemoLimitDependency,
 ) -> ReviewCreated:
+    if limits is not None:
+        await limits.review(workspace_id(), body.article)
     job = await repository.create_review(body.article)
     response.headers["Location"] = f"/reviews/{job.id}"
     return ReviewCreated(id=job.id)
@@ -75,6 +80,7 @@ async def submit_editor_decision(
     body: Annotated[EditorDecision, Body()],
     repository: Annotated[ReviewRepository, Depends(get_review_repository)],
     graph: Annotated[ReviewGraph, Depends(get_editorial_graph)],
+    limits: DemoLimitDependency,
 ) -> RecordedDecision:
     job = await repository.get_review(review_id)
     if job is None:
@@ -109,6 +115,8 @@ async def submit_editor_decision(
                 detail="The review has no flagged sentences that can be revised.",
             )
 
+    if limits is not None and isinstance(body, SendBackDecision):
+        await limits.budget()
     decision = await repository.record_decision(review_id, job.current_version, body)
     if decision is None:
         raise _not_waiting()

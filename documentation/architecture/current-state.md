@@ -178,6 +178,10 @@ The shared LLM interface accepts a conversation and tool schemas through `genera
 
 `DEMO_MODE=true` uses a Postgres-backed workspace cookie to scope saved reviews, editor decisions, assistant tools and per-review metrics. The browser receives two prepared sample reviews. Expiry clears workspace-owned content and checkpoints. A separate admin cookie grants access to all reviews, aggregate metrics and the Audit tab. Local mode retains its existing workflow. Setup, cookie and password hashing details are in the [Phase 7 plan](../phases/phase-7-production-hardening.md#demo-workspace-configuration).
 
+### Demo admission limits
+
+Demo mode uses rolling Postgres quotas for workspace submissions, questions per review, peer IP writes and admin login attempts. Draft word limits and daily and monthly ledger caps apply to new model-backed work. Existing reviews and model-free decisions remain accessible under a budget stop. HTTP MCP requires a bearer token, uses a dedicated workspace and applies the relevant limits. Local mode and trusted stdio retain their existing behavior. See the [usage and budget controls](../phases/phase-7-production-hardening.md#usage-and-budget-controls).
+
 ### Audit log
 
 With Postgres, `audit_events` keeps append-only activity records. Review creation, decisions, approved overrides and completed assistant questions are recorded with their database writes. The log also records Quick check requests, MCP tool calls, and warnings for saved review drafts. Event details omit draft text, assistant questions and editor notes. The Dashboard Audit page reads `GET /audit`, with action and review-ID filters and cursor pagination. The endpoint requires an admin session in demo mode. Local development can use `AUDIT_LOCAL_ENABLED=true` with a loopback client. Setting `AUDIT_IP_HASH_KEY` records a keyed hash of the HTTP peer address. See the [audit scope](../phases/phase-7-production-hardening.md#implemented-audit-scope).

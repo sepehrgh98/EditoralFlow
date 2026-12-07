@@ -46,6 +46,7 @@ from app.retrieval.bm25 import BM25Retriever
 from app.retrieval.corpus import Corpus, CorpusError, load_corpus
 from app.retrieval.factory import build_context_assembler, build_retriever, build_style_guide_agent
 from app.security.audit import Attribution, attribution
+from app.security.limits import DemoLimits, LimitHit
 from app.storage.assistant import AssistantRepository
 from app.storage.checkpoints import open_review_checkpointer
 from app.storage.reviews import ReviewRepository
@@ -203,6 +204,7 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None) -
             AsyncExitStack() as resources,
         ):
             app.state.ledger = ledger
+            app.state.demo_limits = DemoLimits(settings) if settings.demo_mode else None
             app.state.settings = settings
             app.state.review_repository = services.repository
             app.state.audit_repository = services.repository.audit if services.repository else None
@@ -238,6 +240,7 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None) -
                 services.tools,
                 allow_write=settings.mcp_allow_write,
                 audit=app.state.audit_repository,
+                limits=app.state.demo_limits,
             )
             await resources.enter_async_context(mcp_http.run())
             app.state.mcp_http = mcp_http
@@ -245,13 +248,11 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None) -
             yield
 
     app = FastAPI(title="EditoralFlow", lifespan=lifespan)
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=settings.cors_origins,
-        allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
-    )
+
+    @app.exception_handler(LimitHit)
+    async def handle_limit(request: Request, exc: LimitHit) -> Response:
+        return await workspace.limit_response(request, exc)
+
     if settings.database_url:
 
         @app.middleware("http")
@@ -284,6 +285,13 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None) -
             finally:
                 attribution.reset(token)
 
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origins,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
     app.include_router(assistant.router)
     app.include_router(audit.router)
     app.include_router(workspace.router)

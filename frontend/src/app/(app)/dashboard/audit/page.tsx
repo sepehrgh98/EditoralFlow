@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 
 const actions = {
   admin_login: "Admin login",
+  limit_hit: "Usage limit reached",
   review_created: "Review created",
   approve: "Approved",
   reject: "Rejected",

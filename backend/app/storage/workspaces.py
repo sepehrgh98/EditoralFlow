@@ -91,6 +91,23 @@ class WorkspaceRepository:
                 )
         return workspace, token
 
+    async def mcp_workspace(self, token: str) -> UUID:
+        """A bearer credential has its own scope and cannot see browser workspaces."""
+        async with await AsyncConnection.connect(self._url, connect_timeout=5) as conn:
+            cursor = await conn.execute(
+                """
+                INSERT INTO workspaces (id, token_hash, expires_at)
+                VALUES (%s, %s, now() + make_interval(secs => %s))
+                ON CONFLICT (token_hash) DO UPDATE SET
+                    expires_at = GREATEST(workspaces.expires_at, EXCLUDED.expires_at)
+                RETURNING id
+                """,
+                (uuid4(), hash_token("mcp:" + token), self.ttl_seconds),
+            )
+            row = await cursor.fetchone()
+            assert row is not None
+            return row[0]
+
     async def is_admin(self, token: str | None) -> bool:
         if not token:
             return False
@@ -125,6 +142,13 @@ class WorkspaceRepository:
         """Remove one batch of expired workspaces. Skip reviews active in a worker."""
         async with await AsyncConnection.connect(self._url, connect_timeout=5) as conn:
             await conn.execute("DELETE FROM admin_sessions WHERE expires_at <= now()")
+            await conn.execute(
+                """
+                DELETE FROM demo_requests
+                WHERE at <= now() - make_interval(secs => %s)
+                """,
+                (self.ttl_seconds,),
+            )
             cursor = await conn.execute(
                 """
                 SELECT id FROM workspaces WHERE expires_at <= now()

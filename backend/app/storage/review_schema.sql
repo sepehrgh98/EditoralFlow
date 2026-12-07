@@ -92,3 +92,16 @@ CREATE TABLE IF NOT EXISTS admin_sessions (
     token_hash text PRIMARY KEY,
     expires_at timestamptz NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS demo_limit_key (
+    singleton boolean PRIMARY KEY CHECK (singleton),
+    secret uuid NOT NULL DEFAULT gen_random_uuid()
+);
+INSERT INTO demo_limit_key (singleton) VALUES (true) ON CONFLICT DO NOTHING;
+
+CREATE TABLE IF NOT EXISTS demo_requests (
+    bucket text NOT NULL,
+    at timestamptz NOT NULL DEFAULT clock_timestamp()
+);
+CREATE INDEX IF NOT EXISTS demo_requests_bucket_time_idx ON demo_requests (bucket, at);
+CREATE INDEX IF NOT EXISTS demo_requests_time_idx ON demo_requests (at);

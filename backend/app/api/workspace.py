@@ -1,6 +1,7 @@
 """Workspace bootstrap and admin sessions for demo mode."""
 
 import asyncio
+import hmac
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
@@ -15,6 +16,7 @@ from starlette.responses import JSONResponse
 from app.api.deps import get_settings_from_app
 from app.core.config import Settings
 from app.security.audit import attribution
+from app.security.limits import DemoLimits, LimitHit
 from app.security.workspaces import WorkspaceScope, valid_password, workspace_scope
 from app.storage.workspaces import ADMIN_TTL_SECONDS, WorkspaceRepository
 
@@ -45,8 +47,8 @@ async def demo_request(request: Request, call_next: RequestResponseEndpoint) -> 
     settings: Settings = request.app.state.settings
     repository: WorkspaceRepository = request.app.state.workspaces
     path = request.url.path
-    if path == "/mcp" or path.startswith("/mcp/"):
-        return JSONResponse({"detail": "Public MCP access is unavailable."}, status_code=401)
+    mcp = path == "/mcp" or path.startswith("/mcp/")
+    expected = settings.mcp_token.get_secret_value() if settings.mcp_token else ""
     if request.method not in {"GET", "HEAD"}:
         origin = request.headers.get("origin")
         if (
@@ -55,18 +57,58 @@ async def demo_request(request: Request, call_next: RequestResponseEndpoint) -> 
             and origin != str(request.base_url).rstrip("/")
         ):
             return JSONResponse({"detail": "Request origin is not allowed."}, status_code=403)
-    admin = await repository.is_admin(request.cookies.get(ADMIN_COOKIE))
-    workspace_id = await repository.active_workspace(request.cookies.get(WORKSPACE_COOKIE))
+    is_write = request.method in {"POST", "PUT", "PATCH", "DELETE"}
+    limits: DemoLimits = request.app.state.demo_limits
+    peer = request.client.host if request.client else "unknown"
+    if mcp and is_write:
+        try:
+            await limits.write(peer, login=False)
+        except LimitHit as hit:
+            return await limit_response(request, hit)
+    if mcp:
+        scheme, _, supplied = request.headers.get("authorization", "").partition(" ")
+        if (
+            not expected
+            or scheme.lower() != "bearer"
+            or not hmac.compare_digest(expected.encode(), supplied.encode())
+        ):
+            return JSONResponse(
+                {"detail": "A valid MCP bearer token is required."},
+                status_code=401,
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+    admin = not mcp and await repository.is_admin(request.cookies.get(ADMIN_COOKIE))
+    workspace_id = (
+        await repository.mcp_workspace(expected)
+        if mcp
+        else await repository.active_workspace(request.cookies.get(WORKSPACE_COOKIE))
+    )
     new_token = None
     if workspace_id is None and request.method == "GET" and path in {"/workspace", "/reviews"}:
+        try:
+            await limits.write(peer, login=False)
+        except LimitHit as hit:
+            return await limit_response(request, hit)
         workspace_id, new_token = await repository.create(request.app.state.editorial_graph)
-    if workspace_id is None and not admin and (path == "/reviews" or path.startswith("/reviews/")):
-        return JSONResponse({"detail": "Review not found."}, status_code=404)
     scope = workspace_scope.set(WorkspaceScope(workspace_id, admin))
     current = attribution.get()
     actor = "admin" if admin else str(workspace_id) if workspace_id else "visitor"
     audit = attribution.set(type(current)(actor=actor, ip_hash=current.ip_hash))
     try:
+        if is_write and not mcp:
+            try:
+                await limits.write(
+                    peer,
+                    login=request.method == "POST" and path == "/workspace/admin",
+                )
+            except LimitHit as hit:
+                return await limit_response(request, hit)
+        if (
+            workspace_id is None
+            and not admin
+            and (path == "/reviews" or path.startswith("/reviews/"))
+        ):
+            return JSONResponse({"detail": "Review not found."}, status_code=404)
         response = await call_next(request)
         if new_token:
             set_cookie(response, WORKSPACE_COOKIE, new_token, repository.ttl_seconds, settings)
@@ -74,6 +116,24 @@ async def demo_request(request: Request, call_next: RequestResponseEndpoint) -> 
     finally:
         attribution.reset(audit)
         workspace_scope.reset(scope)
+
+
+async def limit_response(request: Request, hit: LimitHit) -> JSONResponse:
+    limits: DemoLimits = request.app.state.demo_limits
+    await limits.record_hit(hit)
+    headers = {"Retry-After": str(hit.retry_after)} if hit.retry_after is not None else None
+    return JSONResponse(
+        {"detail": hit.message},
+        status_code=422 if hit.reason == "draft_size" else 429,
+        headers=headers,
+    )
+
+
+def get_demo_limits(request: Request) -> DemoLimits | None:
+    return getattr(request.app.state, "demo_limits", None)
+
+
+DemoLimitDependency = Annotated[DemoLimits | None, Depends(get_demo_limits)]
 
 
 def require_admin(settings: Settings) -> None:
