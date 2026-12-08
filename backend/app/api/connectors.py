@@ -10,10 +10,12 @@ from pydantic import BaseModel, Field
 
 from app.api.deps import get_settings_from_app
 from app.connectors.client import validate_oauth_url
+from app.connectors.imports import ImportPreview, ImportReadRequest, import_preview
 from app.connectors.oauth import ConnectorOAuth, ConnectorOAuthError
 from app.connectors.store import Connection
 from app.connectors.tools import ConnectorTool, ConnectorTools
 from app.core.config import Settings
+from app.models.connector_actions import canonical_arguments
 from app.security.workspaces import workspace_scope
 
 router = APIRouter(prefix="/connectors", tags=["connectors"])
@@ -203,3 +205,47 @@ async def update_tool(
         raise HTTPException(409, "This tool is unavailable or has changed. Refresh the tool list.")
     response.headers.update(_PRIVATE_HEADERS)
     return ToolDetails.from_tool(tool)
+
+
+@router.post("/{connection_id}/import-preview")
+async def read_import_preview(
+    connection_id: UUID,
+    body: ImportReadRequest,
+    request: Request,
+    response: Response,
+    settings: Config,
+) -> ImportPreview:
+    editor_id = owner(request, settings)
+    if settings.demo_mode:
+        raise HTTPException(403, "Connector import is currently available in local mode.")
+    service = tool_service(request)
+    try:
+        canonical_arguments(body.arguments)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from None
+    tools = await service.list_tools(editor_id, connection_id)
+    selected = next(
+        (
+            tool
+            for tool in tools
+            if tool.remote_name == body.remote_name
+            and tool.fingerprint == body.fingerprint
+            and tool.allows_read
+        ),
+        None,
+    )
+    if selected is None:
+        raise HTTPException(
+            409, "This tool is no longer available for import. Check it in Settings."
+        )
+    try:
+        result = await service.call_read(editor_id, selected, body.arguments)
+    except Exception:
+        # Upstream errors can contain private document or credential data.
+        raise HTTPException(502, "The connected app could not read the requested item.") from None
+    try:
+        preview = import_preview(result)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from None
+    response.headers.update(_PRIVATE_HEADERS)
+    return preview

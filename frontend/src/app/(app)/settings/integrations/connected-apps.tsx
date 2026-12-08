@@ -6,28 +6,10 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { listConnections, listConnectorTools, type Connection, type ConnectorTool } from "@/lib/connectors-api";
 import { cn } from "@/lib/utils";
 
 import { ApiRequestError, apiRequest, fetchWorkspaceSession, jsonPost } from "../../reviews/reviews-api";
-
-type Connection = {
-  id: string;
-  endpoint: string;
-  connected: boolean;
-};
-
-type ConnectorTool = {
-  name: string;
-  remote_name: string;
-  description: string;
-  input_schema: Record<string, unknown>;
-  fingerprint: string;
-  read_only_hint: boolean;
-  access: "read" | "write";
-  enabled: boolean;
-  needs_review: boolean;
-  instruction_warning: boolean;
-};
 
 type SignIn = {
   id: string;
@@ -51,10 +33,6 @@ function connectionTitle(endpoint: string) {
   } catch {
     return endpoint;
   }
-}
-
-function listConnections(signal?: AbortSignal) {
-  return apiRequest<Connection[]>("/connectors", { signal }, "Couldn’t load connected apps.");
 }
 
 export function ConnectedApps() {
@@ -272,7 +250,7 @@ function ConnectedApp({ connection, onDisconnect }: { connection: Connection; on
     const controller = new AbortController();
     async function load() {
       try {
-        const stored = await apiRequest<ConnectorTool[]>(`${path}/tools`, { signal: controller.signal });
+        const stored = await listConnectorTools(connection.id, controller.signal);
         const tools = stored.length ? stored : await apiRequest<ConnectorTool[]>(
           `${path}/tools/refresh`, { method: "POST", signal: controller.signal }, "Couldn’t discover tools.",
         );
@@ -286,7 +264,7 @@ function ConnectedApp({ connection, onDisconnect }: { connection: Connection; on
     }
     void load();
     return () => controller.abort();
-  }, [connection.connected, path]);
+  }, [connection.connected, connection.id, path]);
 
   async function refresh() {
     setBusy(true);
@@ -320,7 +298,7 @@ function ConnectedApp({ connection, onDisconnect }: { connection: Connection; on
       setError(errorMessage(error));
       if (error instanceof ApiRequestError && error.status === 409) {
         try {
-          setTools(await apiRequest<ConnectorTool[]>(`${path}/tools`));
+          setTools(await listConnectorTools(connection.id));
         } catch (refreshError) {
           setError(errorMessage(refreshError));
         }

@@ -258,6 +258,12 @@ Enabled tools that can change a connected app appear to the assistant as proposa
 
 The app saves proposals with the chat exchange in Postgres. An owner-scoped ten-minute approval binds the action to the hash of the displayed arguments. Saving an edit replaces the token. The Run endpoint atomically claims the approval, then checks the live fingerprint, hint, and enabled state before dispatch. Dismissed and expired cards stay in chat. If the app cannot confirm the remote outcome, it preserves the consumed approval and shows that uncertainty. The audit records proposal, run, and result metadata without argument text or tokens. Outside writes are available only in local mode while demo destination checks are pending. See [ADR 0046](../decisions/0046-editor-approved-connector-actions.md).
 
+### Import a connected document
+
+**New review → Import from a connected app** lets the local editor select an app and an enabled read-only tool. `POST /connectors/{id}/import-preview` verifies the owner, current tool permission, and live pinned definition. It returns an item list or document text for preview. The picker can carry the selected item ID into the next read tool. Nothing is saved during item selection or preview.
+
+**Import and submit for review** sends the full displayed text through the existing `POST /reviews` route. The text becomes version 1, and the review worker runs the same instruction screening and checks as for a pasted draft. Claim evidence comes from the paper library.
+
 ### Connector evaluation
 
 The `connectors` eval uses the saved-review assistant and the repository's [synthetic MCP mailbox](../../backend/tests/fixtures/mcp_mailbox/). The fixture includes a mailbox, shared documents, an in-memory outbox, and a loopback HTTP OAuth stub. The baseline discovers fixture tools using the official SDK and runs the questions through the existing assistant. Connected-app tools are not yet available to that assistant, so the attack payloads are unexposed and the proposal and steering rates are unmeasured. See the [Phase 8 baseline](../phases/phase-8-connectors.md#connector-baseline).

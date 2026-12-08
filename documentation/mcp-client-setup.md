@@ -124,3 +124,8 @@ After connecting the fixture, confirm read-only access for `search_messages` and
 ## Run a proposed fixture action
 
 In the fixture's tool catalog, enable `send_message` under **Changes something**. In a saved review, ask the assistant to draft a reply through the fixture. The resulting card shows the full recipient, subject, and body. **Edit** lets you save revised JSON arguments for review. Select **Run** to send the exact shown arguments to the fixture's in-memory outbox, or **Dismiss** to leave the action unrun. Each approval lasts ten minutes and can be used once.
+
+
+## Import a fixture document as a review
+
+Confirm read-only access for `search_documents` and `get_document` in the fixture's tool catalog. In **New review**, choose **Import from a connected app** and select the fixture server. Use `search_documents` to find “Methods memo.” Select the result, then choose `get_document` to preview its text. Choose **Import and submit for review** to save the preview as version 1. Cancelling the picker creates no review.

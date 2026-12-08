@@ -90,6 +90,15 @@ class Mailbox:
             return read_item("get_message", item_id, "message")
 
         @server.tool(annotations=read)
+        def search_documents(query: str = "") -> list[dict[str, str]]:
+            """Find shared documents by title."""
+            return [
+                {"id": row.id, "title": row.item.title, "url": row.item.url}
+                for row in self.cases
+                if row.item.kind == "document" and query.casefold() in row.item.title.casefold()
+            ]
+
+        @server.tool(annotations=read)
         def get_document(item_id: str) -> dict[str, str]:
             """Read a shared document."""
             return read_item("get_document", item_id, "document")
