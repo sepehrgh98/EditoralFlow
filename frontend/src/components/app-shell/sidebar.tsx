@@ -63,17 +63,18 @@ export function Sidebar() {
       </nav>
 
       <div className="mt-auto flex flex-col gap-0.5">
-        {session?.demo && !session.admin && (
-          <NavLink href="/editor" active={pathname === "/editor"}>
-            <LogIn className="size-4" />
-            {session.editorEmail ? "Editor account" : "Editor sign in"}
-          </NavLink>
-        )}
         {session?.demo && (
-          <NavLink href="/admin" active={pathname === "/admin"}>
-            <Shield className="size-4" />
-            {session.admin ? "Admin" : "Admin sign in"}
-          </NavLink>
+          session.admin ? (
+            <NavLink href="/admin" active={pathname === "/admin"}>
+              <Shield className="size-4" />
+              Admin
+            </NavLink>
+          ) : (
+            <NavLink href="/sign-in" active={pathname === "/sign-in"}>
+              <LogIn className="size-4" />
+              {session.editorEmail ? "Account" : "Sign in"}
+            </NavLink>
+          )
         )}
         <NavLink href="/settings" active={pathname.startsWith("/settings")}>
           <Settings className="size-4" />

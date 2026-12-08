@@ -42,7 +42,7 @@ export default function MyDashboardPage() {
         <Skeleton className="h-24 w-full" />
       ) : session.demo && !session.editorEmail ? (
         <p>
-          <Link href="/editor" className="font-medium underline">Sign in as an editor</Link> to see your reviews.
+          <Link href="/sign-in" className="font-medium underline">Sign in as an editor</Link> to see your reviews.
         </p>
       ) : (
         <Queues />

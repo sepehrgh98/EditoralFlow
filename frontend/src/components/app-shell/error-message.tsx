@@ -11,7 +11,7 @@ export function ErrorMessage({ message, className }: { message: string; classNam
       {message === EDITOR_REQUIRED && (
         <>
           {" "}
-          <Link href="/editor" className="font-medium underline">Editor sign in</Link>
+          <Link href="/sign-in" className="font-medium underline">Sign in</Link>
         </>
       )}
     </p>
