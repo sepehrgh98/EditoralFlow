@@ -2,7 +2,7 @@
 title: Concept priorities
 summary: Ranking of 12 AI engineering concepts and how the roadmap covers them.
 status: agreed
-updated: 2026-11-27
+updated: 2026-12-08
 ---
 
 # Concept priorities
@@ -37,7 +37,7 @@ Tier 4 items can come in later if the product calls for them and an eval shows t
 | #9 Agent evaluation pipeline | 2 | Step-level traces, golden set, LLM-as-a-judge, CI regression gate |
 | #5 Durable state + human approval | 5 | Checkpoints, resume after crash, retries, editor approval |
 | #6 Custom MCP server | 6 | JSON-RPC, Pydantic validation, permissions |
-| #12 Architecture write-up + ADRs | 0–8 | ADRs as we go, final write-up in Phase 8 |
+| #12 Architecture write-up + ADRs | 0–9 | ADRs as we go, final write-up in Phase 9 |
 | #11 Semantic cache + model routing | 7 | Cheap vs. strong model per agent, caching, cost tracking |
 | #10 Security gateway | 7 | Untrusted-document handling, PII masking, audit log |
 | #1 Context assembler | 4 | Token-budgeted evidence packing |
