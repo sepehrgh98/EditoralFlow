@@ -373,12 +373,12 @@ One commit at a time: explain before, explain module by module after, then stop 
 | E1 | **Editor accounts and invitations.** Email verification, password setup, sign-in, reset and account disable | Admin can invite an editor who can set a password; reset and disable revoke sessions | complete |
 | E2 | **Private editor workspaces.** Account-based review ownership, verified decision identity and guest sample access | Two editors and a guest see only their own reviews and permitted actions | complete |
 | E3 | **Editor dashboard and navigation.** Editor sign-in and private review queues | Editors land on My Dashboard after signing in | complete |
-| E4 | **Readable audit trail.** Account events, email labels and a user filter in Audit | Admin filters Audit by an editor's email and sees their sign-ins and decisions | proposed |
+| E4 | **Readable audit trail.** Account events, email labels and a user filter in Audit | Admin filters Audit by an editor's email and sees their sign-ins and decisions | complete |
 | E5 | **Admin user overview.** Activity columns on Editor accounts and an Owner column on reviews | Admin sees each editor's last sign-in, activity and review counts, and whose each review is | proposed |
 
 See [ADR 0043](../decisions/0043-invite-only-editor-accounts.md). E1 adds the account API, the **Editor accounts** controls on the signed-in Admin page, and the password setup page linked from email. E2 uses the verified account for durable workspace ownership and editor decisions. Guests can read their own workspace and approve or reject prepared samples. Draft submission, Quick check, assistant questions and AI revision require editor or admin access. Existing drafts in an anonymous workspace stay there. Switching between editor and admin sign-in revokes the previous role's session in that browser. E3 adds one sign-in page (`/sign-in`) for editors and the admin, with sign-out and password-link requests, so the sidebar has a single **Sign in** link, and My Dashboard (`/my-dashboard`), which counts and lists the editor's own reviews without costs. In demo mode the sidebar shows My Dashboard to editors and the metrics Dashboard only to the admin, and an editor-only error links guests to sign-in. In demo mode, configure `EDITOR_APP_URL` for the frontend and `EDITOR_SMTP_HOST`, `EDITOR_SMTP_PORT` and `EDITOR_EMAIL_FROM` for delivery. SMTP STARTTLS is enabled by default. Add `EDITOR_SMTP_USERNAME` and `EDITOR_SMTP_PASSWORD` if required. The integration test captures mail locally.
 
-### Admin user overview (E4 and E5, proposed)
+### Admin user overview (E4 and E5)
 
 **Goal.** In demo mode the admin can see who uses EditoralFlow and what each person did, without reading account IDs or querying the database.
 
@@ -387,8 +387,8 @@ See [ADR 0043](../decisions/0043-invite-only-editor-accounts.md). E1 adds the ac
 **E4: Readable audit trail.**
 
 - **New audit actions:** `editor_invited` and `editor_disabled` (actor: admin), `editor_login`, `editor_login_failed`, `editor_logout`, `password_set` and `password_reset_requested` (actor: the editor). Failed sign-ins and reset requests are recorded only for existing accounts. An unknown email address is never stored, so the audit log cannot become a list of addresses people typed.
-- **Readable actor labels:** the audit API returns an `actor_label` next to `actor`. Labels are the editor's email, **Admin**, **Guest · first 8 characters of the workspace ID**, **Worker** or **MCP**. The stored rows do not change; audit rows stay append-only.
-- **User filter:** the audit API accepts `actor`. The Audit tab gets a user filter and reads it from the address, so `/dashboard/audit?actor=editor:<id>` links work.
+- **Readable actor labels:** the audit API returns an `actor_label` next to `actor`. Labels are the editor's email, **Admin**, **Guest · first 8 characters of the workspace ID**, **Worker** or **MCP**. The stored rows do not change. Audit rows stay append-only.
+- **User filter:** the audit API accepts `actor`. The Audit tab reads the filter from the address, so `/dashboard/audit?actor=editor:<id>` links work. An editor filter also includes admin invitations and disables that target that account.
 
 **E5: Admin user overview.**
 

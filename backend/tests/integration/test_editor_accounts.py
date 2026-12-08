@@ -69,6 +69,8 @@ async def test_editor_invite_password_reset_and_disable(
 
         with TestClient(app, base_url="https://testserver") as editor:
             login = {**email, "password": "first editor password"}
+            unknown = {**login, "email": "unknown@example.test"}
+            assert editor.post("/editor/login", json=unknown).status_code == 401
             assert editor.post("/editor/login", json=login).status_code == 401
             setup = {"token": latest_token(), "password": login["password"]}
             assert editor.post("/editor/password", json=setup).is_success
@@ -90,6 +92,8 @@ async def test_editor_invite_password_reset_and_disable(
             assert editor.post("/editor/password", json=reset_body).is_success
             assert editor.get("/editor/session").json() is None
             assert editor.post("/editor/login", json=login).is_success
+            assert editor.delete("/editor/session").is_success
+            assert editor.post("/editor/login", json=login).is_success
             revoked_token = editor.cookies[EDITOR_COOKIE]
 
             assert admin.post(f"/editor/accounts/{account['id']}/disable").is_success
@@ -101,6 +105,28 @@ async def test_editor_invite_password_reset_and_disable(
                 ).json()
                 is None
             )
+
+            assert editor.get("/audit").status_code == 403
+            response = admin.get("/audit", params={"actor": f"editor:{account['id']}"})
+            assert response.is_success
+            events = response.json()
+            actions = [event["action"] for event in events]
+            assert actions.count("editor_login_failed") == 2
+            assert actions.count("password_reset_requested") == 1
+            assert {
+                "editor_invited",
+                "editor_disabled",
+                "editor_login",
+                "editor_logout",
+                "password_set",
+            } <= set(actions)
+            for event in events:
+                expected_label = "Admin" if event["actor"] == "admin" else email["email"]
+                assert event["actor_label"] == expected_label
+            assert "unknown@example.test" not in admin.get("/audit").text
+            assert "other@example.test" not in admin.get("/audit").text
+            assert login["password"] not in response.text
+            assert latest_token() not in response.text
 
 
 async def test_editor_workspace_identity_is_durable_and_private(database_url: str) -> None:

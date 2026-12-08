@@ -5,6 +5,7 @@ from uuid import UUID, uuid4
 
 from psycopg import AsyncConnection
 
+from app.security.audit import append_event
 from app.security.workspaces import hash_token
 
 SESSION_SECONDS = 8 * 3600
@@ -47,6 +48,12 @@ class EditorAccounts:
                     86400 if invite else 1800,
                 ),
             )
+            if invite:
+                await append_event(
+                    conn, "editor_invited", actor="admin", details={"editor_id": str(row[0])}
+                )
+            else:
+                await append_event(conn, "password_reset_requested", actor=f"editor:{row[0]}")
         return token
 
     async def set_password(self, token: str, password_hash: str) -> bool:
@@ -78,6 +85,7 @@ class EditorAccounts:
                 (password_hash, account),
             )
             await conn.execute("DELETE FROM editor_sessions WHERE account_id = %s", (account,))
+            await append_event(conn, "password_set", actor=f"editor:{account}")
         return True
 
     async def credentials(self, email: str) -> tuple[UUID, str] | None:
@@ -105,6 +113,7 @@ class EditorAccounts:
             )
             if cursor.rowcount != 1:
                 return None
+            await append_event(conn, "editor_login", actor=f"editor:{account}")
         return token
 
     async def session(self, token: str | None) -> tuple[UUID, str] | None:
@@ -122,12 +131,24 @@ class EditorAccounts:
             row = await cursor.fetchone()
         return (row[0], row[1]) if row else None
 
+    async def failed_login(self, email: str) -> None:
+        async with await AsyncConnection.connect(self._url, connect_timeout=5) as conn:
+            cursor = await conn.execute("SELECT id FROM editor_accounts WHERE email = %s", (email,))
+            row = await cursor.fetchone()
+            if row is not None:
+                await append_event(conn, "editor_login_failed", actor=f"editor:{row[0]}")
+
     async def logout(self, token: str | None) -> None:
         if token:
             async with await AsyncConnection.connect(self._url, connect_timeout=5) as conn:
-                await conn.execute(
-                    "DELETE FROM editor_sessions WHERE token_hash = %s", (hash_token(token),)
+                cursor = await conn.execute(
+                    "DELETE FROM editor_sessions WHERE token_hash = %s AND expires_at > now() "
+                    "RETURNING account_id",
+                    (hash_token(token),),
                 )
+                row = await cursor.fetchone()
+                if row is not None:
+                    await append_event(conn, "editor_logout", actor=f"editor:{row[0]}")
 
     async def list(self) -> list[tuple[UUID, str, str]]:
         async with await AsyncConnection.connect(self._url, connect_timeout=5) as conn:
@@ -143,10 +164,17 @@ class EditorAccounts:
     async def disable(self, account: UUID) -> bool:
         async with await AsyncConnection.connect(self._url, connect_timeout=5) as conn:
             updated = await conn.execute(
-                "UPDATE editor_accounts SET disabled = true WHERE id = %s", (account,)
+                "UPDATE editor_accounts SET disabled = true WHERE id = %s AND NOT disabled",
+                (account,),
             )
             await conn.execute("DELETE FROM editor_sessions WHERE account_id = %s", (account,))
             await conn.execute(
                 "DELETE FROM editor_password_links WHERE account_id = %s", (account,)
             )
-        return updated.rowcount == 1
+            if updated.rowcount == 1:
+                await append_event(
+                    conn, "editor_disabled", actor="admin", details={"editor_id": str(account)}
+                )
+                return True
+            cursor = await conn.execute("SELECT 1 FROM editor_accounts WHERE id = %s", (account,))
+            return await cursor.fetchone() is not None

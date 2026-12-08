@@ -150,6 +150,7 @@ async def test_stdio_discovers_and_calls_the_same_tools(tmp_path: Path, allow_wr
             "CORPUS_PATH": str(tmp_path / "missing"),
             "REVIEW_INCLUDE_FACT_CHECK": "false",
             "DATABASE_URL": "",
+            "DEMO_MODE": "false",
             "MCP_ALLOW_WRITE": str(allow_write),
         },
     )

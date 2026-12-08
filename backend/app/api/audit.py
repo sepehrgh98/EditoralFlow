@@ -26,6 +26,7 @@ async def list_events(
     request: Request,
     settings: Annotated[Settings, Depends(get_settings_from_app)],
     action: AuditAction | None = None,
+    actor: Annotated[str | None, Query(min_length=1, max_length=80)] = None,
     review_id: UUID | None = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 25,
     before: Annotated[int | None, Query(gt=0)] = None,
@@ -38,5 +39,5 @@ async def list_events(
     if repository is None:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, detail="Audit requires Postgres.")
     return await repository.list_events(
-        action=action, review_id=review_id, limit=limit, before=before
+        action=action, review_id=review_id, limit=limit, before=before, actor=actor
     )

@@ -131,3 +131,7 @@ ALTER TABLE workspaces ADD COLUMN IF NOT EXISTS editor_account_id uuid REFERENCE
 CREATE UNIQUE INDEX IF NOT EXISTS workspaces_editor_idx ON workspaces (editor_account_id);
 ALTER TABLE reviews ADD COLUMN IF NOT EXISTS is_sample boolean NOT NULL DEFAULT false;
 ALTER TABLE editor_decisions ADD COLUMN IF NOT EXISTS editor_account_id uuid REFERENCES editor_accounts (id);
+
+CREATE INDEX IF NOT EXISTS audit_events_actor_idx ON audit_events (actor, id DESC);
+CREATE INDEX IF NOT EXISTS audit_events_editor_target_idx
+    ON audit_events (('editor:' || (details->>'editor_id')), id DESC);

@@ -23,6 +23,13 @@ type AuditAction = Literal[
     "injection_detected",
     "admin_login",
     "limit_hit",
+    "editor_invited",
+    "editor_disabled",
+    "editor_login",
+    "editor_login_failed",
+    "editor_logout",
+    "password_set",
+    "password_reset_requested",
 ]
 
 
@@ -55,6 +62,7 @@ class AuditEvent:
     version: int | None
     details: dict[str, str | int]
     ip_hash: str | None
+    actor_label: str
 
 
 async def append_event(
@@ -96,7 +104,13 @@ class AuditRepository:
             )
 
     async def list_events(
-        self, *, action: AuditAction | None, review_id: UUID | None, limit: int, before: int | None
+        self,
+        *,
+        action: AuditAction | None,
+        review_id: UUID | None,
+        limit: int,
+        before: int | None,
+        actor: str | None = None,
     ) -> list[AuditEvent]:
         async with (
             await AsyncConnection.connect(self._database_url, connect_timeout=5) as conn,
@@ -104,13 +118,31 @@ class AuditRepository:
         ):
             await cursor.execute(
                 """
-                SELECT id, at, actor, action, review_id, version, details, ip_hash
-                FROM audit_events
-                WHERE (%s::text IS NULL OR action = %s)
-                  AND (%s::uuid IS NULL OR review_id = %s)
-                  AND (%s::bigint IS NULL OR id < %s)
-                ORDER BY id DESC LIMIT %s
+                WITH page AS (
+                    SELECT id, at, actor, action, review_id, version, details, ip_hash
+                    FROM audit_events
+                    WHERE (%s::text IS NULL OR action = %s)
+                      AND (%s::uuid IS NULL OR review_id = %s)
+                      AND (%s::bigint IS NULL OR id < %s)
+                      AND (%s::text IS NULL OR actor = %s
+                          OR ('editor:' || (details->>'editor_id')) = %s)
+                    ORDER BY id DESC LIMIT %s
+                )
+                SELECT page.*, COALESCE(editor.email, CASE page.actor
+                    WHEN 'admin' THEN 'Admin'
+                    WHEN 'worker' THEN 'Worker'
+                    WHEN 'mcp' THEN 'MCP'
+                    WHEN 'local' THEN 'Local'
+                    WHEN 'visitor' THEN 'Guest'
+                    ELSE CASE WHEN page.actor LIKE 'editor:%%' THEN 'Editor'
+                        ELSE 'Guest · ' || left(page.actor, 8) END
+                    END) AS actor_label
+                FROM page LEFT JOIN editor_accounts editor
+                    ON editor.id = CASE WHEN page.actor
+                        ~ '^editor:[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
+                        THEN substring(page.actor FROM 8)::uuid END
+                ORDER BY page.id DESC
                 """,
-                (action, action, review_id, review_id, before, before, limit),
+                (action, action, review_id, review_id, before, before, actor, actor, actor, limit),
             )
             return await cursor.fetchall()

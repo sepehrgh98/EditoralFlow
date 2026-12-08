@@ -128,6 +128,7 @@ async def login(
     encoded = credentials[1] if credentials else _DUMMY_HASH
     valid = await asyncio.to_thread(valid_password, body.password, encoded)
     if credentials is None or not valid:
+        await accounts.failed_login(body.email)
         raise HTTPException(401, "Email or password is incorrect.")
     token = await accounts.login(credentials[0], encoded)
     if token is None:
