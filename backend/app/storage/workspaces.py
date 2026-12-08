@@ -77,8 +77,8 @@ class WorkspaceRepository:
                 await graph.ainvoke(None, config, durability="sync")
                 await conn.execute(
                     """
-                    INSERT INTO reviews (id, workspace_id, status, current_version)
-                    VALUES (%s, %s, 'waiting_for_editor', 1)
+                    INSERT INTO reviews (id, workspace_id, status, current_version, is_sample)
+                    VALUES (%s, %s, 'waiting_for_editor', 1, true)
                     """,
                     (review_id, workspace),
                 )
@@ -90,6 +90,23 @@ class WorkspaceRepository:
                     (review_id, article),
                 )
         return workspace, token
+
+    async def editor_workspace(self, account: UUID) -> UUID:
+        async with await AsyncConnection.connect(self._url, connect_timeout=5) as conn:
+            await conn.execute(
+                """
+                INSERT INTO workspaces (id, token_hash, expires_at, editor_account_id)
+                VALUES (%s, %s, 'infinity', %s)
+                ON CONFLICT (editor_account_id) DO NOTHING
+                """,
+                (uuid4(), hash_token(token_urlsafe(32)), account),
+            )
+            cursor = await conn.execute(
+                "SELECT id FROM workspaces WHERE editor_account_id = %s", (account,)
+            )
+            row = await cursor.fetchone()
+            assert row is not None
+            return row[0]
 
     async def mcp_workspace(self, token: str) -> UUID:
         """A bearer credential has its own scope and cannot see browser workspaces."""

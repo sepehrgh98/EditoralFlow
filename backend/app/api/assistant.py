@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 
 from app.api.deps import get_review_repository
 from app.api.errors import llm_errors_as_http
-from app.api.workspace import DemoLimitDependency
+from app.api.workspace import DemoLimitDependency, require_editor
 from app.llm.context import call_context
 from app.models.assistant import AssistantExchange, AssistantQuestion
 from app.security.workspaces import workspace_id
@@ -57,6 +57,7 @@ async def assistant_question(
     repository: Annotated[AssistantRepository, Depends(get_assistant_repository)],
     limits: DemoLimitDependency,
 ) -> AssistantExchange:
+    require_editor()
     if limits is not None:
         await limits.assistant(workspace_id(), review_id)
     history = await repository.list_messages(review_id)

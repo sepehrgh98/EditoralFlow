@@ -38,11 +38,23 @@ async def test_two_workspaces_and_admin_have_distinct_access(database_url: str) 
         assert sample["status"] == "waiting_for_editor"
         assert sample["results"]["grammar_result"]["issues"]
         first_cookie = client.cookies[WORKSPACE_COOKIE]
-        created = client.post("/reviews", json={"article": "A private visitor draft."})
-        assert created.status_code == 202
-        own_id = created.json()["id"]
-        assert client.get(f"/reviews/{own_id}").status_code == 200
-        first_ids.add(own_id)
+        assert (
+            client.post("/reviews", json={"article": "A private visitor draft."}).status_code == 403
+        )
+        assert client.post("/review", json={"article": "A quick check."}).status_code == 403
+        assert (
+            client.post(
+                f"/reviews/{first_id}/assistant", json={"question": "What changed?"}
+            ).status_code
+            == 403
+        )
+        assert (
+            client.post(
+                f"/reviews/{first_id}/decision",
+                json={"editor_name": "Guest", "action": "send_back", "notes": "Fix it."},
+            ).status_code
+            == 403
+        )
 
         client.cookies.clear()
         second = client.get("/reviews").json()
@@ -50,7 +62,6 @@ async def test_two_workspaces_and_admin_have_distinct_access(database_url: str) 
         second_ids = {row["id"] for row in second}
         assert first_ids.isdisjoint(second_ids)
         assert client.get(f"/reviews/{first_id}").status_code == 404
-        assert client.get(f"/reviews/{own_id}").status_code == 404
         assert client.get(f"/reviews/{first_id}/assistant").status_code == 404
         body = {"editor_name": "Editor", "action": "approve"}
         assert client.post(f"/reviews/{first_id}/decision", json=body).status_code == 404
@@ -65,8 +76,6 @@ async def test_two_workspaces_and_admin_have_distinct_access(database_url: str) 
         assert client.get("/metrics/summary").status_code == 200
         log = client.get("/audit", params={"action": "admin_login"}).json()
         assert [row["actor"] for row in log] == ["admin"]
-        [created_event] = client.get("/audit", params={"review_id": own_id}).json()
-        assert created_event["actor"] not in {"local", "admin", "visitor"}
         assert client.delete("/workspace/admin").status_code == 200
         assert (
             client.get("/audit", headers={"Cookie": f"{ADMIN_COOKIE}={admin_cookie}"}).status_code

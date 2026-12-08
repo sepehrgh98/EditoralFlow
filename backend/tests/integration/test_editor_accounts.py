@@ -1,14 +1,18 @@
 from email.message import EmailMessage
 from typing import Self
+from uuid import UUID
 
 import pytest
 from fastapi.testclient import TestClient
+from psycopg import AsyncConnection
 from pydantic import SecretStr
 
 from app.api.editor_accounts import EDITOR_COOKIE
 from app.main import create_app
 from app.security.workspaces import hash_password
 from app.services import editor_mail
+from app.storage.editor_accounts import EditorAccounts
+from app.storage.reviews import ReviewRepository
 from tests.fakes import FakeLLM
 from tests.test_api import make_settings
 
@@ -97,3 +101,73 @@ async def test_editor_invite_password_reset_and_disable(
                 ).json()
                 is None
             )
+
+
+async def test_editor_workspace_identity_is_durable_and_private(database_url: str) -> None:
+    password = "synthetic editor password"
+    settings = make_settings().model_copy(
+        update={
+            "database_url": SecretStr(database_url),
+            "demo_mode": True,
+            "admin_logins_per_minute": 30,
+            "admin_password_hash": SecretStr(hash_password("test administrator")),
+        }
+    )
+    app = create_app(settings, FakeLLM())
+    one = {"email": "first@example.test", "password": password}
+    two = {"email": "second@example.test", "password": password}
+    with TestClient(app, base_url="https://testserver") as client:
+        accounts = EditorAccounts(database_url)
+        for body in (one, two):
+            token = await accounts.link(body["email"], invite=True)
+            assert token is not None and await accounts.set_password(token, hash_password(password))
+        sample = client.get("/reviews").json()[0]["id"]
+        assert client.post("/editor/login", json=one).is_success
+        assert client.get("/reviews").json() == []
+        created = client.post("/reviews", json={"article": "Only the first editor can see this."})
+        assert created.status_code == 202
+        identifier = UUID(created.json()["id"])
+        assert await ReviewRepository(database_url).transition(
+            identifier, expected="queued", status="waiting_for_editor"
+        )
+        assert client.post(f"/reviews/{identifier}/decision", json={"action": "approve"}).is_success
+        assert client.get(f"/reviews/{sample}").status_code == 404
+
+        client.cookies.clear()
+        assert client.post("/editor/login", json=two).is_success
+        assert client.get("/reviews").json() == []
+        for path in (
+            f"/reviews/{identifier}",
+            f"/reviews/{identifier}/assistant",
+            f"/metrics/reviews?review_id={identifier}",
+        ):
+            assert client.get(path).status_code == 404
+        assert (
+            client.post(
+                f"/reviews/{identifier}/decision",
+                json={"action": "reject", "reason": "Test"},
+            ).status_code
+            == 404
+        )
+
+        client.cookies.clear()
+        assert client.post("/editor/login", json=one).is_success
+        [item] = client.get("/reviews").json()
+        assert item["id"] == str(identifier)
+        [decision] = client.get(f"/reviews/{identifier}").json()["decisions"]
+        assert decision["editor_name"] == one["email"]
+        assert client.post("/workspace/admin", json={"password": "test administrator"}).is_success
+        assert client.get(f"/reviews/{sample}").status_code == 200
+        assert client.get("/editor/session").json() is None
+        assert client.post("/editor/login", json=two).is_success
+        assert client.get("/metrics/summary").status_code == 403
+
+    async with await AsyncConnection.connect(database_url) as conn:
+        result = await conn.execute(
+            """
+            SELECT a.email FROM editor_decisions d
+            JOIN editor_accounts a ON a.id = d.editor_account_id WHERE d.review_id = %s
+            """,
+            (identifier,),
+        )
+        assert await result.fetchone() == (one["email"],)

@@ -24,8 +24,8 @@ A cookie-only visitor workspace lets people try EditoralFlow, but it does not id
 
 Use invite-only editor accounts with email and password sign-in. Send expiring, single-use links for setup and reset. Store scrypt password hashes and digests of session and link tokens. Revoke sessions on password reset and account disable. Keep the existing administrator account separate.
 
-Editor workspaces, verified attribution on review decisions, and the editor dashboard land in the following two commits. Guests will remain able to try prepared samples.
+Editor accounts have durable workspaces, and decisions are attributed to the verified editor. The editor dashboard lands in the next commit. Guests will remain able to try prepared samples.
 
 ## Consequences
 
-The service needs SMTP configuration and a trusted frontend URL. Anonymous guest reviews stay in their original workspace. The account commit adds authentication endpoints and admin account controls before review ownership uses editor identity.
+The service needs SMTP configuration and a trusted frontend URL. Anonymous guest reviews stay in their original workspace. Review access uses editor identity in demo mode.

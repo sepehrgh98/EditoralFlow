@@ -17,12 +17,14 @@ from app.api.deps import get_settings_from_app
 from app.core.config import Settings
 from app.security.audit import attribution
 from app.security.limits import DemoLimits, LimitHit
-from app.security.workspaces import WorkspaceScope, valid_password, workspace_scope
+from app.security.workspaces import WorkspaceScope, guest, valid_password, workspace_scope
+from app.storage.editor_accounts import EditorAccounts
 from app.storage.workspaces import ADMIN_TTL_SECONDS, WorkspaceRepository
 
 router = APIRouter(prefix="/workspace", tags=["workspace"])
 WORKSPACE_COOKIE = "editoralflow_workspace"
 ADMIN_COOKIE = "editoralflow_admin"
+EDITOR_COOKIE = "editoralflow_editor"
 logger = logging.getLogger(__name__)
 
 
@@ -78,11 +80,16 @@ async def demo_request(request: Request, call_next: RequestResponseEndpoint) -> 
                 headers={"WWW-Authenticate": "Bearer"},
             )
     admin = not mcp and await repository.is_admin(request.cookies.get(ADMIN_COOKIE))
-    workspace_id = (
-        await repository.mcp_workspace(expected)
-        if mcp
-        else await repository.active_workspace(request.cookies.get(WORKSPACE_COOKIE))
-    )
+    editor = None
+    if not (mcp or admin) and (token := request.cookies.get(EDITOR_COOKIE)):
+        assert settings.database_url is not None
+        editor = await EditorAccounts(settings.database_url.get_secret_value()).session(token)
+    if mcp:
+        workspace_id = await repository.mcp_workspace(expected)
+    elif editor:
+        workspace_id = await repository.editor_workspace(editor[0])
+    else:
+        workspace_id = await repository.active_workspace(request.cookies.get(WORKSPACE_COOKIE))
     new_token = None
     if workspace_id is None and request.method == "GET" and path in {"/workspace", "/reviews"}:
         try:
@@ -90,9 +97,21 @@ async def demo_request(request: Request, call_next: RequestResponseEndpoint) -> 
         except LimitHit as hit:
             return await limit_response(request, hit)
         workspace_id, new_token = await repository.create(request.app.state.editorial_graph)
-    scope = workspace_scope.set(WorkspaceScope(workspace_id, admin))
+    scope = workspace_scope.set(
+        WorkspaceScope(
+            workspace_id, admin, editor[0] if editor else None, editor[1] if editor else None
+        )
+    )
     current = attribution.get()
-    actor = "admin" if admin else str(workspace_id) if workspace_id else "visitor"
+    actor = (
+        "admin"
+        if admin
+        else f"editor:{editor[0]}"
+        if editor
+        else str(workspace_id)
+        if workspace_id
+        else "visitor"
+    )
     audit = attribution.set(type(current)(actor=actor, ip_hash=current.ip_hash))
     try:
         if is_write and not mcp:
@@ -149,10 +168,21 @@ def require_admin(settings: Settings) -> None:
         raise HTTPException(403, "Admin login required.")
 
 
+def require_editor() -> None:
+    if guest():
+        raise HTTPException(403, "Sign in as an editor to use this feature.")
+
+
 @router.get("")
-async def session(settings: Annotated[Settings, Depends(get_settings_from_app)]) -> dict[str, bool]:
+async def session(
+    settings: Annotated[Settings, Depends(get_settings_from_app)],
+) -> dict[str, bool | str | None]:
     scope = workspace_scope.get()
-    return {"demo": settings.demo_mode, "admin": bool(scope and scope.admin)}
+    return {
+        "demo": settings.demo_mode,
+        "admin": bool(scope and scope.admin),
+        "editorEmail": scope.editor_email if scope else None,
+    }
 
 
 @router.post("/admin")
@@ -169,6 +199,11 @@ async def login(
         raise HTTPException(401, "Incorrect password.")
     repository: WorkspaceRepository = request.app.state.workspaces
     token = await repository.admin_login()
+    assert settings.database_url is not None
+    await EditorAccounts(settings.database_url.get_secret_value()).logout(
+        request.cookies.get(EDITOR_COOKIE)
+    )
+    response.delete_cookie(EDITOR_COOKIE, secure=settings.demo_secure_cookies, httponly=True)
     set_cookie(response, ADMIN_COOKIE, token, ADMIN_TTL_SECONDS, settings)
     return {"admin": True}
 

@@ -11,7 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field, field_validator
 
 from app.api.deps import get_settings_from_app
-from app.api.workspace import require_admin, set_cookie
+from app.api.workspace import ADMIN_COOKIE, EDITOR_COOKIE, require_admin, set_cookie
 from app.core.config import Settings
 from app.security.workspaces import hash_password, valid_password
 from app.services.editor_mail import send_password_link
@@ -19,7 +19,6 @@ from app.storage.editor_accounts import SESSION_SECONDS, EditorAccounts
 
 router = APIRouter(prefix="/editor", tags=["editor accounts"])
 logger = logging.getLogger(__name__)
-EDITOR_COOKIE = "editoralflow_editor"
 _DUMMY_HASH = "00" * 16 + "$" + "00" * 32
 
 
@@ -123,7 +122,7 @@ async def set_password(body: SetPassword, accounts: Accounts) -> dict[str, bool]
 
 @router.post("/login")
 async def login(
-    body: Login, response: Response, accounts: Accounts, settings: Config
+    body: Login, request: Request, response: Response, accounts: Accounts, settings: Config
 ) -> dict[str, bool]:
     credentials = await accounts.credentials(body.email)
     encoded = credentials[1] if credentials else _DUMMY_HASH
@@ -133,6 +132,8 @@ async def login(
     token = await accounts.login(credentials[0], encoded)
     if token is None:
         raise HTTPException(401, "Email or password is incorrect.")
+    await request.app.state.workspaces.admin_logout(request.cookies.get(ADMIN_COOKIE))
+    response.delete_cookie(ADMIN_COOKIE, secure=settings.demo_secure_cookies, httponly=True)
     set_cookie(response, EDITOR_COOKIE, token, SESSION_SECONDS, settings)
     return {"signed_in": True}
 

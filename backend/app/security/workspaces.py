@@ -12,6 +12,8 @@ from uuid import UUID
 class WorkspaceScope:
     workspace_id: UUID | None = None
     admin: bool = False
+    editor_id: UUID | None = None
+    editor_email: str | None = None
 
 
 workspace_scope: ContextVar[WorkspaceScope | None] = ContextVar("workspace_scope", default=None)
@@ -25,6 +27,11 @@ def workspace_id() -> UUID | None:
 def restricted() -> bool:
     scope = workspace_scope.get()
     return scope is not None and not scope.admin
+
+
+def guest() -> bool:
+    scope = workspace_scope.get()
+    return scope is not None and not scope.admin and scope.editor_id is None
 
 
 def hash_token(token: str) -> str:

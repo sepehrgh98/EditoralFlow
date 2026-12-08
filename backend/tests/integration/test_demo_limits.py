@@ -11,6 +11,7 @@ from pydantic import SecretStr
 
 from app.main import create_app
 from app.security.limits import DemoLimits, LimitHit
+from app.security.workspaces import hash_password
 from app.storage.reviews import ReviewRepository
 from tests.fakes import FakeLLM
 from tests.test_api import make_settings
@@ -46,10 +47,15 @@ async def test_concurrent_reviews_cannot_exceed_workspace_quota(database_url: st
 
 
 async def test_budget_stop_preserves_sample_decisions(database_url: str) -> None:
-    settings = demo_settings(database_url, demo_max_draft_words=3)
+    settings = demo_settings(
+        database_url,
+        demo_max_draft_words=3,
+        admin_password_hash=SecretStr(hash_password("test administrator")),
+    )
     llm = FakeLLM()
     with TestClient(create_app(settings, llm), base_url="https://testserver") as client:
         samples = client.get("/reviews").json()
+        assert client.post("/workspace/admin", json={"password": "test administrator"}).is_success
         long = client.post("/reviews", json={"article": "One two three four."})
         assert long.status_code == 422
         async with await AsyncConnection.connect(database_url) as conn:

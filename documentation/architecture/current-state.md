@@ -180,7 +180,7 @@ The shared LLM interface accepts a conversation and tool schemas through `genera
 
 ### Editor accounts
 
-In demo mode, the Admin page can invite and disable editors. The account API sends single-use invitation and reset links through configured SMTP, verifies email and password credentials, and issues HTTP-only editor sessions. Password changes and account disable revoke existing sessions. Review ownership still uses the visitor workspace until the follow-up scoping commit. See [ADR 0043](../decisions/0043-invite-only-editor-accounts.md).
+In demo mode, the Admin page can invite and disable editors. The account API sends single-use invitation and reset links through configured SMTP, verifies email and password credentials, and issues HTTP-only editor sessions. Password changes and account disable revoke existing sessions. Signed-in editors use durable account-owned workspaces, and review decisions record their verified account. Ownership applies to saved reviews, the assistant’s review tools and per-review metrics. Guests can view their own workspace and decide prepared samples. Creating reviews, Quick check, assistant questions and AI revisions require editor or admin access in demo mode. The editor sign-in page and dashboard are planned. See [ADR 0043](../decisions/0043-invite-only-editor-accounts.md).
 
 ### Demo admission limits
 

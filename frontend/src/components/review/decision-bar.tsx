@@ -28,6 +28,8 @@ const DONE: Record<Action, string> = {
  */
 export function DecisionBar({
   reviewId,
+  editorEmail,
+  canRevise = true,
   version,
   openCount,
   overrides,
@@ -40,6 +42,8 @@ export function DecisionBar({
   onConflict,
 }: {
   reviewId: string;
+  editorEmail?: string | null;
+  canRevise?: boolean;
   version: number;
   /** Contradicted or needs-review claims the editor has not overridden. */
   openCount: number;
@@ -57,7 +61,7 @@ export function DecisionBar({
     <TooltipProvider>
       <div className="ml-auto flex items-center gap-2">
         <Button variant="ghost" size="sm" onClick={() => onDialogChange("reject")}>Reject</Button>
-        {canSendBack ? (
+        {canRevise && (canSendBack ? (
           <Button size="sm" onClick={() => onDialogChange("send_back")}>
             Send back
             {notes.trim() && <span aria-label="notes added" className="size-1.5 rounded-full bg-running" />}
@@ -69,7 +73,7 @@ export function DecisionBar({
             </TooltipTrigger>
             <TooltipContent>Three revision rounds completed</TooltipContent>
           </Tooltip>
-        )}
+        ))}
         <Button variant="primary" size="sm" onClick={() => onDialogChange("approve")}>
           Approve
           {openCount > 0 && (
@@ -84,6 +88,7 @@ export function DecisionBar({
             key={dialog}
             action={dialog}
             reviewId={reviewId}
+            editorEmail={editorEmail}
             version={version}
             openCount={openCount}
             overrides={overrides}
@@ -106,6 +111,7 @@ export function DecisionBar({
 function DecisionDialog({
   action,
   reviewId,
+  editorEmail,
   version,
   openCount,
   overrides,
@@ -117,6 +123,7 @@ function DecisionDialog({
 }: {
   action: Action;
   reviewId: string;
+  editorEmail?: string | null;
   version: number;
   openCount: number;
   overrides: Override[];
@@ -131,7 +138,7 @@ function DecisionDialog({
   const [reason, setReason] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const editor = (savedName || name).trim();
+  const editor = (editorEmail || savedName || name).trim();
   const text = action === "reject" ? reason : notes;
   const valid = !!editor && (action === "approve" || !!text.trim());
 
@@ -140,7 +147,7 @@ function DecisionDialog({
     if (!valid || saving) return;
     setSaving(true);
     setError("");
-    if (!savedName) setEditorName(editor);
+    if (!editorEmail && !savedName) setEditorName(editor);
     const decision: DecisionRequest =
       action === "approve"
         ? { action, editor_name: editor, overrides }
@@ -209,14 +216,14 @@ function DecisionDialog({
               <Textarea id="reject-reason" autoFocus rows={4} value={reason} onChange={(event) => setReason(event.target.value)} />
             </>
           )}
-          {!savedName && (
+          {!editorEmail && !savedName && (
             <>
               <label htmlFor="decision-name" className="text-[13px] font-medium">Your name</label>
               <Input id="decision-name" autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} />
               <p className="text-xs text-muted-foreground">Saved for next time. You can change it in Settings.</p>
             </>
           )}
-          {savedName && <p className="text-xs text-muted-foreground">Recorded as {savedName}.</p>}
+          {(editorEmail || savedName) && <p className="text-xs text-muted-foreground">Recorded as {editorEmail || savedName}.</p>}
           {error && <p role="alert" className="text-sm text-danger">{error}</p>}
         </div>
 

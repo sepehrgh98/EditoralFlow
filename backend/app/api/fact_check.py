@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends
 from app.api.deps import get_fact_check_graph, get_settings_from_app
 from app.api.errors import llm_errors_as_http
 from app.api.schemas import ArticleRequest
-from app.api.workspace import DemoLimitDependency
+from app.api.workspace import DemoLimitDependency, require_editor
 from app.core.config import Settings
 from app.llm.context import call_context
 from app.models.fact_check import FactCheckResponse
@@ -23,6 +23,7 @@ async def fact_check(
     settings: Annotated[Settings, Depends(get_settings_from_app)],
     limits: DemoLimitDependency,
 ) -> FactCheckResponse:
+    require_editor()
     if limits is not None:
         limits.draft_size(body.article)
         await limits.budget()

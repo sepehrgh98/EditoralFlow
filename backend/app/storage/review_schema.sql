@@ -126,3 +126,8 @@ CREATE TABLE IF NOT EXISTS editor_sessions (
     expires_at timestamptz NOT NULL
 );
 CREATE INDEX IF NOT EXISTS editor_sessions_account_idx ON editor_sessions (account_id);
+
+ALTER TABLE workspaces ADD COLUMN IF NOT EXISTS editor_account_id uuid REFERENCES editor_accounts (id);
+CREATE UNIQUE INDEX IF NOT EXISTS workspaces_editor_idx ON workspaces (editor_account_id);
+ALTER TABLE reviews ADD COLUMN IF NOT EXISTS is_sample boolean NOT NULL DEFAULT false;
+ALTER TABLE editor_decisions ADD COLUMN IF NOT EXISTS editor_account_id uuid REFERENCES editor_accounts (id);

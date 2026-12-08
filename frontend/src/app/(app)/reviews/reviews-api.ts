@@ -84,6 +84,7 @@ export type DecisionRecord = {
   created_at: string;
 };
 export type ReviewDetail = ReviewJob & {
+  is_sample?: boolean;
   last_error?: string | null;
   version: DraftVersion;
   versions: DraftVersion[];
@@ -107,7 +108,7 @@ export type DecisionRequest = { editor_name: string } & (
   | { action: "reject"; reason: string }
 );
 
-export type WorkspaceSession = { demo: boolean; admin: boolean };
+export type WorkspaceSession = { demo: boolean; admin: boolean; editorEmail?: string | null };
 
 export const WORKSPACE_SESSION_CHANGED = "editoralflow:workspace-session-changed";
 

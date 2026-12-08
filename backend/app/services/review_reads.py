@@ -136,6 +136,7 @@ async def read_review(
         updated_at=job.updated_at,
         last_error=job.last_error if job.status == "failed" else None,
         progress=job.progress,
+        is_sample=job.is_sample,
         version=version,
         versions=versions,
         results=results,

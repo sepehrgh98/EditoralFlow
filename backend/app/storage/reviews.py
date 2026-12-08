@@ -21,7 +21,7 @@ from app.models.editor_decision import (
 )
 from app.models.progress import ReviewProgress
 from app.security.audit import AuditRepository, append_event
-from app.security.workspaces import restricted, workspace_id
+from app.security.workspaces import restricted, workspace_id, workspace_scope
 
 _SCHEMA_PATH = Path(__file__).with_name("review_schema.sql")
 # Serialize schema initialization across app instances on the same database.
@@ -42,6 +42,7 @@ class ReviewJob:
     updated_at: datetime
     last_error: str | None = field(default=None, kw_only=True)
     progress: ReviewProgress | None = field(default=None, kw_only=True)
+    is_sample: bool = field(default=False, kw_only=True)
 
 
 @dataclass(frozen=True)
@@ -114,7 +115,8 @@ class ReviewRepository:
         ):
             await cursor.execute(
                 """
-                SELECT id, status, current_version, created_at, updated_at, last_error, progress
+                SELECT id, status, current_version, created_at, updated_at, last_error, progress,
+                       is_sample
                 FROM reviews WHERE id = %s AND (NOT %s OR workspace_id = %s)
                 """,
                 (review_id, restricted(), workspace_id()),
@@ -377,11 +379,12 @@ class ReviewRepository:
                 if isinstance(decision, ApproveDecision)
                 else []
             )
+            scope = workspace_scope.get()
             await cursor.execute(
                 """
                 INSERT INTO editor_decisions
-                    (review_id, version, action, editor_name, notes, overrides)
-                VALUES (%s, %s, %s, %s, %s, %s)
+                    (review_id, version, action, editor_name, notes, overrides, editor_account_id)
+                VALUES (%s, %s, %s, %s, %s, %s, %s)
                 RETURNING id, review_id, version, action, editor_name, notes, overrides, created_at
                 """,
                 (
@@ -391,6 +394,7 @@ class ReviewRepository:
                     decision.editor_name,
                     notes,
                     Jsonb(overrides),
+                    scope.editor_id if scope else None,
                 ),
             )
             saved = await cursor.fetchone()
