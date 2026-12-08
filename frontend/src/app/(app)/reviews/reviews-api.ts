@@ -107,20 +107,24 @@ export type DecisionRequest = { editor_name: string } & (
   | { action: "reject"; reason: string }
 );
 
-let workspaceReady: Promise<unknown> | undefined;
+export type WorkspaceSession = { demo: boolean; admin: boolean };
+
+export const WORKSPACE_SESSION_CHANGED = "editoralflow:workspace-session-changed";
+
+let sessionRequest: Promise<WorkspaceSession> | undefined;
+let workspaceReady: Promise<WorkspaceSession> | undefined;
+
+export function fetchWorkspaceSession(): Promise<WorkspaceSession> {
+  sessionRequest ??= apiRequest<WorkspaceSession>("/workspace", undefined, "Couldn’t initialize the workspace.")
+    .finally(() => { sessionRequest = undefined; });
+  return sessionRequest;
+}
 
 function ensureWorkspace() {
-  workspaceReady ??= fetch(`${API}/workspace`, { credentials: "include", cache: "no-store" })
-    .then(async (response) => {
-      if (!response.ok) {
-        const error = await response.json().catch(() => null);
-        throw new Error(typeof error?.detail === "string" ? error.detail : "Couldn’t initialize the workspace.");
-      }
-    })
-    .catch((error: unknown) => {
-      workspaceReady = undefined;
-      throw error;
-    });
+  workspaceReady ??= fetchWorkspaceSession().catch((error: unknown) => {
+    workspaceReady = undefined;
+    throw error;
+  });
   return workspaceReady;
 }
 

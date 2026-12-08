@@ -3,18 +3,22 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
-import { apiRequest, jsonPost } from "@/app/(app)/reviews/reviews-api";
+import {
+  apiRequest, fetchWorkspaceSession, jsonPost, WORKSPACE_SESSION_CHANGED, type WorkspaceSession,
+} from "@/app/(app)/reviews/reviews-api";
 import { Button } from "@/components/ui/button";
 
 export default function AdminPage() {
-  const [session, setSession] = useState<{ demo: boolean; admin: boolean }>();
+  const [session, setSession] = useState<WorkspaceSession>();
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
-    apiRequest<{ demo: boolean; admin: boolean }>("/workspace", { signal: controller.signal })
-      .then(setSession)
+    fetchWorkspaceSession()
+      .then((value) => {
+        if (!controller.signal.aborted) setSession(value);
+      })
       .catch((failure: Error) => {
         if (!controller.signal.aborted) setError(failure.message);
       });
@@ -35,6 +39,7 @@ export default function AdminPage() {
             try {
               await apiRequest("/workspace/admin", { method: "DELETE" });
               setSession({ demo: true, admin: false });
+              window.dispatchEvent(new Event(WORKSPACE_SESSION_CHANGED));
             } catch (failure) {
               setError(failure instanceof Error ? failure.message : "Couldn’t log out.");
             } finally {
@@ -54,6 +59,7 @@ export default function AdminPage() {
             await apiRequest("/workspace/admin", jsonPost({ password }));
             form.reset();
             setSession({ demo: true, admin: true });
+            window.dispatchEvent(new Event(WORKSPACE_SESSION_CHANGED));
           } catch (failure) {
             setError(failure instanceof Error ? failure.message : "Couldn’t log in.");
           } finally {

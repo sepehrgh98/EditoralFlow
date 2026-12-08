@@ -176,7 +176,7 @@ The shared LLM interface accepts a conversation and tool schemas through `genera
 
 ### Demo workspaces
 
-`DEMO_MODE=true` uses a Postgres-backed workspace cookie to scope saved reviews, editor decisions, assistant tools and per-review metrics. The browser receives two prepared sample reviews. Expiry clears workspace-owned content and checkpoints. A separate admin cookie grants access to all reviews, aggregate metrics and the Audit tab. Local mode retains its existing workflow. Setup, cookie and password hashing details are in the [Phase 7 plan](../phases/phase-7-production-hardening.md#demo-workspace-configuration).
+`DEMO_MODE=true` uses a Postgres-backed workspace cookie to scope saved reviews, editor decisions, assistant tools and per-review metrics. The browser receives two prepared sample reviews. Expiry clears workspace-owned content and checkpoints. The demo sidebar has an **Admin sign in** link above **Settings**. A separate admin cookie grants access to all reviews, aggregate metrics and the Audit tab. Local mode retains its existing workflow. Setup, cookie and password hashing details are in the [Phase 7 plan](../phases/phase-7-production-hardening.md#demo-workspace-configuration).
 
 ### Demo admission limits
 
