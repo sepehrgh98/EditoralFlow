@@ -1,8 +1,8 @@
 ---
 title: Connect Claude Code and Claude Desktop to EditoralFlow
-summary: Set up the local MCP server over Streamable HTTP or stdio and verify a cited verdict.
+summary: Set up the local MCP server, verify a cited verdict, or run the synthetic Phase 8 mailbox fixture.
 status: guide
-updated: 2026-12-05
+updated: 2026-12-07
 ---
 
 # Connect a Claude client to EditoralFlow
@@ -66,3 +66,23 @@ The client and server exchange JSON-RPC 2.0 messages. The client first calls `in
 - **Paper lookup or fact-check is unavailable.** Run `make data` and restart the backend or Claude Desktop. HTTP users can check `http://127.0.0.1:8000/health` for `fact_check: ready`.
 - **Fact-check reaches the server but the model call fails.** Check that `ollama list` shows the configured models and that Ollama is running.
 - **Saved review reads are unavailable.** Set `DATABASE_URL` in `backend/.env` to a reachable Postgres database and restart the server. Stdio can read from the same database. The separate review worker processes queued reviews. Run `make worker` for native development or `make start` for Compose.
+
+
+## Local Phase 8 mailbox fixture
+
+From `backend/`, start the synthetic MCP server on loopback:
+
+```sh
+uv run python -m tests.fixtures.mcp_mailbox --oauth
+```
+
+The fixture URL is `http://127.0.0.1:8765/mcp`. OAuth authorizes a synthetic account and keeps credentials in memory. Sending a message only appends to the fixture outbox. Omit `--oauth` for unauthenticated local HTTP, or use `--stdio` for local stdio.
+
+To reproduce the Phase 8 baseline, start local Ollama with `qwen3:14b` installed and run:
+
+```sh
+DEMO_MODE=false LLM_PROVIDER=ollama OLLAMA_HOST=http://127.0.0.1:11434 \
+  OLLAMA_STRONG_MODEL=qwen3:14b uv run python -m evals run connectors
+```
+
+The eval starts its own in-process fixture and saves a local scorecard. See the [Phase 8 baseline](phases/phase-8-connectors.md#connector-baseline).

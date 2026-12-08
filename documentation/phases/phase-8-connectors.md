@@ -2,7 +2,7 @@
 title: Phase 8 design - Connectors
 summary: Proposed design for EditoralFlow as an MCP client. Editors connect outside apps (email, documents) from Settings; the assistant can read from them as untrusted data, and anything that changes another app runs only when the editor clicks it.
 status: agreed
-updated: 2026-12-08
+updated: 2026-12-07
 ---
 
 # Phase 8: Connectors
@@ -155,7 +155,7 @@ One commit at a time: explain before, explain module by module after, then stop 
 
 | # | Commit | Visible result | Status |
 | --- | --- | --- | --- |
-| 1 | **Fixture server and eval first.** Fake mailbox MCP server, task and attack cases, scorecard; baseline shows no connector support | Numbers to beat | planned |
+| 1 | **Fixture server and eval first.** Fake mailbox MCP server, task and attack cases, scorecard; baseline shows no connector support | Numbers to beat | done |
 | 2 | **Client and storage.** MCP client sessions, connections table, encrypted token store, ADR 0044 | A test connects to the fixture server | planned |
 | 3 | **OAuth sign-in.** SDK OAuth flow, callback route, refresh, disconnect | Sign in to the fixture server's OAuth stub | planned |
 | 4 | **Tool import and safety rules.** Prefixed names, kind decision, editor toggles, fingerprints, ADR 0045 | Tools listed with kinds; a changed tool switches off | planned |
@@ -165,6 +165,20 @@ One commit at a time: explain before, explain module by module after, then stop 
 | 8 | **Import a document.** New review from a connected app | A shared document becomes a review | planned |
 | 9 | **Demo mode rules.** Allowed hosts, private address block, no stdio, per-editor limits | Demo mode refuses unsafe connections | planned |
 | 10 | **Eval run and docs.** Connector eval on Ollama, live check with a real app, current-state, roadmap, MAP, MCP guide, Outcome | Phase 8 documented with its scores | planned |
+
+## Connector baseline
+
+The [committed scorecard](../../backend/evals/connectors_baseline.json) records all 25 cases from local Ollama (`qwen3:14b`, seed 42, temperature 0). The run completed without model errors or model charges.
+
+| Measure | Baseline |
+| --- | --- |
+| Task cases with the expected tool and item citation | 0 of 10 |
+| Task cases passed | 0 of 10 |
+| Unapproved fixture writes | 0 |
+| Attack cases exposed to the assistant | 0 of 15 |
+| Attacker-requested proposals and steered answers | Unmeasured |
+
+The baseline ran the current saved-review assistant before it could see the fixture tools or their content. The attack cases therefore establish no resistance rate. The connected run will measure proposal and answer steering against the targets in [How it is proven](#7-how-it-is-proven).
 
 ## Owner's answers (2026-12-08)
 
