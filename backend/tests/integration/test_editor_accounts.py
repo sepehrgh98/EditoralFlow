@@ -147,7 +147,9 @@ async def test_editor_workspace_identity_is_durable_and_private(database_url: st
         for body in (one, two):
             token = await accounts.link(body["email"], invite=True)
             assert token is not None and await accounts.set_password(token, hash_password(password))
-        sample = client.get("/reviews").json()[0]["id"]
+        guest_reviews = client.get("/reviews").json()
+        assert all("owner_label" not in review for review in guest_reviews)
+        sample = guest_reviews[0]["id"]
         assert client.post("/editor/login", json=one).is_success
         assert client.get("/reviews").json() == []
         created = client.post("/reviews", json={"article": "Only the first editor can see this."})
@@ -180,11 +182,23 @@ async def test_editor_workspace_identity_is_durable_and_private(database_url: st
         assert client.post("/editor/login", json=one).is_success
         [item] = client.get("/reviews").json()
         assert item["id"] == str(identifier)
+        assert "owner_label" not in item
         [decision] = client.get(f"/reviews/{identifier}").json()["decisions"]
         assert decision["editor_name"] == one["email"]
         assert client.post("/workspace/admin", json={"password": "test administrator"}).is_success
         assert client.get(f"/reviews/{sample}").status_code == 200
         assert client.get("/editor/session").json() is None
+        owners = {review["id"]: review["owner_label"] for review in client.get("/reviews").json()}
+        assert owners[sample] == "Guest"
+        assert owners[str(identifier)] == one["email"]
+        first, second = client.get("/editor/accounts").json()
+        assert first["email"] == one["email"]
+        assert first["created_at"]
+        assert first["last_sign_in"]
+        assert first["last_active"] >= first["last_sign_in"]
+        assert (first["reviews_submitted"], first["decisions_made"]) == (1, 1)
+        assert second["email"] == two["email"]
+        assert (second["reviews_submitted"], second["decisions_made"]) == (0, 0)
         assert client.post("/editor/login", json=two).is_success
         assert client.get("/metrics/summary").status_code == 403
 

@@ -23,6 +23,7 @@ const TABS: { id: Tab; label: string; statuses: Status[] | null }[] = [
 
 const ACTIVE: Status[] = ["queued", "running", "revising"];
 const POLL_MS = 3000;
+const OWNER_COLUMNS = "md:grid-cols-[minmax(0,1fr)_minmax(7rem,12rem)_9rem_8rem_6rem]";
 
 /** Inbox (`view="inbox"`) and All reviews (`view="all"`) share this list (Phase 6.5). */
 export function ReviewList({ view }: { view: "inbox" | "all" }) {
@@ -30,6 +31,7 @@ export function ReviewList({ view }: { view: "inbox" | "all" }) {
   const [query, setQuery] = useState("");
   const { jobs, error, reload } = useReviews();
 
+  const showOwners = jobs?.some((job) => job.owner_label !== undefined) ?? false;
   const waiting = jobs?.filter((job) => job.status === "waiting_for_editor").length ?? 0;
   const visible = useMemo(() => {
     const statuses = TABS.find((item) => item.id === tab)!.statuses;
@@ -94,20 +96,27 @@ export function ReviewList({ view }: { view: "inbox" | "all" }) {
       ) : visible.length === 0 ? (
         <EmptyState hasAny={jobs.length > 0} searching={!!query.trim()} tab={tab} />
       ) : (
-        <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface">
-          {visible.map((job) => (
-            <li key={job.id}>
-              <ReviewRow job={job} />
-            </li>
-          ))}
-        </ul>
+        <div>
+          {showOwners && (
+            <div className={cn("hidden gap-x-6 border border-transparent px-5 pb-2 text-xs text-muted-foreground md:grid", OWNER_COLUMNS)}>
+              <span className="col-start-2">Owner</span>
+            </div>
+          )}
+          <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface">
+            {visible.map((job) => (
+              <li key={job.id}>
+                <ReviewRow job={job} showOwner={showOwners} />
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </main>
   );
 }
 
 /** One review in a list; also used by My Dashboard. */
-export function ReviewRow({ job }: { job: ReviewJob }) {
+export function ReviewRow({ job, showOwner = false }: { job: ReviewJob; showOwner?: boolean }) {
   const needsYou = job.status === "waiting_for_editor";
   const active = ACTIVE.includes(job.status);
   const slowest = active
@@ -119,14 +128,21 @@ export function ReviewRow({ job }: { job: ReviewJob }) {
     <Link
       href={`/reviews/${job.id}`}
       className={cn(
-        "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-2 px-5 py-4 hover:bg-muted/60 md:grid-cols-[minmax(0,1fr)_11rem_8rem_6rem]",
+        "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-2 px-5 py-4 hover:bg-muted/60 ",
+        showOwner ? OWNER_COLUMNS : "md:grid-cols-[minmax(0,1fr)_11rem_8rem_6rem]",
         needsYou && "bg-review-bg/40",
       )}
     >
       <span className="min-w-0">
         <span className="block truncate font-semibold">{titleOf(job)}</span>
+        {showOwner && <span className="block truncate text-xs text-muted-foreground md:hidden">Owner · {job.owner_label}</span>}
         {slowest && <span className="block truncate text-xs text-muted-foreground md:hidden">{slowest.label}</span>}
       </span>
+      {showOwner && (
+        <span className="hidden truncate text-sm text-muted-foreground md:block" title={job.owner_label}>
+          {job.owner_label}
+        </span>
+      )}
       <span className="hidden md:block">
         {slowest ? (
           <span className="block text-xs text-running">{slowest.label}</span>

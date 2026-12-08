@@ -1,8 +1,10 @@
 """Read saved reviews for the API and shared tools."""
 
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Annotated, Protocol
 from uuid import UUID
+
+from pydantic import Field
 
 from app.models.editor_decision import RecordedDecision
 from app.models.review import EditorialReviewResponse, ReviewResponse
@@ -50,6 +52,7 @@ class ReviewFindings:
 class ReviewSummary(ReviewListItem):
     title: str
     findings: ReviewFindings | None
+    owner_label: Annotated[str | None, Field(exclude_if=lambda value: value is None)] = None
 
 
 def count_findings(
@@ -98,6 +101,7 @@ async def list_review_summaries(
                 progress=row.progress,
                 title=derive_title(row.head),
                 findings=count_findings(results),
+                owner_label=row.owner_label,
             )
         )
     return summaries

@@ -27,7 +27,7 @@ export default function AdminPage() {
   }, []);
 
   return (
-    <main className="mx-auto w-full max-w-md px-5 py-10">
+    <main className={`mx-auto w-full px-5 py-10 ${session?.admin ? "max-w-7xl" : "max-w-md"}`}>
       <h1 className="mb-5 text-2xl font-semibold">Admin</h1>
       {error && <p role="alert" className="mb-4 text-sm text-contradicted">{error}</p>}
       {session?.demo === false && <p>Admin login is available in demo mode.</p>}

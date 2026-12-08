@@ -18,6 +18,7 @@ export type ReviewJob = {
   progress?: Partial<Record<ReviewStage, SectionProgress>> | null;
   /** Derived by the list endpoint (ADR 0035); absent on single-review responses. */
   title?: string;
+  owner_label?: string;
   /** Finding counts once results exist, otherwise null (ADR 0035). */
   findings?: Findings | null;
 };

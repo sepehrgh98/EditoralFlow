@@ -1,14 +1,30 @@
 """Editor credentials and one-time links in Postgres."""
 
+from dataclasses import dataclass
+from datetime import datetime
 from secrets import token_urlsafe
+from typing import Literal
 from uuid import UUID, uuid4
 
 from psycopg import AsyncConnection
+from psycopg.rows import class_row
 
 from app.security.audit import append_event
 from app.security.workspaces import hash_token
 
 SESSION_SECONDS = 8 * 3600
+
+
+@dataclass(frozen=True)
+class EditorOverview:
+    id: UUID
+    email: str
+    status: Literal["invited", "active", "disabled"]
+    created_at: datetime
+    last_sign_in: datetime | None
+    last_active: datetime | None
+    reviews_submitted: int
+    decisions_made: int
 
 
 class EditorAccounts:
@@ -150,16 +166,36 @@ class EditorAccounts:
                 if row is not None:
                     await append_event(conn, "editor_logout", actor=f"editor:{row[0]}")
 
-    async def list(self) -> list[tuple[UUID, str, str]]:
-        async with await AsyncConnection.connect(self._url, connect_timeout=5) as conn:
-            cursor = await conn.execute(
+    async def list(self) -> list[EditorOverview]:
+        async with (
+            await AsyncConnection.connect(self._url, connect_timeout=5) as conn,
+            conn.cursor(row_factory=class_row(EditorOverview)) as cursor,
+        ):
+            await cursor.execute(
                 """
-                SELECT id, email, CASE WHEN disabled THEN 'disabled'
-                    WHEN password_hash IS NULL THEN 'invited' ELSE 'active' END
-                FROM editor_accounts ORDER BY email
+                SELECT a.id, a.email, CASE WHEN a.disabled THEN 'disabled'
+                    WHEN a.password_hash IS NULL THEN 'invited' ELSE 'active' END AS status,
+                    a.created_at, activity.last_sign_in, activity.last_active,
+                    submissions.reviews_submitted, decisions.decisions_made
+                FROM editor_accounts a
+                LEFT JOIN workspaces w ON w.editor_account_id = a.id
+                CROSS JOIN LATERAL (
+                    SELECT max(at) FILTER (WHERE action = 'editor_login') AS last_sign_in,
+                           max(at) FILTER (WHERE action <> 'editor_login_failed') AS last_active
+                    FROM audit_events WHERE actor = 'editor:' || a.id::text
+                ) activity
+                CROSS JOIN LATERAL (
+                    SELECT count(*) AS reviews_submitted FROM reviews
+                    WHERE workspace_id = w.id AND NOT is_sample
+                ) submissions
+                CROSS JOIN LATERAL (
+                    SELECT count(*) AS decisions_made FROM editor_decisions
+                    WHERE editor_account_id = a.id
+                ) decisions
+                ORDER BY a.email
                 """
             )
-            return [(row[0], row[1], row[2]) for row in await cursor.fetchall()]
+            return await cursor.fetchall()
 
     async def disable(self, account: UUID) -> bool:
         async with await AsyncConnection.connect(self._url, connect_timeout=5) as conn:

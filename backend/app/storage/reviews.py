@@ -55,6 +55,7 @@ class ReviewListHead(ReviewListItem):
     """A list row plus the start of the current draft, unflattened, for deriving a title."""
 
     head: str
+    owner_label: str | None = field(default=None, kw_only=True)
 
 
 @dataclass(frozen=True)
@@ -324,6 +325,8 @@ class ReviewRepository:
 
     async def list_review_heads(self) -> list[ReviewListHead]:
         """Same rows and order as `list_reviews`, with the draft's first 400 characters."""
+        scope = workspace_scope.get()
+        include_owner = bool(scope and scope.admin)
         async with (
             await AsyncConnection.connect(self._database_url, connect_timeout=5) as conn,
             conn.cursor(row_factory=class_row(ReviewListHead)) as cursor,
@@ -332,13 +335,16 @@ class ReviewRepository:
                 """
                 SELECT r.id, r.status, r.current_version, r.created_at, r.updated_at, r.progress,
                        left(trim(regexp_replace(v.text, '[[:space:]]+', ' ', 'g')), 160) AS preview,
-                       left(v.text, 400) AS head
+                       left(v.text, 400) AS head,
+                       CASE WHEN %s THEN COALESCE(a.email, 'Guest') END AS owner_label
                 FROM reviews r
                 JOIN review_versions v ON v.review_id = r.id AND v.version = r.current_version
+                LEFT JOIN workspaces w ON %s AND w.id = r.workspace_id
+                LEFT JOIN editor_accounts a ON a.id = w.editor_account_id
                 WHERE NOT %s OR r.workspace_id = %s
                 ORDER BY r.created_at DESC, r.id DESC
                 """,
-                (restricted(), workspace_id()),
+                (include_owner, include_owner, restricted(), workspace_id()),
             )
             return await cursor.fetchall()
 

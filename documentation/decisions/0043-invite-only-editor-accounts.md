@@ -26,6 +26,10 @@ Use invite-only editor accounts with email and password sign-in. Send expiring, 
 
 Editor accounts have durable workspaces, and decisions are attributed to the verified editor. Editors sign in on their own page and land on My Dashboard, a cost-free view of their own review queue. The metrics Dashboard stays admin-only. Guests will remain able to try prepared samples.
 
+### Amendment: admin activity and ownership
+
+Demo admins can see recorded editor activity and review counts, open an editor’s filtered audit trail, and see each review’s owner in the Inbox and All reviews. The overview uses existing audit events and database records. It excludes failed sign-ins from last activity and excludes prepared samples from submission counts. For existing accounts, the invitation date is the time the schema update added that field. Editor and guest list responses omit owner data.
+
 ## Consequences
 
 The service needs SMTP configuration and a trusted frontend URL. Anonymous guest reviews stay in their original workspace. Review access uses editor identity in demo mode.

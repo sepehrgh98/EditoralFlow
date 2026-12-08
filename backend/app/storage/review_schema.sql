@@ -135,3 +135,8 @@ ALTER TABLE editor_decisions ADD COLUMN IF NOT EXISTS editor_account_id uuid REF
 CREATE INDEX IF NOT EXISTS audit_events_actor_idx ON audit_events (actor, id DESC);
 CREATE INDEX IF NOT EXISTS audit_events_editor_target_idx
     ON audit_events (('editor:' || (details->>'editor_id')), id DESC);
+
+ALTER TABLE editor_accounts ADD COLUMN IF NOT EXISTS created_at timestamptz
+    NOT NULL DEFAULT CURRENT_TIMESTAMP;
+CREATE INDEX IF NOT EXISTS editor_decisions_account_idx ON editor_decisions (editor_account_id)
+    WHERE editor_account_id IS NOT NULL;

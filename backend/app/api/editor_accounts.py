@@ -15,7 +15,7 @@ from app.api.workspace import ADMIN_COOKIE, EDITOR_COOKIE, require_admin, set_co
 from app.core.config import Settings
 from app.security.workspaces import hash_password, valid_password
 from app.services.editor_mail import send_password_link
-from app.storage.editor_accounts import SESSION_SECONDS, EditorAccounts
+from app.storage.editor_accounts import SESSION_SECONDS, EditorAccounts, EditorOverview
 
 router = APIRouter(prefix="/editor", tags=["editor accounts"])
 logger = logging.getLogger(__name__)
@@ -76,12 +76,9 @@ def require_mail(settings: Settings) -> None:
 
 
 @router.get("/accounts")
-async def list_editors(accounts: Accounts, settings: Config) -> list[Account]:
+async def list_editors(accounts: Accounts, settings: Config) -> list[EditorOverview]:
     require_admin(settings)
-    return [
-        Account.model_validate({"id": account, "email": email, "status": status})
-        for account, email, status in await accounts.list()
-    ]
+    return await accounts.list()
 
 
 @router.post("/accounts/invite", status_code=202)
