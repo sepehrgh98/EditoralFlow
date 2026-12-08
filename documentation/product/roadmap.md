@@ -2,7 +2,7 @@
 title: Roadmap
 summary: The phased plan from MVP to production, with goals, scope, gates and deferred items.
 status: agreed
-updated: 2026-12-07
+updated: 2026-12-08
 ---
 
 # Roadmap
@@ -14,7 +14,7 @@ The MVP ends at Phase 2. Each later stage starts only when the previous one pass
 | **MVP** | 0 Clean foundation · 1 Fact-check MVP · 2 Eval harness | Baseline score recorded and running in CI |
 | **Accuracy** | 3 Hybrid retrieval · 4 Self-correction | Beats the baseline on the eval |
 | **Editorial desk** | 5 Orchestration · 6 MCP server | Survives a crash and resumes |
-| **Ship and explain** | 7 Production · 8 Write-up | Public demo and results page |
+| **Ship and explain** | 7 Production · 8 Connectors · 9 Editor memory · 10 Measure · 11 Write-up | Public demo and results page |
 
 ## Phase 0: Clean foundation
 
@@ -109,25 +109,41 @@ Found in the second Phase 6.5 live test on local Ollama models. These change age
 - **Design:** [Phase 6.6](../phases/phase-6.6-answer-quality.md) (agreed 2026-12-02). Comes before Phase 7.
 - **Status:** implementation complete on `phase-6.6`. Local assistant results improved from 23/26 to 25/26. Grammar and style precision and recall stayed flat. The full SciFact comparison is deferred, and Anthropic blocked the hosted run because the configured API account had insufficient credits. See the [phase outcome](../phases/phase-6.6-answer-quality.md#outcome).
 
-## Connectors: EditoralFlow as an MCP client (future)
+## Phase 8: Connectors (EditoralFlow as an MCP client)
 
 - **Goal:** let the assistant use outside apps the editor connects, such as email, so it can find a writer's sources or draft a reply.
 - **Scope:** connect external MCP servers from Settings → Integrations → Connected apps (an empty section in Phase 6.5). EditoralFlow already serves MCP (Phase 6); here it also becomes a client.
-- **Rules:** a write action in a connected app (sending an email, for example) runs only after the editor clicks it, as with review decisions ([ADR 0030](../decisions/0030-shared-tools-layer-and-human-only-approval.md)). Content from a connected app, such as an email body, is untrusted input, so this phase waits for Phase 7's prompt-injection handling.
-- **Status:** idea, not yet designed.
+- **Rules:** a write action in a connected app (sending an email, for example) runs only after the editor clicks it, as with review decisions ([ADR 0030](../decisions/0030-shared-tools-layer-and-human-only-approval.md)). Content from a connected app, such as an email body, is untrusted input, so this phase builds on Phase 7's prompt-injection handling.
+- **Status:** next phase (owner's choice, 2026-12-08); not yet designed.
 
-## Phase 8: Write-up
+## Phase 9: Editor memory
+
+- **Goal:** the desk learns from each editor's decisions, so the same unwanted findings stop coming back.
+- **Scope:** concept #7 (three-layer memory), kept small. Short-term memory is the review's own state and chat history, which already exist. Long-term memory stores each editor's overrides and rejected findings, such as "always rejects STYLE-012 on headlines". Retrieved memory feeds the relevant preferences into later reviews and the assistant, with a visible "based on your past decisions" note and a way to forget a preference.
+- **Measured by:** the override export from Phase 5. On held-out reviews, the share of findings the editor overrides or dismisses should drop, while planted real errors are still found.
+- **Rules:** memory never makes a decision. It only changes what is shown and how it is ranked, and the editor can see and delete what is remembered.
+- **Status:** idea (owner's choice, 2026-12-08); not yet designed.
+
+## Phase 10: Measure
+
+- **Goal:** fill in the numbers that earlier phases deferred, so the write-up can report real results.
+- **Scope:** the Phase 3 Claude verdict comparison; the Phase 4 dev-100 runs, accuracy versus coverage curve and default cutoff; the Phase 6.6 full SciFact before-and-after comparison and the hosted-model runs; the Phase 7a routing comparison on the hosted model if not already done.
+- **Rules:** these need paid model runs. Each run's estimated cost is shown to the owner and approved before it starts.
+- **Done when:** every deferred measurement is recorded in its phase's Outcome and the baseline files, or explicitly dropped with a reason.
+- **Status:** idea (owner's choice, 2026-12-08); not yet designed.
+
+## Phase 11: Write-up (last phase)
 
 - **Goal:** make it all readable in 10 minutes.
 - **Scope:** architecture doc with diagrams; ADRs collected; results page with benchmarks, ablations, cost per article and failure cases; 3-minute demo video.
 - **Done when:** a newcomer understands what it does, how well it works and why it is built this way.
+- **Status:** the last phase, after Phases 8 to 10 (owner's choice, 2026-12-08). Its results page uses the Phase 10 measurements.
 
 ## Deliberately deferred
 
 - **Affiliate / monetization agent** (original plan): low AI signal; unrelated to the core story.
 - **AWS migration** (original plan): only after the lean deployment works.
 - **Live web search:** harder to control and evaluate; later, as a clearly labelled fallback.
-- **Three-layer memory:** possibly later, to remember each editor's overrides, once measurable.
 - **GraphRAG:** only if multi-hop claims prove a real weakness and it beats hybrid retrieval on the eval.
 
 ## Open questions
