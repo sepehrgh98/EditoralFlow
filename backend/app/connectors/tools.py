@@ -52,6 +52,10 @@ class ConnectorTool:
         return self.enabled and self.access == "read" and self.definition_current
 
     @property
+    def allows_write(self) -> bool:
+        return self.enabled and self.access == "write" and self.definition_current
+
+    @property
     def origin(self) -> UUID:
         return self.connection_id
 
@@ -244,6 +248,35 @@ class ConnectorTools:
     ) -> types.CallToolResult:
         if not tool.allows_read:
             raise ToolDiscoveryError("This connector tool is unavailable.")
+        return await self._call_pinned(owner, tool, arguments, read=True)
+
+    async def run_approved_write(
+        self,
+        owner: UUID | None,
+        connection_id: UUID,
+        remote_name: str,
+        fingerprint: str,
+        read_only_hint: bool,
+        arguments: dict[str, JsonValue],
+    ) -> types.CallToolResult:
+        for tool in await self.list_tools(owner, connection_id):
+            if (
+                tool.remote_name == remote_name
+                and tool.fingerprint == fingerprint
+                and tool.read_only_hint == read_only_hint
+                and tool.allows_write
+            ):
+                return await self._call_pinned(owner, tool, arguments, read=False)
+        raise ToolDiscoveryError("This connector action is unavailable.")
+
+    async def _call_pinned(
+        self,
+        owner: UUID | None,
+        tool: ConnectorTool,
+        arguments: dict[str, JsonValue],
+        *,
+        read: bool,
+    ) -> types.CallToolResult:
         async with (
             timeout(REQUEST_TIMEOUT),
             self._oauth.session(owner, tool.connection_id) as session,
@@ -259,7 +292,7 @@ class ConnectorTools:
             if (
                 current is None
                 or current.fingerprint != tool.fingerprint
-                or not current.read_only_hint
+                or current.read_only_hint != tool.read_only_hint
             ):
                 await self._invalidate(owner, tool)
                 raise ToolDiscoveryError("The connector tool changed. Refresh it in Settings.")
@@ -267,18 +300,25 @@ class ConnectorTools:
                 self._database_url.get_secret_value(), connect_timeout=5
             ) as conn:
                 # Keep the approved policy in force through dispatch. A concurrent switch
-                # or disconnect waits for the already-authorized read to finish.
+                # or disconnect waits for the already-authorized call to finish.
                 approved = await conn.execute(
                     """
                     SELECT t.remote_name FROM connector_tools t
                     JOIN connector_connections c ON c.id = t.connection_id
                     WHERE c.editor_id IS NOT DISTINCT FROM %s AND t.connection_id = %s
                         AND t.remote_name = %s AND t.fingerprint = %s
-                        AND t.enabled AND t.read_confirmed AND t.read_only_hint
-                        AND t.definition_current
+                        AND t.enabled AND t.definition_current AND t.read_only_hint = %s
+                        AND (t.read_confirmed AND t.read_only_hint) = %s
                     FOR SHARE OF t
                     """,
-                    (owner, tool.connection_id, tool.remote_name, tool.fingerprint),
+                    (
+                        owner,
+                        tool.connection_id,
+                        tool.remote_name,
+                        tool.fingerprint,
+                        tool.read_only_hint,
+                        read,
+                    ),
                 )
                 if await approved.fetchone() is None:
                     raise ToolDiscoveryError("This connector tool is unavailable.")

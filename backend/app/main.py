@@ -37,6 +37,7 @@ from app.api import (
 from app.cache.storage import PostgresCache
 from app.cache.verdicts import VerdictCache
 from app.connectors.oauth import ConnectorOAuth
+from app.connectors.proposals import ConnectorProposals
 from app.connectors.reads import ConnectorReads
 from app.connectors.store import ConnectorStore
 from app.connectors.tools import ConnectorTools
@@ -242,10 +243,12 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None) -
             app.state.connector_oauth = None
             app.state.connector_tools = None
             app.state.connector_reads = None
+            proposals = None
             if (
                 app.state.connector_store is not None
                 and settings.connector_oauth_callback_url
                 and settings.database_url is not None
+                and settings.connector_token_key is not None
             ):
                 oauth = ConnectorOAuth(
                     app.state.connector_store, settings.connector_oauth_callback_url
@@ -254,15 +257,19 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None) -
                 detector = InjectionDetector(client)
                 catalog = ConnectorTools(settings.database_url, oauth, detector)
                 app.state.connector_tools = catalog
+                proposals = ConnectorProposals(
+                    settings.database_url, settings.connector_token_key, catalog
+                )
                 app.state.connector_reads = ConnectorReads(
                     app.state.connector_store, catalog, detector
                 )
                 resources.push_async_callback(oauth.close)
+            app.state.connector_proposals = proposals
             app.state.assistant_repository = None
             app.state.assistant_graph = None
             if settings.database_url is not None and services.repository is not None:
                 app.state.assistant_repository = AssistantRepository(
-                    settings.database_url.get_secret_value()
+                    settings.database_url.get_secret_value(), proposals
                 )
                 app.state.assistant_graph = build_assistant_graph(
                     EditorAssistant(client), services.tools, services.corpus

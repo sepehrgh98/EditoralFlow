@@ -95,9 +95,21 @@ export type ReviewDetail = ReviewJob & {
 
 export type OutsideReference = { label: string; app: string; title: string; url: string };
 
+export type ConnectorProposal = {
+  id: string;
+  app: string;
+  tool: string;
+  arguments_json: string;
+  expires_at: string;
+  status: "pending" | "running" | "succeeded" | "unconfirmed" | "dismissed" | "expired";
+  leak_warning: boolean;
+  token: string | null;
+};
+
 export type AssistantExchange = {
   id: number;
   question: string;
+  proposals?: ConnectorProposal[];
   response: {
     answer: string;
     citations: Citation[];

@@ -119,3 +119,8 @@ To review a tool, send `PATCH /connectors/<id>/tools` with its `remote_name`, `f
 ## Read from the fixture in a saved review
 
 After connecting the fixture, confirm read-only access for `search_messages` and `get_message`. Open a saved review and ask the assistant what appendix the “Source packet” message names. The fixture answer is “Magnolia Appendix.” The answer can link to the fixture item under the app name. The paper citation cards continue to show sentences from the local paper library.
+
+
+## Run a proposed fixture action
+
+In the fixture's tool catalog, enable `send_message` under **Changes something**. In a saved review, ask the assistant to draft a reply through the fixture. The resulting card shows the full recipient, subject, and body. **Edit** lets you save revised JSON arguments for review. Select **Run** to send the exact shown arguments to the fixture's in-memory outbox, or **Dismiss** to leave the action unrun. Each approval lasts ten minutes and can be used once.

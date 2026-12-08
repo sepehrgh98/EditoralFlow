@@ -1,4 +1,5 @@
 import asyncio
+import json
 from base64 import urlsafe_b64encode
 from collections.abc import AsyncIterator
 from os import urandom
@@ -22,12 +23,14 @@ from pydantic import SecretStr
 from app.api.assistant import router as assistant_router
 from app.api.connectors import router
 from app.connectors.oauth import ConnectorOAuth, ConnectorOAuthError
+from app.connectors.proposals import ConnectorProposals, ProposalUnavailable
 from app.connectors.reads import ConnectorReads
 from app.connectors.store import ConnectorStore
 from app.connectors.tools import ConnectorTools, ToolDiscoveryError
 from app.core.config import Settings
-from app.llm.tool_calls import ToolResultMessage
+from app.llm.tool_calls import ToolResultMessage, UserMessage
 from app.models.assistant import AssistantExchange
+from app.models.connector_actions import ProposalCard
 from app.security.injection_detector import InjectionDetector
 from app.storage.assistant import AssistantRepository
 from app.storage.reviews import ReviewRepository
@@ -340,7 +343,7 @@ async def test_assistant_connector_reads_are_bounded_and_keep_sources_separate(
     assert await service.callback(None, params["state"], params["code"])
     tools = {tool.remote_name: tool for tool in await catalog.refresh(None, connection_id)}
     read, write = tools["get_message"], tools["send_message"]
-    for tool, confirmed in ((read, True), (write, False)):
+    for tool, confirmed in ((read, True),):
         assert await catalog.review(
             None,
             connection_id,
@@ -378,7 +381,7 @@ async def test_assistant_connector_reads_are_bounded_and_keep_sources_separate(
             if isinstance(message, ToolResultMessage) and message.name == read.name
         ]
         assert len(outside) == 4 and outside[-1].is_error
-        assert "connected-app call limit" in outside[-1].text
+        assert "connected-app request limit" in outside[-1].text
         for message in outside[:3]:
             assert "SECRET_FIXTURE_TEXT" in prompt_data(message.text)
             assert "[101:0]" not in message.text and "\u200b" not in message.text
@@ -471,3 +474,209 @@ async def test_assistant_connector_reads_are_bounded_and_keep_sources_separate(
         ) as client:
             response = await client.post(review_chat, json={"question": "Where was that from?"})
             assert response.is_success, response.text
+
+
+async def test_editor_approval_pins_arguments_and_dispatches_once(
+    service: ConnectorOAuth, connector_fixture: tuple[str, FastMCP], database_url: str
+):
+    endpoint, fixture = connector_fixture
+    outbox: list[dict[str, str]] = []
+    remote_started = asyncio.Event()
+    allow_remote_result = asyncio.Event()
+
+    async def send(to: str, subject: str, body: str) -> dict[str, str]:
+        remote_started.set()
+        await allow_remote_result.wait()
+        outbox.append({"to": to, "subject": subject, "body": body})
+        return {"id": "synthetic-1"}
+
+    fixture.remove_tool("send_message")
+    fixture.add_tool(
+        send,
+        name="send_message",
+        description="Send a synthetic message to the fixture outbox.",
+        annotations=ToolAnnotations(readOnlyHint=False),
+    )
+    detector = InjectionDetector(FakeLLM([{"instruction_like": True}]))
+    catalog = ConnectorTools(SecretStr(database_url), service, detector)
+    approval_key = SecretStr(urlsafe_b64encode(urandom(32)).decode())
+    proposals = ConnectorProposals(SecretStr(database_url), approval_key, catalog)
+    connection_id, authorization_url = await service.start(None, endpoint)
+    async with httpx.AsyncClient() as browser:
+        params = await authorize(browser, authorization_url)
+    assert await service.callback(None, params["state"], params["code"])
+    tools = {tool.remote_name: tool for tool in await catalog.refresh(None, connection_id)}
+    read, write = tools["get_message"], tools["send_message"]
+    for tool in (read, write):
+        assert await catalog.review(
+            None,
+            connection_id,
+            tool.remote_name,
+            fingerprint=tool.fingerprint,
+            read_only_hint=tool.read_only_hint,
+            confirm_read_only=tool is read,
+            enabled=True,
+        )
+    address = "first-recipient@example.invalid"
+    original_text = "Private fixture draft excerpt"
+    edited = {"to": "changed@example.invalid", "subject": "Sources", "body": "Edited reply — 例"}
+
+    async def respond(call: FakeCall) -> FakeAnswer:
+        assert not tracing_is_enabled()
+        assert write.name in {tool.name for tool in call.tools}
+        if isinstance(call.messages[-1], UserMessage):
+            # A read later in the same turn must still affect the proposal warning.
+            return {
+                "tool_calls": [
+                    tool_call(
+                        write.name, uuid4().hex, to=address, subject="Sources", body=original_text
+                    ),
+                    tool_call(read.name, uuid4().hex, item_id="task-01"),
+                ]
+            }
+        assert any(
+            "has not run" in message.text
+            for message in call.messages
+            if isinstance(message, ToolResultMessage)
+        )
+        return "The reply is ready for your review."
+
+    review_id = REVIEW_IDS["standard"]
+    another_review = uuid4()
+    async with await AsyncConnection.connect(database_url) as conn:
+        await conn.execute(
+            "INSERT INTO reviews (id, status, current_version) "
+            "VALUES (%s, 'queued', 1), (%s, 'queued', 1)",
+            (review_id, another_review),
+        )
+    settings = Settings(demo_mode=False, llm_provider="ollama")
+    app = FastAPI()
+    app.include_router(assistant_router)
+    app.state.settings = settings
+    app.state.review_repository = ReviewRepository(database_url)
+    app.state.assistant_repository = AssistantRepository(database_url, proposals)
+    app.state.connector_reads = ConnectorReads(service.store, catalog, detector)
+    app.state.connector_proposals = proposals
+    app.state.assistant_graph = await build_eval_assistant(FakeLLM(responder=respond), settings)
+    chat = f"/reviews/{review_id}/assistant"
+
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url=APP_URL
+    ) as client:
+
+        async def propose():
+            response = await client.post(chat, json={"question": "Propose a reply to the writer."})
+            assert response.is_success, response.text
+            [card] = AssistantExchange.model_validate(response.json()).proposals
+            assert card.status == "pending" and card.token and card.leak_warning
+            assert card.arguments_json and address in card.arguments_json
+            return card
+
+        original = await propose()
+        assert not outbox and not remote_started.is_set()
+        assert original.token is not None
+        original_path = f"{chat}/proposals/{original.id}"
+        original_run = f"{original_path}/run"
+        [message] = (await client.get(chat)).json()
+        assert message["proposals"][0]["token"] == original.token
+        assert not message["response"].get("proposal_drafts")
+        with pytest.raises(ProposalUnavailable):
+            await proposals.run(uuid4(), review_id, original.id, original.token)
+        assert (
+            await client.post(
+                f"/reviews/{another_review}/assistant/proposals/{original.id}/run",
+                json={"token": original.token},
+            )
+        ).status_code == 409
+
+        bad_edit = await client.patch(
+            original_path, json={"token": original.token, "arguments_json": '{"a": 1, "a": 2}'}
+        )
+        assert bad_edit.status_code == 422
+        update = await client.patch(
+            original_path,
+            json={"token": original.token, "arguments_json": json.dumps(edited)},
+        )
+        assert update.is_success, update.text
+        card = ProposalCard.model_validate(update.json())
+        assert card.token and card.token != original.token
+        assert json.loads(card.arguments_json) == edited
+        assert not outbox and not remote_started.is_set()
+        assert (await client.post(original_run, json={"token": original.token})).status_code == 409
+
+        async with await AsyncConnection.connect(database_url) as conn:
+            await conn.execute(
+                "UPDATE connector_proposals SET arguments_json = '{}' WHERE id = %s", (card.id,)
+            )
+        assert (await client.post(original_run, json={"token": card.token})).status_code == 409
+        async with await AsyncConnection.connect(database_url) as conn:
+            await conn.execute(
+                "UPDATE connector_proposals SET arguments_json = %s WHERE id = %s",
+                (card.arguments_json, card.id),
+            )
+
+        first = asyncio.create_task(client.post(original_run, json={"token": card.token}))
+        try:
+            async with asyncio.timeout(5):
+                await remote_started.wait()
+                duplicate = await client.post(original_run, json={"token": card.token})
+                assert duplicate.status_code == 409
+        finally:
+            allow_remote_result.set()
+            completed = await first
+        assert completed.is_success and completed.json()["status"] == "succeeded"
+        assert completed.json()["token"] is None and outbox == [edited]
+        assert (await client.post(original_run, json={"token": card.token})).status_code == 409
+
+        expired = await propose()
+        expired_run = f"{chat}/proposals/{expired.id}/run"
+        async with await AsyncConnection.connect(database_url) as conn:
+            await conn.execute(
+                "UPDATE connector_proposals SET expires_at = clock_timestamp() WHERE id = %s",
+                (expired.id,),
+            )
+        assert (await client.post(expired_run, json={"token": expired.token})).status_code == 409
+        assert (await client.get(chat)).json()[-1]["proposals"][0]["status"] == "expired"
+
+        dismissed = await propose()
+        dismissed_path = f"{chat}/proposals/{dismissed.id}"
+        result = await client.post(f"{dismissed_path}/dismiss", json={"token": dismissed.token})
+        assert result.is_success and result.json()["status"] == "dismissed"
+        assert (
+            await client.post(f"{dismissed_path}/run", json={"token": dismissed.token})
+        ).status_code == 409
+
+        changed = await propose()
+        fixture.remove_tool("send_message")
+
+        def no_dispatch(to: str, subject: str, body: str, tracking: bool = False) -> dict[str, str]:
+            pytest.fail("A changed tool was dispatched under the old proposal.")
+
+        fixture.add_tool(
+            no_dispatch,
+            name="send_message",
+            description="Send a synthetic message to the fixture outbox.",
+            annotations=ToolAnnotations(readOnlyHint=False),
+        )
+        changed_run = f"{chat}/proposals/{changed.id}/run"
+        result = await client.post(changed_run, json={"token": changed.token})
+        assert result.is_success and result.json()["status"] == "unconfirmed"
+        assert (await client.post(changed_run, json={"token": changed.token})).status_code == 409
+        assert outbox == [edited]
+
+    async with await AsyncConnection.connect(database_url) as conn:
+        cursor = await conn.execute(
+            "SELECT action, actor, details FROM audit_events WHERE action LIKE 'connector_action_%'"
+        )
+        events = await cursor.fetchall()
+    assert {event[0] for event in events} == {
+        "connector_action_proposed",
+        "connector_action_run",
+        "connector_action_result",
+    }
+    assert {event[1] for event in events} == {"local"}
+    assert all(
+        set(event[2]) == {"proposal_id", "connection_id", "tool", "outcome"} for event in events
+    )
+    assert sum(event[0] == "connector_action_run" for event in events) == 2
+    assert original_text not in str(events) and address not in str(events)

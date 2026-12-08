@@ -190,7 +190,7 @@ Demo mode uses rolling Postgres quotas for workspace submissions, questions per 
 
 ### Audit log
 
-With Postgres, `audit_events` keeps append-only activity records. Review creation, decisions, approved overrides and completed assistant questions are recorded with their database writes. The log also records Quick check requests, MCP tool calls, and warnings for saved review drafts. Event details omit draft text, assistant questions and editor notes. The Dashboard Audit page reads `GET /audit`, with action, editor and review-ID filters and cursor pagination. Actor labels resolve editor emails at read time. Account events cover invitations, password setup and reset requests, sign-in, sign-out and disable. Unknown email addresses entered at sign-in or reset are omitted from the audit trail. The endpoint requires an admin session in demo mode. Local development can use `AUDIT_LOCAL_ENABLED=true` with a loopback client. Setting `AUDIT_IP_HASH_KEY` records a keyed hash of the HTTP peer address. See the [audit scope](../phases/phase-7-production-hardening.md#implemented-audit-scope).
+With Postgres, `audit_events` keeps append-only activity records. Review creation, decisions, approved overrides and completed assistant questions are recorded with their database writes. The log also records Quick check requests, MCP tool calls, warnings for saved review drafts, and proposed connector action lifecycle metadata. Event details omit draft text, assistant questions and editor notes. The Dashboard Audit page reads `GET /audit`, with action, editor and review-ID filters and cursor pagination. Actor labels resolve editor emails at read time. Account events cover invitations, password setup and reset requests, sign-in, sign-out and disable. Unknown email addresses entered at sign-in or reset are omitted from the audit trail. The endpoint requires an admin session in demo mode. Local development can use `AUDIT_LOCAL_ENABLED=true` with a loopback client. Setting `AUDIT_IP_HASH_KEY` records a keyed hash of the HTTP peer address. See the [audit scope](../phases/phase-7-production-hardening.md#implemented-audit-scope).
 
 ### Telemetry masking
 
@@ -251,6 +251,12 @@ In local mode, **Settings → Integrations → Connected apps** lists saved conn
 The saved-review assistant verifies each selected live definition against its pinned fingerprint and hint before running it. A changed tool is disabled until it is refreshed and reviewed in Settings. The assistant cleans results, caps each at 20,000 characters, wraps them in untrusted tags, and screens for possible instructions. Outside links appear in their own source list, with the connected app named. In connected turns, paper references must match evidence seen from the corpus. Outside results never enter that evidence set.
 
 Saved chat retains the final answer, outside references and warnings. Raw outside results stay in memory for the current question. Graph and model tracing is disabled for connected questions and history replay that includes outside context. See [ADR 0047](../decisions/0047-outside-content-is-not-fact-check-evidence.md).
+
+### Proposed connector actions
+
+Enabled tools that can change a connected app appear to the assistant as proposal-only tools. The graph supplies neither a write dispatcher nor approval tokens to the model. The saved-review chat shows the complete JSON arguments, a leak warning when private source text may be sent externally, and **Run**, **Edit**, and **Dismiss** controls.
+
+The app saves proposals with the chat exchange in Postgres. An owner-scoped ten-minute approval binds the action to the hash of the displayed arguments. Saving an edit replaces the token. The Run endpoint atomically claims the approval, then checks the live fingerprint, hint, and enabled state before dispatch. Dismissed and expired cards stay in chat. If the app cannot confirm the remote outcome, it preserves the consumed approval and shows that uncertainty. The audit records proposal, run, and result metadata without argument text or tokens. Outside writes are available only in local mode while demo destination checks are pending. See [ADR 0046](../decisions/0046-editor-approved-connector-actions.md).
 
 ### Connector evaluation
 

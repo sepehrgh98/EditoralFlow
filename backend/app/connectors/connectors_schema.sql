@@ -27,3 +27,26 @@ CREATE TABLE IF NOT EXISTS connector_tools (
 );
 
 ALTER TABLE connector_tools ADD COLUMN IF NOT EXISTS definition_current boolean NOT NULL DEFAULT true;
+
+CREATE TABLE IF NOT EXISTS connector_proposals (
+    id uuid PRIMARY KEY,
+    message_id bigint NOT NULL REFERENCES assistant_messages (id) ON DELETE CASCADE,
+    review_version integer NOT NULL,
+    editor_id uuid REFERENCES editor_accounts (id) ON DELETE CASCADE,
+    connection_id uuid NOT NULL,
+    app text NOT NULL,
+    tool text NOT NULL,
+    fingerprint text NOT NULL,
+    read_only_hint boolean NOT NULL,
+    arguments_json text NOT NULL,
+    arguments_hash text NOT NULL,
+    nonce uuid NOT NULL,
+    expires_at timestamptz NOT NULL,
+    status text NOT NULL DEFAULT 'pending'
+        CHECK (status IN ('pending', 'running', 'succeeded', 'unconfirmed', 'dismissed')),
+    read_private_content boolean NOT NULL,
+    leak_warning boolean NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS connector_proposals_message_idx
+    ON connector_proposals (message_id, id);

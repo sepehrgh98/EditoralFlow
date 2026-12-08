@@ -11,7 +11,7 @@ from app.security.untrusted import check_output, protected_system, untrusted
 
 
 class EditorAssistant:
-    prompt_version = "5"
+    prompt_version = "6"
 
     def __init__(self, llm: LLMClient) -> None:
         self._llm = llm

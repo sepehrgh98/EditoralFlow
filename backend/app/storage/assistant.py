@@ -6,13 +6,15 @@ from psycopg import AsyncConnection
 from psycopg.rows import class_row
 from psycopg.types.json import Jsonb
 
+from app.connectors.proposals import ConnectorProposals
 from app.models.assistant import AssistantAnswer, AssistantExchange
 from app.security.audit import append_event
 
 
 class AssistantRepository:
-    def __init__(self, database_url: str) -> None:
+    def __init__(self, database_url: str, proposals: ConnectorProposals | None = None) -> None:
         self._database_url = database_url
+        self._proposals = proposals
 
     async def list_messages(self, review_id: UUID) -> list[AssistantExchange]:
         async with (
@@ -46,4 +48,9 @@ class AssistantRepository:
             message = await cursor.fetchone()
             assert message is not None
             await append_event(conn, "assistant_question", review_id=review_id, version=version)
+            if self._proposals is not None:
+                message.proposals = [
+                    await self._proposals.create(conn, message.id, review_id, version, draft)
+                    for draft in response.proposal_drafts
+                ]
             return message

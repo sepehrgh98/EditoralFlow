@@ -13,7 +13,7 @@ from pydantic import BaseModel, ValidationError
 from typing_extensions import TypedDict
 
 from app.agents.assistant import EditorAssistant
-from app.connectors.reads import MAX_RESULT_CHARS, ConnectorAccess
+from app.connectors.reads import MAX_RESULT_CHARS, ConnectorAccess, ProposableTool
 from app.core.tracing import graph_tracing
 from app.llm.base import LLMError, Usage
 from app.llm.tool_calls import (
@@ -25,6 +25,7 @@ from app.llm.tool_calls import (
     UserMessage,
 )
 from app.models.assistant import AssistantAnswer, AssistantExchange, OutsideReference
+from app.models.connector_actions import ProposalDraft, canonical_arguments
 from app.models.fact_check import Citation, ClaimResult, FactCheckResponse
 from app.retrieval.corpus import Corpus
 from app.security.untrusted import untrusted
@@ -40,7 +41,7 @@ REVIEW_TOOLS = frozenset(
 )
 _CITATION = re.compile(r"\[(?:(?P<label>[Ss][0-9]+)|(?P<doc>[\w.-]+):(?P<index>[^\[\]\s]+))\]")
 _OUTSIDE_LABEL = re.compile(r"\[(A[0-9]+)\]", re.IGNORECASE)
-_OUTSIDE_LIMIT = "I reached the connected-app call limit for this question."
+_OUTSIDE_LIMIT = "I reached the connected-app request limit for this question."
 _LIMIT_MESSAGE = "I reached the tool-call limit for this question."
 
 
@@ -62,6 +63,8 @@ class AssistantState(AssistantInput):
     outside_apps: NotRequired[list[str]]
     outside_refs: NotRequired[dict[str, OutsideReference]]
     outside_warnings: NotRequired[list[str]]
+    proposal_drafts: NotRequired[list[ProposalDraft]]
+    read_draft: NotRequired[bool]
 
 
 class AssistantOutput(TypedDict):
@@ -216,7 +219,14 @@ def build_assistant_graph(
     async def think(state: AssistantState, runtime: Runtime[ConnectorAccess]) -> AssistantState:
         access = runtime.context
         exhausted = state.get("tool_calls", 0) >= _budget(access)
-        outside = [] if access is None else [tool.definition for tool in access.tools.values()]
+        outside = (
+            []
+            if access is None
+            else [
+                *(tool.definition for tool in access.tools.values()),
+                *(tool.definition for tool in access.proposals.values()),
+            ]
+        )
         # Keep schemas available for provider replay of earlier tool calls.
         result = await assistant.respond(
             state["review_id"],
@@ -272,6 +282,7 @@ def build_assistant_graph(
         assert isinstance(turn, AssistantMessage)
         access = runtime.context
         outside = {} if access is None else access.tools
+        proposable = {} if access is None else access.proposals
         remaining = _budget(access) - state.get("tool_calls", 0)
         accepted = turn.tool_calls[:remaining]
         sources = state.get("sources", {}).copy()
@@ -279,24 +290,24 @@ def build_assistant_graph(
         outside_refs = state.get("outside_refs", {}).copy()
         outside_apps = state.get("outside_apps", []).copy()
         warnings = state.get("outside_warnings", []).copy()
+        proposals = state.get("proposal_drafts", []).copy()
+        read_draft = state.get("read_draft", False)
         outside_calls = state.get("outside_calls", 0)
         usage = state.get("usage", []).copy()
         tools_used = state.get("tools_used", []).copy()
         results = []
         for call in accepted:
             tool = outside.get(call.name)
-            if tool is None:
-                results.append(
-                    await execute(
-                        call,
-                        state["review_id"],
-                        sources,
-                        state.get("saved_claims", []),
-                        disagreements,
-                    )
+            proposal = proposable.get(call.name)
+            if tool is None and proposal is None:
+                result_message = await execute(
+                    call, state["review_id"], sources, state.get("saved_claims", []), disagreements
                 )
+                results.append(result_message)
                 if call.name in allowed:
                     tools_used.append(call.name)
+                if call.name == "get_review" and not result_message.is_error:
+                    read_draft = True
                 continue
             if outside_calls >= MAX_OUTSIDE_CALLS:
                 results.append(
@@ -306,6 +317,10 @@ def build_assistant_graph(
                 )
                 continue
             outside_calls += 1
+            if proposal is not None:
+                results.append(_make_proposal(call, proposal, proposals))
+                continue
+            assert tool is not None
             try:
                 result = await tool.call(call.arguments)
             except Exception:
@@ -358,6 +373,8 @@ def build_assistant_graph(
             "outside_apps": outside_apps,
             "outside_refs": outside_refs,
             "outside_warnings": warnings,
+            "proposal_drafts": proposals,
+            "read_draft": read_draft,
             "usage": usage,
         }
 
@@ -380,7 +397,9 @@ def build_assistant_graph(
                 return f"[{label}]"
             return ""
 
-        exposed = runtime.context is not None and bool(runtime.context.tools)
+        exposed = runtime.context is not None and bool(
+            runtime.context.tools or runtime.context.proposals
+        )
         text = _OUTSIDE_LABEL.sub(verify_outside, turn.text) if exposed else turn.text
         answer, citations, removed = verify_citations(
             text, corpus, state.get("sources"), require_seen=exposed
@@ -403,6 +422,12 @@ def build_assistant_graph(
                 outside_apps=apps,
                 outside_context=exposed,
                 outside_instruction_warnings=list(dict.fromkeys(state.get("outside_warnings", []))),
+                proposal_drafts=[
+                    draft.model_copy(
+                        update={"read_private_content": bool(apps or state.get("read_draft"))}
+                    )
+                    for draft in state.get("proposal_drafts", [])
+                ],
             ),
         }
 
@@ -422,6 +447,36 @@ def build_assistant_graph(
     graph.add_edge("tools", "assistant")
     graph.add_edge("finalize", END)
     return graph.compile()
+
+
+def _make_proposal(
+    call: ToolCall, proposal: ProposableTool, proposals: list[ProposalDraft]
+) -> ToolResultMessage:
+    try:
+        arguments = canonical_arguments(call.arguments)
+    except ValueError:
+        return ToolResultMessage(
+            call_id=call.id,
+            name=call.name,
+            text="These arguments could not be shown in full for approval.",
+            is_error=True,
+        )
+    proposals.append(
+        ProposalDraft(
+            owner=proposal.owner,
+            connection_id=proposal.tool.connection_id,
+            app=proposal.app,
+            tool=proposal.tool.remote_name,
+            fingerprint=proposal.tool.fingerprint,
+            read_only_hint=proposal.tool.read_only_hint,
+            arguments_json=arguments,
+        )
+    )
+    return ToolResultMessage(
+        call_id=call.id,
+        name=call.name,
+        text="A proposed action is ready for the editor to review. It has not run.",
+    )
 
 
 def _budget(access: ConnectorAccess | None) -> int:

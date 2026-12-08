@@ -161,7 +161,7 @@ One commit at a time: explain before, explain module by module after, then stop 
 | 4 | **Tool import and safety rules.** Prefixed names, kind decision, editor toggles, fingerprints, ADR 0045 | Tools listed with kinds; a changed tool switches off | done |
 | 5 | **Connected apps screen.** Add, sign in, tool list with switches, disconnect | Settings shows a connected app | done |
 | 6 | **Assistant reads.** Outside read tools in the loop, budget split, untrusted wrapping, labels, detector note, ADR 0047 | The assistant answers from a connected mailbox | done |
-| 7 | **Proposed actions.** Proposal cards, single-use tokens, leak warning, audit events, ADR 0046 | "Send email" runs only after Run | planned |
+| 7 | **Proposed actions.** Proposal cards, single-use tokens, leak warning, audit events, ADR 0046 | "Send email" runs only after Run | done |
 | 8 | **Import a document.** New review from a connected app | A shared document becomes a review | planned |
 | 9 | **Demo mode rules.** Allowed hosts, private address block, no stdio, per-editor limits | Demo mode refuses unsafe connections | planned |
 | 10 | **Eval run and docs.** Connector eval on Ollama, live check with a real app, current-state, roadmap, MAP, MCP guide, Outcome | Phase 8 documented with its scores | planned |

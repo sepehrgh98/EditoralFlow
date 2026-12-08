@@ -1,7 +1,7 @@
 """Prepare owner-scoped connector read tools and transient outside results."""
 
 from collections.abc import Awaitable, Callable, Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from itertools import islice
 from json import JSONDecodeError, dumps, loads
 from unicodedata import category
@@ -42,9 +42,18 @@ class ReadTool:
 
 
 @dataclass(frozen=True)
+class ProposableTool:
+    owner: UUID | None
+    app: str
+    tool: ConnectorTool
+    definition: ToolDefinition
+
+
+@dataclass(frozen=True)
 class ConnectorAccess:
     connected: bool
     tools: dict[str, ReadTool]
+    proposals: dict[str, ProposableTool] = field(default_factory=dict)
 
 
 def _schema_for_model(value: object) -> object:
@@ -186,26 +195,37 @@ class ConnectorReads:
             connection for connection in await self._store.list(owner) if connection.connected
         ]
         definitions: dict[str, ReadTool] = {}
+        proposals: dict[str, ProposableTool] = {}
         for connection in connections:
             app = urlsplit(connection.endpoint).netloc
             for tool in await self._tools.list_tools(owner, connection.id):
                 if tool.allows_read:
                     definitions[tool.name] = self._read_tool(owner, app, tool)
-        return ConnectorAccess(bool(connections), definitions)
+                elif tool.allows_write:
+                    proposals[tool.name] = ProposableTool(
+                        owner,
+                        app,
+                        tool,
+                        _definition(app, tool, "Propose a change for explicit editor approval"),
+                    )
+        return ConnectorAccess(bool(connections), definitions, proposals)
 
     def _read_tool(self, owner: UUID | None, app: str, tool: ConnectorTool) -> ReadTool:
         async def execute(arguments: dict[str, JsonValue]) -> OutsideRead:
             result = await self._tools.call_read(owner, tool, arguments)
             return await prepare_result(app, result, self._detector)
 
-        definition = ToolDefinition.model_validate(
-            {
-                "name": tool.name,
-                "description": (
-                    f"{untrusted(f'Read from connected app {app}: {tool.remote_name}')}\n"
-                    f"{tool.untrusted_description}"
-                ),
-                "input_schema": _schema_for_model(tool.input_schema),
-            }
-        )
-        return ReadTool(app, definition, execute)
+        return ReadTool(app, _definition(app, tool, "Read"), execute)
+
+
+def _definition(app: str, tool: ConnectorTool, operation: str) -> ToolDefinition:
+    return ToolDefinition.model_validate(
+        {
+            "name": tool.name,
+            "description": (
+                f"{operation}. {untrusted(f'Connected app {app}: {tool.remote_name}')}\n"
+                f"{tool.untrusted_description}"
+            ),
+            "input_schema": _schema_for_model(tool.input_schema),
+        }
+    )

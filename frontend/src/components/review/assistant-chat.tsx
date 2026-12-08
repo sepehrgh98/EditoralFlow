@@ -3,13 +3,15 @@
 import { AlertTriangle, ArrowUp, ExternalLink, Loader2, NotebookPen, Sparkles } from "lucide-react";
 import { Fragment, useEffect, useRef, useState } from "react";
 
-import { jsonPost, reviewRequest, type AssistantExchange } from "@/app/(app)/reviews/reviews-api";
+import { jsonPost, reviewRequest, type AssistantExchange, type ConnectorProposal } from "@/app/(app)/reviews/reviews-api";
 import { ErrorMessage } from "@/components/app-shell/error-message";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatInline, stripInline } from "@/lib/inline-format";
 import { paperHref } from "@/lib/library-api";
 import { cn } from "@/lib/utils";
+
+import { ConnectorActionCard } from "./connector-action-card";
 
 const TOOL_LABEL: Record<string, string> = {
   get_review: "Read review",
@@ -96,6 +98,13 @@ export function AssistantChat({
     }
   }
 
+  function updateProposal(entryId: number, changed: ConnectorProposal) {
+    setHistory((items) => items?.map((entry) => entry.id !== entryId ? entry : {
+      ...entry,
+      proposals: entry.proposals?.map((proposal) => proposal.id === changed.id ? changed : proposal),
+    }) ?? null);
+  }
+
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4" aria-live="polite">
@@ -132,6 +141,14 @@ export function AssistantChat({
               <li key={entry.id} className="flex flex-col gap-3">
                 <Question text={entry.question} />
                 <Answer entry={entry} onAddToNotes={onAddToNotes} />
+                {entry.proposals?.map((proposal) => (
+                  <ConnectorActionCard
+                    key={proposal.id}
+                    endpoint={endpoint}
+                    proposal={proposal}
+                    onChange={(changed) => updateProposal(entry.id, changed)}
+                  />
+                ))}
               </li>
             ))}
             {pendingQuestion && (
