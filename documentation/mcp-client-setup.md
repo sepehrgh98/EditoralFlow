@@ -96,13 +96,15 @@ With Postgres configured, set `CONNECTOR_TOKEN_KEY` to a base64-encoded 32-byte 
 
 Set `CONNECTOR_OAUTH_CALLBACK_URL=http://127.0.0.1:8000/connectors/oauth/callback` and use Postgres with the connector key configured. Start the fixture with `--oauth` and use one backend process on loopback. If the backend uses another port, set the callback URL to match.
 
-From a terminal, start sign-in:
+In **Settings → Integrations → Connected apps**, choose **Add app**, enter `http://127.0.0.1:8765/mcp`, and choose **Sign in**. Complete sign-in in the pop-up. If your browser blocks the pop-up, use **Open sign-in** in Settings. When you return, the app shows its tools by access kind. Confirm read-only access where appropriate, use the switches to enable or disable tools, and choose **Disconnect** to remove the app.
+
+To test the API directly, start sign-in from a terminal:
 
 ```sh
 curl --json '{"endpoint":"http://127.0.0.1:8765/mcp"}' http://127.0.0.1:8000/connectors
 ```
 
-Open the returned `authorization_url` in a browser. The fixture authorizes the synthetic account and returns through the callback. Sign-in expires after five minutes. A pending sign-in must return to the backend process that started it. Completed credentials survive backend restarts with the same key. The SDK refreshes expired credentials when opening an authenticated session.
+Open the returned `authorization_url` in a browser. List saved connections with `GET /connectors`. The fixture authorizes the synthetic account and returns through the callback. Sign-in expires after five minutes. A pending sign-in must return to the backend process that started it. Completed credentials survive backend restarts with the same key. The SDK refreshes expired credentials when opening an authenticated session.
 
 To disconnect, send `DELETE /connectors/<id>` using the ID from the start response. This removes the connection and stored credentials. Outbound connector sign-in is available in local mode while demo destination checks are pending.
 

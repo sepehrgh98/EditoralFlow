@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 from app.api.deps import get_settings_from_app
 from app.connectors.client import validate_oauth_url
 from app.connectors.oauth import ConnectorOAuth, ConnectorOAuthError
+from app.connectors.store import Connection
 from app.connectors.tools import ConnectorTool, ConnectorTools
 from app.core.config import Settings
 from app.security.workspaces import workspace_scope
@@ -49,6 +50,15 @@ def oauth_service(request: Request) -> ConnectorOAuth:
     if service is None:
         raise HTTPException(503, "Connector OAuth is not configured.")
     return service
+
+
+@router.get("")
+async def list_connections(
+    request: Request, response: Response, settings: Config
+) -> list[Connection]:
+    editor_id = owner(request, settings)
+    response.headers.update(_PRIVATE_HEADERS)
+    return await oauth_service(request).store.list(editor_id)
 
 
 @router.post("", status_code=201)

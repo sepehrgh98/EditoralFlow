@@ -26,6 +26,7 @@ class Connection:
     id: UUID
     endpoint: str
     created_at: datetime
+    connected: bool = False
 
 
 class OAuthRegistration(BaseModel):
@@ -115,7 +116,10 @@ class ConnectorStore:
         ):
             await cursor.execute(
                 """
-                SELECT id, endpoint, created_at FROM connector_connections
+                SELECT id, endpoint, created_at,
+                    (encrypted_tokens IS NOT NULL AND encrypted_registration IS NOT NULL)
+                        AS connected
+                FROM connector_connections
                 WHERE editor_id IS NOT DISTINCT FROM %s ORDER BY created_at, id
                 """,
                 (editor_id,),
@@ -181,7 +185,7 @@ class ConnectorStore:
         if row is None or row[2] is None or row[3] is None:
             return None
         return (
-            Connection(connection_id, row[0], row[1]),
+            Connection(connection_id, row[0], row[1], connected=True),
             self._tokens.open(row[2], editor_id=editor_id, connection_id=connection_id),
             self._tokens.open_model(
                 OAuthRegistration, row[3], editor_id=editor_id, connection_id=connection_id

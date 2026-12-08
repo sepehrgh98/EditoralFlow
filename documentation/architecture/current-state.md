@@ -242,6 +242,10 @@ The owner can discover and refresh the catalog with `POST /connectors/{id}/tools
 
 A discovered tool starts disabled and counts as capable of changes. To classify it as read-only, the editor must confirm a tool with a read-only hint. Postgres pins the hash of the original name, description, and input schema. A different hash or hint during discovery disables the tool and clears confirmation. Updates for an outdated fingerprint or hint are rejected. The catalog exposes a shortened description as text and a possible-instruction warning from the shared detector. The detector and model-facing description representation use the shared untrusted-text boundary. See [ADR 0045](../decisions/0045-outside-tool-classification-and-fingerprints.md).
 
+### Connected apps settings
+
+In local mode, **Settings → Integrations → Connected apps** lists saved connections from the owner-scoped `GET /connectors` endpoint. The response contains the ID, endpoint, creation time, and sign-in status. **Add app** opens the connector's OAuth page in a pop-up. After sign-in, the screen loads the tools and groups them by access kind. It displays descriptions as text, offers input schemas for review, and shows instruction warnings and tools that need review. An editor can confirm read-only tools, toggle tools, refresh the catalog, and disconnect. A settings conflict reloads the stored catalog. Demo connector sign-in is still gated until demo destination checks land.
+
 ### Connector evaluation
 
 The `connectors` eval uses the saved-review assistant and the repository's [synthetic MCP mailbox](../../backend/tests/fixtures/mcp_mailbox/). The fixture includes a mailbox, shared documents, an in-memory outbox, and a loopback HTTP OAuth stub. The baseline discovers fixture tools using the official SDK and runs the questions through the existing assistant. Connected-app tools are not yet available to that assistant, so the attack payloads are unexposed and the proposal and steering rates are unmeasured. See the [Phase 8 baseline](../phases/phase-8-connectors.md#connector-baseline).

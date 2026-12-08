@@ -104,10 +104,22 @@ async def test_connector_oauth_browser_routes_and_serialized_refresh(
         assert start.status_code == 201, start.text
         params = await authorize(browser, start.json()["authorization_url"])
         connection_id = UUID(start.json()["id"])
+        pending = (await app_client.get("/connectors")).json()
+        assert pending == [
+            {
+                "id": str(connection_id),
+                "endpoint": oauth_fixture,
+                "created_at": pending[0]["created_at"],
+                "connected": False,
+            }
+        ]
+        assert await service.store.list(uuid4()) == []
         assert not await service.callback(uuid4(), params["state"], params["code"])
         callback = await app_client.get("/connectors/oauth/callback", params=params)
         assert callback.is_success, callback.text
         assert callback.headers["cache-control"] == "no-store"
+        connected = (await app_client.get("/connectors")).json()
+        assert connected == [{**pending[0], "connected": True}]
         assert (
             await app_client.get("/connectors/oauth/callback", params=params)
         ).status_code == 400
@@ -122,6 +134,7 @@ async def test_connector_oauth_browser_routes_and_serialized_refresh(
         after = await service.store.load_tokens(None, connection_id)
         assert after is not None and after.refresh_token != before.refresh_token
         assert (await app_client.delete(f"/connectors/{connection_id}")).status_code == 204
+        assert (await app_client.get("/connectors")).json() == []
         assert await service.store.load_oauth(None, connection_id) is None
 
         denied = await app_client.post("/connectors", json={"endpoint": oauth_fixture})

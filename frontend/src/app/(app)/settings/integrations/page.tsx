@@ -10,6 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
 import { API } from "../../reviews/reviews-api";
+import { ConnectedApps } from "./connected-apps";
 
 const GUIDE = "https://github.com/sepehrgh98/EditoralFlow/blob/main/documentation/mcp-client-setup.md";
 const ENDPOINT = `${API}/mcp`;
@@ -21,7 +22,7 @@ type ServerState = { status: "checking" } | { status: "down"; error: string } | 
 /**
  * Integrations (Phase 6.5). EditoralFlow's own MCP server (Phase 6, ADR 0031), with its live
  * status and tools read by a plain `tools/list` call; the server is stateless, so no session
- * is needed. Connected apps (EditoralFlow as an MCP client) are a later phase.
+ * is needed. Connected apps manage EditoralFlow's outbound connections.
  */
 export default function Integrations() {
   const [server, setServer] = useState<ServerState>({ status: "checking" });
@@ -50,7 +51,7 @@ export default function Integrations() {
   const writable = server.status === "up" && server.tools.some((tool) => !tool.annotations?.readOnlyHint);
 
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-col gap-10 px-10 py-10">
+    <main className="mx-auto flex w-full max-w-2xl flex-col gap-10 px-4 py-8 sm:px-10 sm:py-10">
       <div>
         <Button asChild variant="ghost" size="sm" className="-ml-2.5">
           <Link href="/settings"><ArrowLeft />Settings</Link>
@@ -127,13 +128,7 @@ export default function Integrations() {
         </div>
       </section>
 
-      <section className="flex flex-col gap-3">
-        <div>
-          <h2 className="font-semibold">Connected apps</h2>
-          <p className="text-sm text-muted-foreground">Apps the assistant can use, such as email.</p>
-        </div>
-        <p className="rounded-xl border border-dashed border-border px-4 py-5 text-center text-sm text-muted-foreground">No apps connected yet.</p>
-      </section>
+      <ConnectedApps />
     </main>
   );
 }

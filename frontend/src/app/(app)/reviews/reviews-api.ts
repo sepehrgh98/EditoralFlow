@@ -130,14 +130,22 @@ function ensureWorkspace() {
   return workspaceReady;
 }
 
+export class ApiRequestError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+    this.name = "ApiRequestError";
+  }
+}
+
 /** Any backend request; a failure throws the API's `detail` message when it has one. */
 export async function apiRequest<T>(path: string, options?: RequestInit, failure = "The request failed."): Promise<T> {
   if (path.startsWith("/reviews")) await ensureWorkspace();
   const response = await fetch(`${API}${path}`, { credentials: "include", ...options, cache: "no-store" });
   if (!response.ok) {
     const data = await response.json().catch(() => null);
-    throw new Error(typeof data?.detail === "string" ? data.detail : failure);
+    throw new ApiRequestError(typeof data?.detail === "string" ? data.detail : failure, response.status);
   }
+  if (response.status === 204) return undefined as T;
   return response.json();
 }
 
