@@ -37,10 +37,10 @@ Tier 4 items can come in later if the product calls for them and an eval shows t
 | #9 Agent evaluation pipeline | 2 | Step-level traces, golden set, LLM-as-a-judge, CI regression gate |
 | #5 Durable state + human approval | 5 | Checkpoints, resume after crash, retries, editor approval |
 | #6 Custom MCP server | 6 | JSON-RPC, Pydantic validation, permissions |
-| #12 Architecture write-up + ADRs | 0–9 | ADRs as we go, final write-up in Phase 9 |
+| #12 Architecture write-up + ADRs | 0–11 | ADRs as we go, final write-up in Phase 11 |
 | #11 Semantic cache + model routing | 7 | Cheap vs. strong model per agent, caching, cost tracking |
 | #10 Security gateway | 7 | Untrusted-document handling, PII masking, audit log |
 | #1 Context assembler | 4 | Token-budgeted evidence packing |
 | #8 Typed multi-agent system | 5 (partly) | Typed state and a supervisor; no consensus voting |
-| #7 Three-layer memory | Deferred | |
+| #7 Three-layer memory | 9 | Per-editor memory of overrides, measured by fewer overridden findings |
 | #3 GraphRAG | Deferred | |
