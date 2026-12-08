@@ -97,7 +97,7 @@ export function ReviewList({ view }: { view: "inbox" | "all" }) {
         <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface">
           {visible.map((job) => (
             <li key={job.id}>
-              <Row job={job} />
+              <ReviewRow job={job} />
             </li>
           ))}
         </ul>
@@ -106,7 +106,8 @@ export function ReviewList({ view }: { view: "inbox" | "all" }) {
   );
 }
 
-function Row({ job }: { job: ReviewJob }) {
+/** One review in a list; also used by My Dashboard. */
+export function ReviewRow({ job }: { job: ReviewJob }) {
   const needsYou = job.status === "waiting_for_editor";
   const active = ACTIVE.includes(job.status);
   const slowest = active
@@ -203,7 +204,7 @@ function titleOf(job: ReviewJob): string {
 }
 
 /** Loads the list and refreshes it every few seconds while any review is still running. */
-function useReviews() {
+export function useReviews() {
   const [jobs, setJobs] = useState<ReviewJob[] | null>(null);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);

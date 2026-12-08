@@ -24,7 +24,7 @@ A cookie-only visitor workspace lets people try EditoralFlow, but it does not id
 
 Use invite-only editor accounts with email and password sign-in. Send expiring, single-use links for setup and reset. Store scrypt password hashes and digests of session and link tokens. Revoke sessions on password reset and account disable. Keep the existing administrator account separate.
 
-Editor accounts have durable workspaces, and decisions are attributed to the verified editor. The editor dashboard lands in the next commit. Guests will remain able to try prepared samples.
+Editor accounts have durable workspaces, and decisions are attributed to the verified editor. Editors sign in on their own page and land on My Dashboard, a cost-free view of their own review queue. The metrics Dashboard stays admin-only. Guests will remain able to try prepared samples.
 
 ## Consequences
 

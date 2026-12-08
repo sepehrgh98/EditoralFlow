@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpen, FileText, Gauge, Inbox, Plus, Settings, Shield, Zap } from "lucide-react";
+import { BookOpen, FileText, Gauge, Inbox, LayoutDashboard, LogIn, Plus, Settings, Shield, Zap } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -42,7 +42,13 @@ export function Sidebar() {
       </Link>
 
       <nav aria-label="Main" className="flex flex-col gap-0.5">
-        {MAIN.map(({ href, label, icon: Icon, match }) => (
+        {session?.demo && session.editorEmail && (
+          <NavLink href="/my-dashboard" active={pathname.startsWith("/my-dashboard")}>
+            <LayoutDashboard className="size-4" />
+            My Dashboard
+          </NavLink>
+        )}
+        {MAIN.filter(({ href }) => href !== "/dashboard" || !session?.demo || session.admin).map(({ href, label, icon: Icon, match }) => (
           <NavLink key={href} href={href} active={match(pathname)}>
             <Icon className="size-4" />
             {label}
@@ -57,6 +63,12 @@ export function Sidebar() {
       </nav>
 
       <div className="mt-auto flex flex-col gap-0.5">
+        {session?.demo && !session.admin && (
+          <NavLink href="/editor" active={pathname === "/editor"}>
+            <LogIn className="size-4" />
+            {session.editorEmail ? "Editor account" : "Editor sign in"}
+          </NavLink>
+        )}
         {session?.demo && (
           <NavLink href="/admin" active={pathname === "/admin"}>
             <Shield className="size-4" />
@@ -107,6 +119,7 @@ function useWaitingCount(pathname: string): number {
 }
 
 
+/** Demo-mode session: decides which sign-in and dashboard links show. */
 function useAdminSession(pathname: string): WorkspaceSession | undefined {
   const [session, setSession] = useState<WorkspaceSession>();
   useEffect(() => {

@@ -4,6 +4,7 @@ import { Sparkles } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState, type FormEvent } from "react";
 
+import { ErrorMessage } from "@/components/app-shell/error-message";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { SAMPLE_DRAFT } from "@/lib/sample-draft";
@@ -56,7 +57,7 @@ function NewReview() {
           placeholder="Paste or write the article here…"
           className="min-h-80 resize-y p-4 font-serif text-[17px] leading-relaxed"
         />
-        {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+        {error && <ErrorMessage message={error} className="text-sm text-danger" />}
         <div className="flex items-center gap-3">
           <span className="text-sm text-muted-foreground">{words} {words === 1 ? "word" : "words"}</span>
           <Button type="button" variant="ghost" size="sm" className="ml-auto" onClick={() => setArticle(SAMPLE_DRAFT)}>
