@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import {
@@ -9,6 +10,7 @@ import {
 import { Button } from "@/components/ui/button";
 
 export default function AdminPage() {
+  const router = useRouter();
   const [session, setSession] = useState<WorkspaceSession>();
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -60,6 +62,7 @@ export default function AdminPage() {
             form.reset();
             setSession({ demo: true, admin: true });
             window.dispatchEvent(new Event(WORKSPACE_SESSION_CHANGED));
+            router.replace("/dashboard");
           } catch (failure) {
             setError(failure instanceof Error ? failure.message : "Couldn’t log in.");
           } finally {

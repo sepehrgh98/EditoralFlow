@@ -250,7 +250,7 @@ Set `DEMO_MODE=true` with a disposable Postgres database. The browser uses HTTP-
 
 Visitors receive two prepared sample drafts with findings and can approve or reject either sample without a model call. Sending a sample back for revision uses the normal model-backed workflow. Workspace expiry removes the saved reviews, draft versions, assistant messages, decisions and graph checkpoints. It skips an actively locked review until a later cleanup pass. Metadata-only audit records are retained.
 
-In demo mode, choose **Admin sign in** above **Settings** in the sidebar. After sign-in the link reads **Admin**. The backend verifies the scrypt hash in `ADMIN_PASSWORD_HASH`, issues an eight-hour session, and revokes it on logout. To generate the hash for the environment, run this from `backend/` and enter the chosen password when prompted:
+In demo mode, choose **Admin sign in** above **Settings** in the sidebar. Successful sign-in opens the Dashboard. The sidebar link reads **Admin** and opens the page where you can log out. The backend verifies the scrypt hash in `ADMIN_PASSWORD_HASH`, issues an eight-hour session, and revokes it on logout. To generate the hash for the environment, run this from `backend/` and enter the chosen password when prompted:
 
 ```sh
 python - <<'PYTHON'
