@@ -114,7 +114,8 @@ Found in the second Phase 6.5 live test on local Ollama models. These change age
 - **Goal:** let the assistant use outside apps the editor connects, such as email, so it can find a writer's sources or draft a reply.
 - **Scope:** connect external MCP servers from Settings → Integrations → Connected apps (an empty section in Phase 6.5). EditoralFlow already serves MCP (Phase 6); here it also becomes a client.
 - **Rules:** a write action in a connected app (sending an email, for example) runs only after the editor clicks it, as with review decisions ([ADR 0030](../decisions/0030-shared-tools-layer-and-human-only-approval.md)). Content from a connected app, such as an email body, is untrusted input, so this phase builds on Phase 7's prompt-injection handling.
-- **Status:** next phase (owner's choice, 2026-12-08); not yet designed.
+- **Design:** [phases/phase-8-connectors.md](../phases/phase-8-connectors.md) (proposed).
+- **Status:** next phase (owner's choice, 2026-12-08); design under review.
 
 ## Phase 9: Editor memory
 
