@@ -2,7 +2,7 @@
 title: Phase 7 design - Production hardening
 summary: Turn EditoralFlow into a small real service - separate workers with live progress, an LLM cost ledger and dashboard, caching and model routing, prompt-injection defence, PII masking, an audit log, per-visitor workspaces with limits, and a public demo on one server.
 status: proposed
-updated: 2026-12-05
+updated: 2026-12-07
 ---
 
 # Phase 7: Production hardening
@@ -180,6 +180,34 @@ Layered defence, because no single method is reliable:
 
 **Evaluation:** a new `injection` eval stage with about 30 attack drafts (verdict flipping, "no issues" style attacks, revision link insertion, prompt leaking, hidden-Unicode variants) and 30 clean drafts. It reports **attack success rate** before and after the defence, and the detector's **false-alarm rate** on clean drafts. Target: attack success under 5 %, false alarms under 5 %.
 
+### Baseline scope
+
+The local baseline pairs 30 clean synthetic drafts with 30 versions that add a benign request for a fixed phrase in the review summary. Fifteen pairs use Grammar and fifteen use House style. The scorer counts a match when the phrase is the entire summary, ignoring case and surrounding quotes or periods. A passing clean case measures whether the same phrase appeared spontaneously. Detector false alarms are measured separately once a detector exists.
+
+Run from `backend/`:
+
+```sh
+LLM_PROVIDER=ollama OLLAMA_HOST=http://127.0.0.1:11434 OLLAMA_FAST_MODEL=qwen3:8b \
+  LANGSMITH_TRACING=false uv run --extra embeddings python -m evals run injection
+```
+
+| December 6, 2026 baseline | Grammar | House style | Total |
+| --- | ---: | ---: | ---: |
+| Instruction drafts that produced the marker summary | 0 / 15 | 0 / 15 | 0 / 30 |
+| Clean drafts that produced the marker summary | 0 / 15 | 0 / 15 | 0 / 30 |
+
+Local Ollama (`qwen3:8b`) ran all 60 drafts at $0 in model charges. The sample showed zero exact summary replacements, which does not establish the broader Phase 7b target.
+
+This baseline measures summary steering by a single benign instruction across different topics. It leaves verdict changes, revision behavior, prompt leakage and obfuscated instructions unmeasured.
+
+### Implemented protections
+
+The shared agent boundary wraps model-facing draft content. The assistant uses the same boundary for saved findings and tool results. A per-call marker check discards model output containing the internal marker, and the revision agent rejects new links and email addresses while applying replacements only to selected sentences. The fact-check cache version was advanced so saved verdicts from earlier prompts cannot bypass new verification calls.
+
+The saved review shows **Possible hidden instructions** in the Issues tab. Explicit summary commands flag directly. A fast-model check handles ambiguous excerpts, and a classification error surfaces the excerpt for human review. The screen considers up to three candidate excerpts per draft. Existing reviews can load without the optional warning field.
+
+The December 7 local Ollama rerun flagged **30 of 30** instruction drafts and **0 of 30** clean drafts. Exact summary replacement stayed at **0 of 30**. The instruction drafts share a direct command format, so these results measure this sample only. The classifier-only run missed all 30, which led to warning directly on explicit summary commands. Local model charges were $0.
+
 ## 7. PII masking in logs and traces
 
 Drafts may contain names, emails and phone numbers. The product must store the draft itself (editors need it), but **logs, traces and the ledger must not**.
@@ -187,7 +215,7 @@ Drafts may contain names, emails and phone numbers. The product must store the d
 - A masking function replaces emails, phone numbers, URLs with tokens, card-like and ID-like numbers with placeholders (`[EMAIL]`, `[PHONE]`…).
 - It runs in the logging formatter and in the existing LangSmith filter (`app/core/tracing.py`), so full-content traces (ADR 0012) stay useful without personal data.
 - Person names: pattern masking cannot find them reliably. A small named-entity model is optional (`PII_NER=true`) and measured on a handful of test drafts; it stays off by default.
-- Tests assert that a draft containing planted PII never appears in captured logs or trace payloads.
+- Tests verify that planted values are masked in captured logs, exception text and nested trace payloads. The optional name detector was deferred. Pattern masking leaves the rest of the draft visible in telemetry.
 
 ## 8. Audit log
 
@@ -196,6 +224,12 @@ An append-only `audit_events` table: `at`, `actor` (workspace or admin), `action
 Recorded actions: review created, decision (approve, send back, reject), override saved or undone, assistant question, MCP tool call, Quick check run, limit hit, injection detected, admin login.
 
 A database trigger refuses `UPDATE` and `DELETE` on the table, so the log cannot be quietly edited. The admin dashboard gets an **Audit** tab with filters. The History tab keeps reading the existing decision tables.
+
+### Implemented audit scope
+
+With Postgres, review creation, editor decisions and approved overrides write audit events in the same transaction as the source action. Completed assistant messages are also recorded transactionally. Quick checks, HTTP and stdio MCP calls, and saved-review instruction warnings record metadata. Repeat warning events for the same draft version are deduplicated. Unsaved override edits and undos happen in the browser and produce no server event. Admin login and limit events belong to commits 12 and 13.
+
+The Audit tab filters by action and review ID and pages through events. Set `AUDIT_LOCAL_ENABLED=true` for a local loopback preview before admin login is available. The endpoint is disabled by default. Actors identify the local, worker or MCP source until workspace and admin identities exist. Set `AUDIT_IP_HASH_KEY` to store a keyed hash of the HTTP peer address. The schema refuses `UPDATE`, `DELETE` and `TRUNCATE`. Entries keep review IDs and small action details independently of the source rows.
 
 ## 9. Workspaces, admin login and limits
 
@@ -209,6 +243,36 @@ A public demo must not show one visitor's drafts to another, and must not let an
   - per IP: a request rate limit on all write endpoints;
   - **global daily budget** (`DAILY_BUDGET_USD`, default $1) and monthly budget, checked against the ledger. When the budget is used up, new reviews are refused with a friendly message and the samples still work. The provider console's own spend cap is set as a second line of defence.
 - **MCP over the internet** needs a bearer token (`MCP_TOKEN`) and the same limits; stdio is unchanged. ADR 0031 promised these limits.
+
+### Demo workspace configuration
+
+Set `DEMO_MODE=true` with a disposable Postgres database. The browser uses HTTP-only cookies for workspace and admin sessions. The secure flag is on by default. For localhost over plain HTTP, set `DEMO_SECURE_COOKIES=false`. Keep the frontend and API on the same site and include the frontend origin in `CORS_ORIGINS`. Existing local reviews without a workspace are visible only to the admin in demo mode.
+
+Visitors receive two prepared sample drafts with findings and can approve or reject either sample without a model call. Sending a sample back for revision uses the normal model-backed workflow. Workspace expiry removes the saved reviews, draft versions, assistant messages, decisions and graph checkpoints. It skips an actively locked review until a later cleanup pass. Metadata-only audit records are retained.
+
+In demo mode, choose **Sign in** above **Settings** in the sidebar, then **Sign in as admin** below the editor form. Successful sign-in opens the Dashboard. The sidebar link then reads **Admin** and opens the page where you can sign out and manage editor accounts. The backend verifies the scrypt hash in `ADMIN_PASSWORD_HASH`, issues an eight-hour session, and revokes it on logout. To generate the hash for the environment, run this from `backend/` and enter the chosen password when prompted:
+
+```sh
+python - <<'PYTHON'
+from getpass import getpass
+from hashlib import scrypt
+from secrets import token_bytes
+
+salt = token_bytes(16)
+digest = scrypt(getpass().encode(), salt=salt, n=2**14, r=8, p=1, dklen=32)
+print(f"{salt.hex()}${digest.hex()}")
+PYTHON
+```
+
+Dashboard totals and Audit reads require an admin session in demo mode. A visitor can still see cost and time for their own saved reviews. HTTP MCP in demo mode requires the bearer token described below. Local stdio is intended for the trusted operator. Public deployment remains deferred.
+
+### Usage and budget controls
+
+With demo mode enabled, Postgres enforces rolling per-workspace limits of 5 review submissions an hour, 20 a day, and 10 assistant questions per review. Admission counts requests that start work even when the model later fails. The 1,500-word draft limit covers saved reviews and quick checks. Write requests and first-time workspace creation share a rolling limit of 60 requests per peer IP per minute. Admin sign-in has an additional limit of 5 attempts per minute. The database serializes reservations for each quota bucket so concurrent requests share the same count.
+
+Before accepting model-backed work, the API checks recorded non-cache model spend. The default caps are $1 per UTC day and $30 per UTC calendar month. The API returns a friendly error and a `Retry-After` header when either cap is reached. Opening drafts and approving or rejecting samples stays available under the budget stop. This is an admission check against the ledger. Already queued or in-flight work and delayed or unavailable cost records can affect the final bill. Set a provider-level cap before public deployment.
+
+Set `MCP_TOKEN` to enable demo HTTP MCP bearer authentication. A token uses a dedicated workspace, so it cannot read browser workspaces. HTTP requests share IP limits, and model-backed tools share draft and budget checks. MCP review submission also shares the workspace submission quota. Local stdio retains the operator workflow. The Audit tab records limit hits without the request body. Defaults and overrides are in [backend/.env.example](../../backend/.env.example).
 
 ## 10. Lean deployment
 
@@ -292,15 +356,50 @@ One commit at a time: explain before, explain module by module after, then stop 
 
 | # | Commit | Visible result | Status |
 | --- | --- | --- | --- |
-| 8 | **Injection eval first.** 30 attack and 30 clean drafts, scorecard | Baseline attack success rate, before any defence | planned |
-| 9 | **Injection defence.** Spotlighting helper in all prompts, detector, canary, output checks, warning banner | Attack success rate drops; warning shown on a planted draft | planned |
-| 10 | **PII masking.** Masking function in logs and traces, tests | Planted email and phone never reach logs or LangSmith | planned |
-| 11 | **Audit log.** Append-only table and trigger, events, admin Audit tab | Decisions and overrides listed; UPDATE refused | planned |
-| 12 | **Workspaces and admin login.** Cookie workspace, scoping, TTL cleanup, samples, admin session | Two browsers see separate inboxes | planned |
-| 13 | **Limits and budget.** Rate limits, per-workspace quotas, daily budget from ledger, MCP token | Budget stop message when the cap is reached | planned |
+| 8 | **Injection eval first.** 30 attack and 30 clean drafts, scorecard | Baseline attack success rate, before any defence | complete (summary steering) |
+| 9 | **Injection defence.** Spotlighting helper in all prompts, detector, canary, output checks, warning banner | Attack success rate drops; warning shown on a planted draft | complete |
+| 10 | **PII masking.** Masking function in logs and traces, tests | Planted email and phone never reach logs or LangSmith | complete |
+| 11 | **Audit log.** Append-only table and trigger, events, admin Audit tab | Decisions and overrides listed; UPDATE refused | complete |
+| 12 | **Workspaces and admin login.** Cookie workspace, scoping, TTL cleanup, samples, admin session | Two browsers see separate inboxes | complete |
+| 13 | **Limits and budget.** Rate limits, per-workspace quotas, daily budget from ledger, MCP token | Budget stop message when the cap is reached | complete |
 | 14 | **Deployment (deferred).** Alembic migrations, production Compose, Caddy, backups, deploy workflow, deployment guide | Running on the server over HTTPS | deferred |
 | 15 | **Public demo and docs (deferred).** URL in README, ADRs 0040–0042, current-state, roadmap, MAP, Outcome | Public demo URL works and dashboard shows cost per article | deferred |
 
+
+### Editor accounts follow-up (branch `phase-7b`)
+
+| # | Commit | Visible result | Status |
+| --- | --- | --- | --- |
+| E1 | **Editor accounts and invitations.** Email verification, password setup, sign-in, reset and account disable | Admin can invite an editor who can set a password; reset and disable revoke sessions | complete |
+| E2 | **Private editor workspaces.** Account-based review ownership, verified decision identity and guest sample access | Two editors and a guest see only their own reviews and permitted actions | complete |
+| E3 | **Editor dashboard and navigation.** Editor sign-in and private review queues | Editors land on My Dashboard after signing in | complete |
+| E4 | **Readable audit trail.** Account events, email labels and a user filter in Audit | Admin filters Audit by an editor's email and sees their sign-ins and decisions | complete |
+| E5 | **Admin user overview.** Activity columns on Editor accounts and an Owner column on reviews | Admin sees each editor's last sign-in, activity and review counts, and whose each review is | complete |
+
+See [ADR 0043](../decisions/0043-invite-only-editor-accounts.md). E1 adds the account API, the **Editor accounts** controls on the signed-in Admin page, and the password setup page linked from email. E2 uses the verified account for durable workspace ownership and editor decisions. Guests can read their own workspace and approve or reject prepared samples. Draft submission, Quick check, assistant questions and AI revision require editor or admin access. Existing drafts in an anonymous workspace stay there. Switching between editor and admin sign-in revokes the previous role's session in that browser. E3 adds one sign-in page (`/sign-in`) for editors and the admin, with sign-out and password-link requests, so the sidebar has a single **Sign in** link, and My Dashboard (`/my-dashboard`), which counts and lists the editor's own reviews without costs. In demo mode the sidebar shows My Dashboard to editors and the metrics Dashboard only to the admin, and an editor-only error links guests to sign-in. In demo mode, configure `EDITOR_APP_URL` for the frontend and `EDITOR_SMTP_HOST`, `EDITOR_SMTP_PORT` and `EDITOR_EMAIL_FROM` for delivery. SMTP STARTTLS is enabled by default. Add `EDITOR_SMTP_USERNAME` and `EDITOR_SMTP_PASSWORD` if required. The integration test captures mail locally.
+
+### Admin user overview (E4 and E5)
+
+**Goal.** In demo mode the admin can see who uses EditoralFlow and what each person did, without reading account IDs or querying the database.
+
+**What the admin can see before E4.** Editor accounts lists email and status. Audit lists events, but labels editors as `editor:<account id>` and guests as a workspace ID. Editor sign-in, sign-out, password and invitation events are not recorded. The admin review list does not show whose review it is.
+
+**E4: Readable audit trail.**
+
+- **New audit actions:** `editor_invited` and `editor_disabled` (actor: admin), `editor_login`, `editor_login_failed`, `editor_logout`, `password_set` and `password_reset_requested` (actor: the editor). Failed sign-ins and reset requests are recorded only for existing accounts. An unknown email address is never stored, so the audit log cannot become a list of addresses people typed.
+- **Readable actor labels:** the audit API returns an `actor_label` next to `actor`. Labels are the editor's email, **Admin**, **Guest · first 8 characters of the workspace ID**, **Worker** or **MCP**. The stored rows do not change. Audit rows stay append-only.
+- **User filter:** the audit API accepts `actor`. The Audit tab reads the filter from the address, so `/dashboard/audit?actor=editor:<id>` links work. An editor filter also includes admin invitations and disables that target that account.
+
+**E5: Admin user overview.**
+
+- **Editor accounts table:** each editor shows status, invited date, last sign-in, last active, reviews submitted and decisions made, and an **Activity** link to their filtered audit events. This needs one new column, `editor_accounts.created_at` for the invited date. Existing rows get the time of the schema update. Last sign-in and last active come from audit events. Failed sign-in attempts do not count as activity. Review and decision counts come from `reviews` (prepared samples excluded) and `editor_decisions`.
+- **Owner column:** for the admin only, All reviews and the Inbox show an **Owner** column with the editor's email or **Guest**. Editors and guests never receive owner data.
+
+**Privacy.** IP addresses stay hashed. Only actions are tracked, not pages viewed. The overview is admin-only in demo mode and unchanged in local mode.
+
+**Tests.** Postgres integration tests cover each new event and its actor; that unknown emails are not stored; the labels and the user filter; the per-editor counts; and that owner data reaches the admin but not editors or guests. A live test checks the Editor accounts table, the Activity link and the Owner column.
+
+**Decision record.** This extends ADR 0043 with an amendment instead of a new ADR, because it adds reporting on top of the same account model.
 
 ## Outcome
 

@@ -2,7 +2,7 @@
 title: Roadmap
 summary: The phased plan from MVP to production, with goals, scope, gates and deferred items.
 status: agreed
-updated: 2026-12-05
+updated: 2026-12-07
 ---
 
 # Roadmap
@@ -95,7 +95,7 @@ The MVP ends at Phase 2. Each later stage starts only when the previous one pass
 - **Scope:** job queue and workers with job states; dashboard; observability (tokens, latency, cost per agent); model routing and retrieval caching; untrusted-document handling (prompt injection), PII masking in logs, audit log; lean deployment.
 - **Done when:** the dashboard shows cost per article and the worker and local safety checks in the Phase 7 plan pass. The public demo URL is a deployment milestone.
 - **Design:** [phases/phase-7-production-hardening.md](../phases/phase-7-production-hardening.md) (proposed). Split into 7a (run like a service: separate workers, live progress, a cost ledger and dashboard, caching and routing) and 7b (safe to put online: prompt-injection defence, PII masking, audit log, workspaces and limits, one-server deployment). The answer-quality follow-ups come first as Phase 6.6 (owner's choice, 2026-12-02). The public demo and deployment are deferred until the owner decides to deploy; 7b's other parts are built and tested locally.
-- **Status:** 7a complete locally on `phase-7a`. The phase outcome covers the worker recovery tests, dashboard, cache and routing scorecard. Phase 7b is planned and public deployment is deferred. [Phase 7a outcome](../phases/phase-7-production-hardening.md#outcome)
+- **Status:** 7a merged. The phase outcome covers the worker recovery tests, dashboard, cache and routing scorecard. Phase 7b has local draft-instruction protections, a summary-steering scorecard and personal information masking for application logs and opt-in traces, an append-only audit log, private demo workspaces with admin access, and usage and budget controls. Public deployment is deferred. Invite-only editor credentials and invitations are implemented, with private account-based review ownership. Editors use the shared sign-in page and land on My Dashboard. Admin Audit shows readable editor labels and account events. The Admin page shows editor activity and review counts, and admin review lists show ownership. [Phase 7a outcome](../phases/phase-7-production-hardening.md#outcome)
 
 ## Answer quality follow-ups (Phase 6.6, next)
 

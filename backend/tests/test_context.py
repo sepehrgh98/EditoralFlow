@@ -10,7 +10,7 @@ from app.agents.critic import CriticAnswer
 from app.retrieval.base import Passage, Retriever
 from app.retrieval.corpus import Document
 from app.workflows.fact_check_graph import build_fact_check_graph
-from tests.fakes import FakeLLM, FakeReranker
+from tests.fakes import FakeLLM, FakeReranker, prompt_data
 
 
 def hit(doc_id: str, *sentences: str) -> Passage:
@@ -133,10 +133,10 @@ async def test_fact_check_traces_citation_and_critic_judgment(holds: bool) -> No
     else:
         assert result.verdict.citations == []
     _, verify_call, critic_call = llm.calls
-    assert verify_call.prompt.endswith(expected)
+    assert prompt_data(verify_call.prompt).endswith(expected)
     assert critic_call.schema is CriticAnswer
     assert critic_call.tier == "fast"
-    assert critic_call.prompt == (
+    assert prompt_data(critic_call.prompt) == (
         f"Claim:\n{claim}\n\nVerdict label:\nsupported\n\n"
         f"Numbered cited sentences (JSON array):\n{json.dumps([dict(number=1, text=answer)])}"
     )

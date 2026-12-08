@@ -83,10 +83,34 @@ class Settings(BaseSettings):
 
     # Durable editorial reviews
     database_url: SecretStr | None = None
+    demo_mode: bool = False
+    demo_secure_cookies: bool = True
+    workspace_ttl_days: int = Field(default=7, ge=1)
+    admin_password_hash: SecretStr | None = None
+    editor_smtp_host: str | None = None
+    editor_smtp_port: int = Field(default=587, ge=1, le=65535)
+    editor_smtp_starttls: bool = True
+    editor_smtp_username: str | None = None
+    editor_smtp_password: SecretStr | None = None
+    editor_email_from: str | None = None
+    editor_app_url: str | None = None
+    audit_local_enabled: bool = False
+    audit_ip_hash_key: SecretStr | None = None
     review_worker_concurrency: int = Field(default=2, gt=0)
 
     # MCP exposes only read tools unless explicitly enabled.
     mcp_allow_write: bool = False
+    mcp_token: SecretStr | None = None
+
+    # Demo admission limits
+    demo_max_draft_words: int = Field(default=1500, gt=0)
+    demo_reviews_per_hour: int = Field(default=5, gt=0)
+    demo_reviews_per_day: int = Field(default=20, gt=0)
+    demo_questions_per_review: int = Field(default=10, gt=0)
+    ip_writes_per_minute: int = Field(default=60, gt=0)
+    admin_logins_per_minute: int = Field(default=5, gt=0)
+    daily_budget_usd: float = Field(default=1.0, ge=0, allow_inf_nan=False)
+    monthly_budget_usd: float = Field(default=30.0, ge=0, allow_inf_nan=False)
 
     # App
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
@@ -94,6 +118,8 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _require_provider_key(self) -> "Settings":
+        if self.demo_mode and not self.database_url:
+            raise ValueError("DEMO_MODE requires DATABASE_URL.")
         if self.llm_provider == "anthropic" and self.anthropic_api_key is None:
             raise ValueError(
                 "LLM_PROVIDER is 'anthropic' but ANTHROPIC_API_KEY is not set. "

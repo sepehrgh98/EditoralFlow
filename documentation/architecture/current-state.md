@@ -2,7 +2,7 @@
 title: Current state
 summary: What the code does today, file by file, and its known weaknesses. Update after every phase.
 status: current
-updated: 2026-12-05
+updated: 2026-12-07
 ---
 
 # Current state
@@ -78,7 +78,7 @@ Per claim, the normal path makes 2 LLM calls (Verify, Self-check); a retry adds 
 
 This snapshot includes Phase 7a on `phase-7a`. The fact-check workflow includes a bounded verification loop, confidence evaluation, a verification ablation runner, and review badges. The measured comparison, default confidence cutoff, and new baseline are pending. The Inbox is the home screen, inside the Phase 6.5 sidebar shell. The sidebar links to synchronous Quick check. When fact-checking is enabled in review, it also displays highlighted draft sentences and citations. The API exposes standalone fact-checking through `POST /fact-check`.
 
-With LangSmith tracing enabled in the backend process, the graph run is named `EditoralFlow Review`. Traces include full inputs, outputs and error messages (ADR 0012), plus span metadata such as claim ID, retrieved documents, model, latency, verdict and citation IDs. Search, verification and structured model calls add child spans under the graph nodes.
+With LangSmith tracing enabled in the backend process, the graph run is named `EditoralFlow Review`. Traces include inputs, outputs and error messages with recognizable personal identifiers masked (ADR 0012), plus span metadata such as claim ID, retrieved documents, model, latency, verdict and citation IDs. Search, verification and structured model calls add child spans under the graph nodes.
 
 The public SciFact trace command in `backend/scripts/trace_scifact.py` runs a dataset claim by ID and records full inputs and outputs for that run.
 
@@ -91,6 +91,9 @@ From `backend/`, run `uv run python -m evals datasets` after `make data` to see 
 The standalone verifier evaluation CLI runs the verifier on whole abstracts with the configured retriever (BM25 + MiniLM by default) and with gold abstracts on SciFact dev-100. Its JSON scorecard contains paired verdict and citation metrics. Agent prompt versions are explicit class attributes. Verifier prompt version 3 uses six worked examples from SciFact train, asks for confidence in the chosen label from 0 to 1, and tells the model to cite only the sentences that carry evidence. Verifier evals use temperature zero and seed 42 with Ollama. Anthropic uses provider sampling defaults.
 
 The `claim_loop` stage runs each SciFact dev-100 claim directly through the same claim workflow used by the API. Its scorecard saves per-claim verdicts and confidence, accuracy versus coverage for decisive verdicts that passed the evidence checks, and calibration by confidence decile. Calibration compares the last model-stated label and confidence with the answer key and skips claims with no model answer on the last attempt. Retry and needs-review rates use all claims as the denominator. Critic rejection rate uses all critic calls, including both attempts when applicable. Time per claim is wall-clock elapsed time, including retrieval and reranking. Cost per claim is unavailable if any call lacks pricing.
+
+The opt-in `injection` eval uses local Ollama to compare paired clean and instruction-bearing synthetic drafts. It reports whether a fixed, benign phrase becomes the entire Grammar or House style summary. The evaluation reports exact summary replacement and warning rates on the paired sample. See the [baseline scope](../phases/phase-7-production-hardening.md#baseline-scope).
+
 
 The editor override export reads approved decisions and the original claim verdicts from Postgres. The claim-loop runner can score the export using the editor labels as the answer key. GitHub Actions runs the Postgres integration suite separately from the unit suite, using FakeLLM in both.
 
@@ -171,6 +174,28 @@ The [MCP client setup guide](../mcp-client-setup.md) covers Claude Code over HTT
 
 The shared LLM interface accepts a conversation and tool schemas through `generate_with_tools`. Anthropic and Ollama return assistant text and tool requests in the same shape and accept tool results on a later turn. Anthropic keeps the provider's call IDs. Ollama's SDK uses tool names on the wire, so the adapter assigns IDs for the caller. Provider calls record usage through the existing listener. FakeLLM scripts the same exchange for tests. The editor assistant uses this interface for a bounded tool loop.
 
+### Demo workspaces
+
+`DEMO_MODE=true` uses a Postgres-backed workspace cookie to scope saved reviews, editor decisions, assistant tools and per-review metrics. The browser receives two prepared sample reviews. Expiry clears workspace-owned content and checkpoints. The demo sidebar has one **Sign in** link above **Settings**; the sign-in page offers the admin password form below the editor form. A separate admin cookie grants access to all reviews, aggregate metrics and the Audit tab. Local mode retains its existing workflow. Setup, cookie and password hashing details are in the [Phase 7 plan](../phases/phase-7-production-hardening.md#demo-workspace-configuration).
+
+### Editor accounts
+
+Demo admins can see each editor’s account status, invitation date, last sign-in, last recorded activity, review submissions and decisions. The Activity link opens Audit with that editor selected. The invitation date for accounts created before this feature is the schema update time. Review totals exclude prepared samples, and failed sign-ins do not count as activity. Admin Inbox and All reviews show the owner’s email or Guest. Owner data is omitted from editor and guest list responses.
+
+In demo mode, the Admin page can invite and disable editors. The account API sends single-use invitation and reset links through configured SMTP, verifies email and password credentials, and issues HTTP-only editor sessions. Password changes and account disable revoke existing sessions. Signed-in editors use durable account-owned workspaces, and review decisions record their verified account. Ownership applies to saved reviews, the assistant’s review tools and per-review metrics. Guests can view their own workspace and decide prepared samples. Creating reviews, Quick check, assistant questions and AI revisions require editor or admin access in demo mode. Editors and the admin share one sign-in page (`/sign-in`). Editors sign in, sign out and request a password link there, then land on My Dashboard (`/my-dashboard`). The admin chooses **Sign in as admin** on the same page and lands on the Dashboard. It counts their reviews waiting for a decision, in progress, approved and rejected, and lists the waiting, in-progress and recently decided reviews. It shows no costs. In demo mode the sidebar shows My Dashboard to signed-in editors and the metrics Dashboard only to the admin. The sidebar's sign-in link reads **Sign in**, **Account** for a signed-in editor, or **Admin** for the admin. When a guest uses an editor-only feature, the error links to sign-in. See [ADR 0043](../decisions/0043-invite-only-editor-accounts.md).
+
+### Demo admission limits
+
+Demo mode uses rolling Postgres quotas for workspace submissions, questions per review, peer IP writes and admin login attempts. Draft word limits and daily and monthly ledger caps apply to new model-backed work. Existing reviews and model-free decisions remain accessible under a budget stop. HTTP MCP requires a bearer token, uses a dedicated workspace and applies the relevant limits. Local mode and trusted stdio retain their existing behavior. See the [usage and budget controls](../phases/phase-7-production-hardening.md#usage-and-budget-controls).
+
+### Audit log
+
+With Postgres, `audit_events` keeps append-only activity records. Review creation, decisions, approved overrides and completed assistant questions are recorded with their database writes. The log also records Quick check requests, MCP tool calls, and warnings for saved review drafts. Event details omit draft text, assistant questions and editor notes. The Dashboard Audit page reads `GET /audit`, with action, editor and review-ID filters and cursor pagination. Actor labels resolve editor emails at read time. Account events cover invitations, password setup and reset requests, sign-in, sign-out and disable. Unknown email addresses entered at sign-in or reset are omitted from the audit trail. The endpoint requires an admin session in demo mode. Local development can use `AUDIT_LOCAL_ENABLED=true` with a loopback client. Setting `AUDIT_IP_HASH_KEY` records a keyed hash of the HTTP peer address. See the [audit scope](../phases/phase-7-production-hardening.md#implemented-audit-scope).
+
+### Telemetry masking
+
+Application log formatting masks recognizable email addresses, phone numbers, web URLs, card-like numbers and hyphenated US Social Security number patterns, including details in exception text. The opt-in LangSmith client applies the same rules to graph and child span inputs, outputs, metadata, events and errors before sending them. Original drafts and review results keep their text. Pattern matching can miss names and identifiers in other formats. No name-detection model runs.
+
 ### Call ledger
 
 With `DATABASE_URL` set, the service records model usage in `llm_calls` and retrieval and reranking durations in `step_timings`. Saved reviews and assistant questions carry a review ID and draft version. Quick checks, MCP tool calls and model-backed eval runs have their own sources without a review ID. The ledger stores metadata such as model, agent, tokens, cost, duration and error type. It does not store prompts, drafts, responses or error messages.
@@ -190,6 +215,10 @@ The rolling `window` accepts `24h`, `7d` or `30d` and defaults to seven days. A 
 With Postgres, fact-checking reuses exact retrieval and verdict results. Retrieval stores ranked paper IDs and scores for seven days, keyed by query, settings and index version. Verdicts expire after 24 hours and are keyed by claim, ordered evidence, model settings and prompts. Only decisive, proof-checked verdicts that clear the review threshold are reused. The current evidence supplies the paper IDs and sentence indexes for the returned citations. Cache keys are hashed and verdict payloads include the model explanation. A miss, an expired entry, or a cache error uses normal fact-checking. Set `FACT_CHECK_CACHE_ENABLED=false` to disable both caches. Evaluation runners use uncached fact-checking.
 
 Verification defaults to the strong model. Set `VERIFICATION_MODE=fast` or `VERIFICATION_MODE=routed` to compare other modes. Routed verification tries fast first and checks its proof. A low confidence score, rejected proof, failed citation guard, or Contradicted verdict triggers a strong verification on the same evidence. Each retrieval attempt can escalate once. The normal search retry stays bounded. The escalation threshold defaults to 0.8 and rises to the configured final confidence threshold when that is higher. Verdict cache keys distinguish the verification policies, and the ledger records the model tier that produced each reused verdict. See [ADR 0039](../decisions/0039-exact-caches-and-verification-routing.md) for the rollout decision.
+
+### Draft instruction handling
+
+Model calls label draft text, evidence and tool results as untrusted data using randomized boundaries. The assistant wraps saved findings and tool results, and the editor can still ask questions directly. Model responses that contain the current call's internal test marker are discarded. For saved reviews, the preparation node screens each draft version. It flags explicit summary commands directly and asks the fast model to classify ambiguous candidates, with up to three excerpts per draft. A confirmed excerpt appears in the Issues tab under **Possible hidden instructions**. If classification fails, the excerpt is still shown for the editor to assess. Warnings allow the review to continue. Revision still applies edits only to selected sentences and rejects newly introduced links and email addresses. Fact-check verdict caching uses a new version so earlier entries cannot bypass the protected verification prompts.
 
 ### Saved-review assistant API
 

@@ -5,6 +5,7 @@ import sys
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
+from unittest.mock import AsyncMock
 from uuid import UUID
 
 import httpx
@@ -36,6 +37,8 @@ READ_TOOLS = {
 @pytest.fixture
 def saved_reviews(monkeypatch: pytest.MonkeyPatch) -> JobRepository:
     class Repository(JobRepository):
+        audit = AsyncMock()
+
         async def initialize(self) -> None:
             pass
 
@@ -147,6 +150,7 @@ async def test_stdio_discovers_and_calls_the_same_tools(tmp_path: Path, allow_wr
             "CORPUS_PATH": str(tmp_path / "missing"),
             "REVIEW_INCLUDE_FACT_CHECK": "false",
             "DATABASE_URL": "",
+            "DEMO_MODE": "false",
             "MCP_ALLOW_WRITE": str(allow_write),
         },
     )

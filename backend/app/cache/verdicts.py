@@ -10,7 +10,7 @@ from app.core.config import Settings
 from app.llm.base import ModelTier, Usage
 from app.models.fact_check import Citation, Verdict
 
-_VERDICT_CACHE_VERSION = 1
+_VERDICT_CACHE_VERSION = 2
 _VERDICT_TTL_SECONDS = 24 * 3600
 
 

@@ -20,6 +20,8 @@ from app.models.editor_decision import (
     SendBackDecision,
 )
 from app.models.progress import ReviewProgress
+from app.security.audit import AuditRepository, append_event
+from app.security.workspaces import restricted, workspace_id, workspace_scope
 
 _SCHEMA_PATH = Path(__file__).with_name("review_schema.sql")
 # Serialize schema initialization across app instances on the same database.
@@ -40,6 +42,7 @@ class ReviewJob:
     updated_at: datetime
     last_error: str | None = field(default=None, kw_only=True)
     progress: ReviewProgress | None = field(default=None, kw_only=True)
+    is_sample: bool = field(default=False, kw_only=True)
 
 
 @dataclass(frozen=True)
@@ -52,6 +55,7 @@ class ReviewListHead(ReviewListItem):
     """A list row plus the start of the current draft, unflattened, for deriving a title."""
 
     head: str
+    owner_label: str | None = field(default=None, kw_only=True)
 
 
 @dataclass(frozen=True)
@@ -66,6 +70,7 @@ class ReviewVersion:
 class ReviewRepository:
     def __init__(self, database_url: str) -> None:
         self._database_url = database_url
+        self.audit = AuditRepository(database_url)
 
     async def initialize(self) -> None:
         async with await AsyncConnection.connect(self._database_url, connect_timeout=5) as conn:
@@ -85,11 +90,11 @@ class ReviewRepository:
         ):
             await cursor.execute(
                 """
-                INSERT INTO reviews (id, status, current_version)
-                VALUES (%s, 'queued', 1)
+                INSERT INTO reviews (id, status, current_version, workspace_id)
+                VALUES (%s, 'queued', 1, %s)
                 RETURNING id, status, current_version, created_at, updated_at
                 """,
-                (review_id,),
+                (review_id, workspace_id()),
             )
             job = await cursor.fetchone()
             assert job is not None
@@ -100,6 +105,7 @@ class ReviewRepository:
                 """,
                 (review_id, text),
             )
+            await append_event(conn, "review_created", review_id=review_id, version=1)
             await conn.execute("NOTIFY editoralflow_review_jobs")
         return job
 
@@ -110,10 +116,11 @@ class ReviewRepository:
         ):
             await cursor.execute(
                 """
-                SELECT id, status, current_version, created_at, updated_at, last_error, progress
-                FROM reviews WHERE id = %s
+                SELECT id, status, current_version, created_at, updated_at, last_error, progress,
+                       is_sample
+                FROM reviews WHERE id = %s AND (NOT %s OR workspace_id = %s)
                 """,
-                (review_id,),
+                (review_id, restricted(), workspace_id()),
             )
             return await cursor.fetchone()
 
@@ -309,13 +316,17 @@ class ReviewRepository:
                        left(trim(regexp_replace(v.text, '[[:space:]]+', ' ', 'g')), 160) AS preview
                 FROM reviews r
                 JOIN review_versions v ON v.review_id = r.id AND v.version = r.current_version
+                WHERE NOT %s OR r.workspace_id = %s
                 ORDER BY r.created_at DESC, r.id DESC
-                """
+                """,
+                (restricted(), workspace_id()),
             )
             return await cursor.fetchall()
 
     async def list_review_heads(self) -> list[ReviewListHead]:
         """Same rows and order as `list_reviews`, with the draft's first 400 characters."""
+        scope = workspace_scope.get()
+        include_owner = bool(scope and scope.admin)
         async with (
             await AsyncConnection.connect(self._database_url, connect_timeout=5) as conn,
             conn.cursor(row_factory=class_row(ReviewListHead)) as cursor,
@@ -324,11 +335,16 @@ class ReviewRepository:
                 """
                 SELECT r.id, r.status, r.current_version, r.created_at, r.updated_at, r.progress,
                        left(trim(regexp_replace(v.text, '[[:space:]]+', ' ', 'g')), 160) AS preview,
-                       left(v.text, 400) AS head
+                       left(v.text, 400) AS head,
+                       CASE WHEN %s THEN COALESCE(a.email, 'Guest') END AS owner_label
                 FROM reviews r
                 JOIN review_versions v ON v.review_id = r.id AND v.version = r.current_version
+                LEFT JOIN workspaces w ON %s AND w.id = r.workspace_id
+                LEFT JOIN editor_accounts a ON a.id = w.editor_account_id
+                WHERE NOT %s OR r.workspace_id = %s
                 ORDER BY r.created_at DESC, r.id DESC
-                """
+                """,
+                (include_owner, include_owner, restricted(), workspace_id()),
             )
             return await cursor.fetchall()
 
@@ -346,11 +362,14 @@ class ReviewRepository:
                     attempts = 0, claimed_by = NULL, heartbeat_at = NULL, last_error = NULL,
                     progress = NULL
                 WHERE id = %s AND current_version = %s AND status = 'waiting_for_editor'
+                    AND (NOT %s OR workspace_id = %s)
                 """,
                 (
                     "revising" if isinstance(decision, SendBackDecision) else "running",
                     review_id,
                     version,
+                    restricted(),
+                    workspace_id(),
                 ),
             )
             if updated.rowcount != 1:
@@ -366,11 +385,12 @@ class ReviewRepository:
                 if isinstance(decision, ApproveDecision)
                 else []
             )
+            scope = workspace_scope.get()
             await cursor.execute(
                 """
                 INSERT INTO editor_decisions
-                    (review_id, version, action, editor_name, notes, overrides)
-                VALUES (%s, %s, %s, %s, %s, %s)
+                    (review_id, version, action, editor_name, notes, overrides, editor_account_id)
+                VALUES (%s, %s, %s, %s, %s, %s, %s)
                 RETURNING id, review_id, version, action, editor_name, notes, overrides, created_at
                 """,
                 (
@@ -380,10 +400,27 @@ class ReviewRepository:
                     decision.editor_name,
                     notes,
                     Jsonb(overrides),
+                    scope.editor_id if scope else None,
                 ),
             )
             saved = await cursor.fetchone()
             assert saved is not None
+            await append_event(
+                conn,
+                decision.action,
+                review_id=review_id,
+                version=version,
+                details={"decision_id": saved.id},
+            )
+            if isinstance(decision, ApproveDecision):
+                for override in decision.overrides:
+                    await append_event(
+                        conn,
+                        "override_saved",
+                        review_id=review_id,
+                        version=version,
+                        details={"claim_id": override.claim_id, "label": override.label},
+                    )
             await conn.execute("NOTIFY editoralflow_review_jobs")
             return saved
 

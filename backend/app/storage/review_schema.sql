@@ -50,3 +50,93 @@ CREATE TABLE IF NOT EXISTS assistant_messages (
 );
 
 CREATE INDEX IF NOT EXISTS assistant_messages_review_id_idx ON assistant_messages (review_id, id);
+
+CREATE TABLE IF NOT EXISTS audit_events (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    actor text NOT NULL,
+    action text NOT NULL,
+    review_id uuid,
+    version integer CHECK (version > 0),
+    details jsonb NOT NULL DEFAULT '{}'::jsonb,
+    ip_hash text
+);
+
+CREATE INDEX IF NOT EXISTS audit_events_review_idx ON audit_events (review_id, id DESC);
+CREATE INDEX IF NOT EXISTS audit_events_action_idx ON audit_events (action, id DESC);
+CREATE UNIQUE INDEX IF NOT EXISTS audit_events_injection_idx
+    ON audit_events (review_id, version) WHERE action = 'injection_detected';
+
+CREATE OR REPLACE FUNCTION reject_audit_mutation() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+    RAISE EXCEPTION 'Audit events are append-only.' USING ERRCODE = '55000';
+END
+$$;
+
+DROP TRIGGER IF EXISTS audit_events_append_only ON audit_events;
+CREATE TRIGGER audit_events_append_only
+    BEFORE UPDATE OR DELETE OR TRUNCATE ON audit_events
+    FOR EACH STATEMENT EXECUTE FUNCTION reject_audit_mutation();
+
+CREATE TABLE IF NOT EXISTS workspaces (
+    id uuid PRIMARY KEY,
+    token_hash text NOT NULL UNIQUE,
+    expires_at timestamptz NOT NULL
+);
+CREATE INDEX IF NOT EXISTS workspaces_expiration_idx ON workspaces (expires_at);
+ALTER TABLE reviews ADD COLUMN IF NOT EXISTS workspace_id uuid REFERENCES workspaces (id);
+CREATE INDEX IF NOT EXISTS reviews_workspace_idx ON reviews (workspace_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS admin_sessions (
+    token_hash text PRIMARY KEY,
+    expires_at timestamptz NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS demo_limit_key (
+    singleton boolean PRIMARY KEY CHECK (singleton),
+    secret uuid NOT NULL DEFAULT gen_random_uuid()
+);
+INSERT INTO demo_limit_key (singleton) VALUES (true) ON CONFLICT DO NOTHING;
+
+CREATE TABLE IF NOT EXISTS demo_requests (
+    bucket text NOT NULL,
+    at timestamptz NOT NULL DEFAULT clock_timestamp()
+);
+CREATE INDEX IF NOT EXISTS demo_requests_bucket_time_idx ON demo_requests (bucket, at);
+CREATE INDEX IF NOT EXISTS demo_requests_time_idx ON demo_requests (at);
+
+CREATE TABLE IF NOT EXISTS editor_accounts (
+    id uuid PRIMARY KEY,
+    email text NOT NULL UNIQUE,
+    password_hash text,
+    disabled boolean NOT NULL DEFAULT false
+);
+
+CREATE TABLE IF NOT EXISTS editor_password_links (
+    account_id uuid PRIMARY KEY REFERENCES editor_accounts (id) ON DELETE CASCADE,
+    token_hash text NOT NULL UNIQUE,
+    purpose text NOT NULL CHECK (purpose IN ('invite', 'reset')),
+    expires_at timestamptz NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS editor_sessions (
+    token_hash text PRIMARY KEY,
+    account_id uuid NOT NULL REFERENCES editor_accounts (id) ON DELETE CASCADE,
+    expires_at timestamptz NOT NULL
+);
+CREATE INDEX IF NOT EXISTS editor_sessions_account_idx ON editor_sessions (account_id);
+
+ALTER TABLE workspaces ADD COLUMN IF NOT EXISTS editor_account_id uuid REFERENCES editor_accounts (id);
+CREATE UNIQUE INDEX IF NOT EXISTS workspaces_editor_idx ON workspaces (editor_account_id);
+ALTER TABLE reviews ADD COLUMN IF NOT EXISTS is_sample boolean NOT NULL DEFAULT false;
+ALTER TABLE editor_decisions ADD COLUMN IF NOT EXISTS editor_account_id uuid REFERENCES editor_accounts (id);
+
+CREATE INDEX IF NOT EXISTS audit_events_actor_idx ON audit_events (actor, id DESC);
+CREATE INDEX IF NOT EXISTS audit_events_editor_target_idx
+    ON audit_events (('editor:' || (details->>'editor_id')), id DESC);
+
+ALTER TABLE editor_accounts ADD COLUMN IF NOT EXISTS created_at timestamptz
+    NOT NULL DEFAULT CURRENT_TIMESTAMP;
+CREATE INDEX IF NOT EXISTS editor_decisions_account_idx ON editor_decisions (editor_account_id)
+    WHERE editor_account_id IS NOT NULL;

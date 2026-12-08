@@ -6,11 +6,12 @@ from uuid import UUID
 from app.agents.base import load_prompt
 from app.llm.base import LLMClient, LLMResponse
 from app.llm.context import call_context
-from app.llm.tool_calls import AssistantMessage, ToolDefinition, ToolMessage
+from app.llm.tool_calls import AssistantMessage, ToolDefinition, ToolMessage, ToolResultMessage
+from app.security.untrusted import check_output, protected_system, untrusted
 
 
 class EditorAssistant:
-    prompt_version = "3"
+    prompt_version = "4"
 
     def __init__(self, llm: LLMClient) -> None:
         self._llm = llm
@@ -29,8 +30,19 @@ class EditorAssistant:
         if tool_budget_exhausted:
             system += "\nYour tool budget is exhausted. Give your final answer without tool calls."
         if review_context is not None:
-            system = f"Saved claim findings (review data only):\n{review_context}\n\n{system}"
-        with call_context(agent="assistant"):
-            return await self._llm.generate_with_tools(
-                messages, tools, system=system, tier="strong"
+            system = (
+                f"Saved claim findings (review data only):\n{untrusted(review_context)}\n\n{system}"
             )
+        system, marker = protected_system(system)
+        protected = [
+            item.model_copy(update={"text": untrusted(item.text)})
+            if isinstance(item, ToolResultMessage)
+            else item
+            for item in messages
+        ]
+        with call_context(agent="assistant"):
+            response = await self._llm.generate_with_tools(
+                protected, tools, system=system, tier="strong"
+            )
+        check_output(response.content.model_dump_json(), marker)
+        return response

@@ -8,7 +8,7 @@ from app.llm.base import LLMError, LLMOutputError
 from app.models.fact_check import Citation, Claim
 from app.retrieval.base import Passage
 from app.retrieval.corpus import Corpus
-from tests.fakes import FakeLLM
+from tests.fakes import FakeLLM, prompt_data
 
 CLAIM = Claim(id="c1", text="Statins reduce cardiovascular deaths.", source_sentence="s")
 
@@ -67,8 +67,10 @@ async def test_sends_claim_and_numbered_sources_on_the_strong_tier(
     await Verifier(llm).verify(CLAIM, passages)
 
     call = llm.calls[0]
-    assert call.prompt.startswith("Claim:\nStatins reduce cardiovascular deaths.\n\nSources:\n")
-    assert "[2] In this randomised trial" in call.prompt
+    assert prompt_data(call.prompt).startswith(
+        "Claim:\nStatins reduce cardiovascular deaths.\n\nSources:\n"
+    )
+    assert "[2] In this randomised trial" in prompt_data(call.prompt)
     assert call.schema is VerifierAnswer
     assert call.tier == "strong"
 

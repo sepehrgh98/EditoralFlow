@@ -4,6 +4,7 @@ import { ArrowUp, Loader2, NotebookPen, Sparkles } from "lucide-react";
 import { Fragment, useEffect, useRef, useState } from "react";
 
 import { jsonPost, reviewRequest, type AssistantExchange } from "@/app/(app)/reviews/reviews-api";
+import { ErrorMessage } from "@/components/app-shell/error-message";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatInline, stripInline } from "@/lib/inline-format";
@@ -151,7 +152,7 @@ export function AssistantChat({
         onSubmit={(event) => { event.preventDefault(); void ask(question); }}
         className="border-t border-border p-3"
       >
-        {askError && <p role="alert" className="mb-2 text-[13px] text-danger">{askError}</p>}
+        {askError && <ErrorMessage message={askError} className="mb-2 text-[13px] text-danger" />}
         <div className="flex items-end gap-2 rounded-xl border border-input bg-surface p-1.5 pl-3 focus-within:outline-2 focus-within:outline-ring">
           <label htmlFor="assistant-question" className="sr-only">Ask the assistant</label>
           <textarea

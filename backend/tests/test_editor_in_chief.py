@@ -11,7 +11,7 @@ from app.models.fact_check import Claim, ClaimResult, FactCheckResponse, Label, 
 from app.models.review import EditorialReviewResponse
 from app.workflows.fact_check_state import FactCheckInput, FactCheckState, FactCheckUpdate
 from app.workflows.review_graph import build_review_graph
-from tests.fakes import FakeAnswer, FakeCall, FakeLLM
+from tests.fakes import FakeAnswer, FakeCall, FakeLLM, prompt_data
 from tests.test_api import by_agent
 from tests.test_style_guide import ARTICLE, PERCENT_ISSUE, agent_for
 
@@ -46,7 +46,7 @@ async def test_saved_review_builds_its_own_counts_and_keeps_them_if_summary_fail
         if call.schema is StyleGuideAnswer:
             return {"score": 90, "summary": "Edit.", "issues": [PERCENT_ISSUE]}
         if call.schema is EditorSummary:
-            findings = json.loads(call.prompt.split("\n", 1)[1])
+            findings = json.loads(prompt_data(call.prompt).split("\n", 1)[1])
             assert findings["brief"]["counts"] == {
                 "contradicted_claims": 1,
                 "claims_needing_review": 1,

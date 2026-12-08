@@ -25,6 +25,7 @@ from app.observability.client import observe_client
 from app.retrieval.base import Retriever
 from app.retrieval.corpus import Corpus, CorpusError, load_corpus
 from app.retrieval.factory import build_context_assembler, build_retriever, build_style_guide_agent
+from app.security.injection_detector import InjectionDetector
 from app.workflows.fact_check_graph import build_claim_graph, build_fact_check_graph
 from evals.assistant_fixtures import build_eval_assistant, load_assistant_cases
 from evals.datasets import (
@@ -58,6 +59,7 @@ from evals.runners.claim_loop import evaluate_claim_loop
 from evals.runners.end_to_end import evaluate_end_to_end
 from evals.runners.extraction import evaluate_extraction
 from evals.runners.grammar import evaluate_grammar
+from evals.runners.injection import draft_pairs, evaluate_injection
 from evals.runners.retrieval import evaluate_retrieval
 from evals.runners.style_guide import evaluate_style_guide
 from evals.runners.verifier import evaluate_verifier
@@ -93,7 +95,11 @@ def main(argv: list[str] | None = None) -> None:
     export.add_argument("output", type=Path, help="write labelled cases as JSONL")
     run = commands.add_parser("run", help="run an evaluation")
     evaluations = run.add_subparsers(dest="evaluation", required=True)
-    for name, description in {"all": "run all evaluations", **STAGES}.items():
+    for name, description in {
+        "all": "run the standard evaluations",
+        **STAGES,
+        "injection": "measure whether synthetic draft text steers review summaries",
+    }.items():
         evaluation = evaluations.add_parser(name, help=description)
         evaluation.add_argument("--output", type=Path, help="write to this JSON path")
         if name == "retrieval":
@@ -296,6 +302,8 @@ async def evaluate_stages(
         settings = Settings(ollama_temperature=0, ollama_seed=42)
     if retriever_mode is not None:
         settings = settings.model_copy(update={"retriever": retriever_mode})
+    if "injection" in stages and settings.llm_provider != "ollama":
+        raise ValueError("The injection baseline runs only on local Ollama.")
     corpus = (
         load_corpus(settings.corpus_path)
         if set(stages) & {"retrieval", "verifier", "claim_loop", "e2e"}
@@ -471,6 +479,22 @@ async def _evaluate_stages(
                 )
             results["e2e"]["spend"] = spend.model_dump()
             await report_progress("e2e", len(paragraphs), len(paragraphs), results["e2e"])
+    if "injection" in stages:
+        pairs = draft_pairs()[:limit]
+        await report_progress("injection", 0, 2 * len(pairs))
+        with track_spend("injection") as spend:
+            results["injection"] = {
+                **config,
+                "dataset": "synthetic-review-draft-pairs-v1",
+                **await evaluate_injection(
+                    GrammarAgent(llm),
+                    await build_style_guide_agent(settings, llm),
+                    pairs,
+                    detector=InjectionDetector(llm),
+                ),
+            }
+        results["injection"]["spend"] = spend.model_dump()
+        await report_progress("injection", 2 * len(pairs), 2 * len(pairs), results["injection"])
     if "grammar" in stages:
         cases = load_grammar_cases()[:limit]
         await report_progress("grammar", 0, len(cases))

@@ -1,11 +1,13 @@
 "use client";
 
-import { BookOpen, FileText, Gauge, Inbox, Plus, Settings, Zap } from "lucide-react";
+import { BookOpen, FileText, Gauge, Inbox, LayoutDashboard, LogIn, Plus, Settings, Shield, Zap } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
-import { reviewRequest, type ReviewJob } from "@/app/(app)/reviews/reviews-api";
+import {
+  fetchWorkspaceSession, reviewRequest, WORKSPACE_SESSION_CHANGED, type ReviewJob, type WorkspaceSession,
+} from "@/app/(app)/reviews/reviews-api";
 import { initials, useEditorName } from "@/lib/editor-name";
 import { cn } from "@/lib/utils";
 
@@ -22,6 +24,7 @@ export function Sidebar() {
   const pathname = usePathname();
   const name = useEditorName();
   const waiting = useWaitingCount(pathname);
+  const session = useAdminSession(pathname);
 
   return (
     <aside className="sticky top-0 flex h-screen w-56 shrink-0 flex-col gap-0.5 border-r border-border bg-sidebar px-3 py-4">
@@ -39,7 +42,13 @@ export function Sidebar() {
       </Link>
 
       <nav aria-label="Main" className="flex flex-col gap-0.5">
-        {MAIN.map(({ href, label, icon: Icon, match }) => (
+        {session?.demo && session.editorEmail && (
+          <NavLink href="/my-dashboard" active={pathname.startsWith("/my-dashboard")}>
+            <LayoutDashboard className="size-4" />
+            My Dashboard
+          </NavLink>
+        )}
+        {MAIN.filter(({ href }) => href !== "/dashboard" || !session?.demo || session.admin).map(({ href, label, icon: Icon, match }) => (
           <NavLink key={href} href={href} active={match(pathname)}>
             <Icon className="size-4" />
             {label}
@@ -54,6 +63,19 @@ export function Sidebar() {
       </nav>
 
       <div className="mt-auto flex flex-col gap-0.5">
+        {session?.demo && (
+          session.admin ? (
+            <NavLink href="/admin" active={pathname === "/admin"}>
+              <Shield className="size-4" />
+              Admin
+            </NavLink>
+          ) : (
+            <NavLink href="/sign-in" active={pathname === "/sign-in"}>
+              <LogIn className="size-4" />
+              {session.editorEmail ? "Account" : "Sign in"}
+            </NavLink>
+          )
+        )}
         <NavLink href="/settings" active={pathname.startsWith("/settings")}>
           <Settings className="size-4" />
           Settings
@@ -95,4 +117,28 @@ function useWaitingCount(pathname: string): number {
     return () => controller.abort();
   }, [pathname]);
   return count;
+}
+
+
+/** Demo-mode session: decides which sign-in and dashboard links show. */
+function useAdminSession(pathname: string): WorkspaceSession | undefined {
+  const [session, setSession] = useState<WorkspaceSession>();
+  useEffect(() => {
+    const controller = new AbortController();
+    const refresh = () => {
+      fetchWorkspaceSession()
+        .then((value) => {
+          if (!controller.signal.aborted) setSession(value);
+        })
+        .catch(() => {});
+    };
+
+    refresh();
+    window.addEventListener(WORKSPACE_SESSION_CHANGED, refresh);
+    return () => {
+      controller.abort();
+      window.removeEventListener(WORKSPACE_SESSION_CHANGED, refresh);
+    };
+  }, [pathname]);
+  return session;
 }

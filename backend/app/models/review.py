@@ -94,5 +94,8 @@ class EditorialReviewResponse(BaseModel):
     style_result: StyleGuideResult | AgentResult | None = None
     fact_check_result: FactCheckResponse | None = None
     failed_sections: dict[ReviewSection, str] = Field(default_factory=dict)
+    instruction_warnings: list[str] = Field(
+        default_factory=list, exclude_if=lambda warnings: not warnings
+    )
     brief: EditorialBrief | None = None
     summary: str | None = None

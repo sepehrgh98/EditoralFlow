@@ -7,6 +7,7 @@ from psycopg.rows import class_row
 from psycopg.types.json import Jsonb
 
 from app.models.assistant import AssistantAnswer, AssistantExchange
+from app.security.audit import append_event
 
 
 class AssistantRepository:
@@ -28,7 +29,7 @@ class AssistantRepository:
             return await cursor.fetchall()
 
     async def save_message(
-        self, review_id: UUID, question: str, response: AssistantAnswer
+        self, review_id: UUID, question: str, response: AssistantAnswer, *, version: int
     ) -> AssistantExchange:
         async with (
             await AsyncConnection.connect(self._database_url, connect_timeout=5) as conn,
@@ -44,4 +45,5 @@ class AssistantRepository:
             )
             message = await cursor.fetchone()
             assert message is not None
+            await append_event(conn, "assistant_question", review_id=review_id, version=version)
             return message

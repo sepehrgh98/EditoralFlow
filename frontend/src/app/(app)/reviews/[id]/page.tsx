@@ -22,7 +22,10 @@ import { collectFindings, locate, type Finding } from "@/lib/findings";
 import { fullTime } from "@/lib/time";
 import { deriveTitle, splitHeadline } from "@/lib/title";
 
-import { reviewRequest, type Action, type Override, type ReviewDetail } from "../reviews-api";
+import {
+  fetchWorkspaceSession, reviewRequest, type Action, type Override, type ReviewDetail,
+  type WorkspaceSession,
+} from "../reviews-api";
 
 const reviewStages = ["grammar", "style", "fact_check"] as const;
 const activeStatuses = new Set(["queued", "running", "revising"]);
@@ -30,6 +33,15 @@ const TONE_PHRASE = { supported: "marked supported", contradicted: "marked contr
 
 export default function SavedReviewPage() {
   const { id } = useParams<{ id: string }>();
+  const [session, setSession] = useState<WorkspaceSession>();
+  useEffect(() => {
+    let active = true;
+    fetchWorkspaceSession().then((value) => {
+      if (active) setSession(value);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, []);
+  const guest = session?.demo && !session.admin && !session.editorEmail;
   const [review, setReview] = useState<ReviewDetail | null>(null);
   const [error, setError] = useState("");
   const [refresh, setRefresh] = useState(0);
@@ -163,9 +175,11 @@ export default function SavedReviewPage() {
                 {comparing ? "Hide changes" : `Compare with v${previous.version}`}
               </Button>
             )}
-            {waiting && (
+            {waiting && (!guest || job.is_sample) && (
               <DecisionBar
                 reviewId={job.id}
+                editorEmail={session?.editorEmail}
+                canRevise={!guest}
                 version={job.current_version}
                 openCount={openCount}
                 overrides={overrideList}

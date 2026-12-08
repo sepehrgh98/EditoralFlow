@@ -3,6 +3,7 @@
 Lives in tests/ because only tests use it; production code never imports from here.
 """
 
+import re
 from collections import deque
 from collections.abc import Awaitable, Callable, Iterable, Sequence
 from dataclasses import dataclass
@@ -163,3 +164,13 @@ class FakeReranker:
     def score(self, pairs: Iterable[tuple[str, str]]) -> list[float]:
         self.calls.append(list(pairs))
         return [self.scores[pair] for pair in self.calls[-1]]
+
+
+def prompt_data(text: str) -> str:
+    """Remove only the generated delimiters when asserting original prompt content."""
+    return re.sub(
+        r'<untrusted id="([0-9a-f]{32})">\n(.*?)\n</untrusted id="\1">',
+        r"\2",
+        text,
+        flags=re.DOTALL,
+    )

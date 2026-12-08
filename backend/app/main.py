@@ -5,6 +5,7 @@ startup the LLM client, the corpus search index and the graphs are built once an
 by all requests.
 """
 
+import hmac
 import logging
 from collections.abc import AsyncIterator
 from contextlib import AsyncExitStack, asynccontextmanager
@@ -20,7 +21,18 @@ from starlette.routing import Route
 from app.agents.assistant import EditorAssistant
 from app.agents.context import ContextAssembler
 from app.agents.style_guide import load_style_guide
-from app.api import assistant, fact_check, health, library, metrics, review, reviews
+from app.api import (
+    assistant,
+    audit,
+    editor_accounts,
+    fact_check,
+    health,
+    library,
+    metrics,
+    review,
+    reviews,
+    workspace,
+)
 from app.cache.storage import PostgresCache
 from app.cache.verdicts import VerdictCache
 from app.core.config import Settings, get_settings
@@ -34,9 +46,12 @@ from app.retrieval.base import Retriever
 from app.retrieval.bm25 import BM25Retriever
 from app.retrieval.corpus import Corpus, CorpusError, load_corpus
 from app.retrieval.factory import build_context_assembler, build_retriever, build_style_guide_agent
+from app.security.audit import Attribution, attribution
+from app.security.limits import DemoLimits, LimitHit
 from app.storage.assistant import AssistantRepository
 from app.storage.checkpoints import open_review_checkpointer
 from app.storage.reviews import ReviewRepository
+from app.storage.workspaces import WorkspaceRepository
 from app.tools.catalog import build_tools
 from app.tools.claims import MAX_TOOL_CLAIMS
 from app.tools.registry import ToolRegistry
@@ -157,6 +172,7 @@ async def open_services(settings: Settings, client: LLMClient) -> AsyncIterator[
                 checkpointer=checkpointer,
                 editorial=True,
                 revision_store=repository,
+                audit=repository.audit,
                 style_guide=await build_style_guide_agent(settings, client),
             )
 
@@ -189,8 +205,10 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None) -
             AsyncExitStack() as resources,
         ):
             app.state.ledger = ledger
+            app.state.demo_limits = DemoLimits(settings) if settings.demo_mode else None
             app.state.settings = settings
             app.state.review_repository = services.repository
+            app.state.audit_repository = services.repository.audit if services.repository else None
             app.state.fact_check_graph = services.fact_check_graph
             app.state.fact_check_error = services.fact_check_error
             app.state.graph = build_review_graph(
@@ -203,6 +221,13 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None) -
             app.state.editorial_graph = services.editorial_graph
             app.state.tools = services.tools
             app.state.style_guide = services.style_guide
+            if settings.demo_mode and settings.database_url:
+                app.state.workspaces = WorkspaceRepository(
+                    settings.database_url.get_secret_value(), settings.workspace_ttl_days
+                )
+                await resources.enter_async_context(
+                    workspace.cleanup_workspaces(app.state.workspaces)
+                )
             app.state.assistant_repository = None
             app.state.assistant_graph = None
             if settings.database_url is not None and services.repository is not None:
@@ -212,13 +237,55 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None) -
                 app.state.assistant_graph = build_assistant_graph(
                     EditorAssistant(client), services.tools, services.corpus
                 )
-            mcp_http = create_http_manager(services.tools, allow_write=settings.mcp_allow_write)
+            mcp_http = create_http_manager(
+                services.tools,
+                allow_write=settings.mcp_allow_write,
+                audit=app.state.audit_repository,
+                limits=app.state.demo_limits,
+            )
             await resources.enter_async_context(mcp_http.run())
             app.state.mcp_http = mcp_http
             logger.info("EditoralFlow ready, LLM provider=%s", settings.llm_provider)
             yield
 
     app = FastAPI(title="EditoralFlow", lifespan=lifespan)
+
+    @app.exception_handler(LimitHit)
+    async def handle_limit(request: Request, exc: LimitHit) -> Response:
+        return await workspace.limit_response(request, exc)
+
+    if settings.database_url:
+
+        @app.middleware("http")
+        async def record_step_timings(
+            request: Request, call_next: RequestResponseEndpoint
+        ) -> Response:
+            ip_hash = None
+            if settings.audit_ip_hash_key and request.client:
+                ip_hash = hmac.digest(
+                    settings.audit_ip_hash_key.get_secret_value().encode(),
+                    request.client.host.encode(),
+                    "sha256",
+                ).hex()
+
+            async def dispatch(req: Request) -> Response:
+                with capture_timings(req.app.state.ledger):
+                    response = await call_next(req)
+                if req.method == "POST" and req.url.path in {"/review", "/fact-check"}:
+                    await req.app.state.audit_repository.record(
+                        "quick_check",
+                        details={"route": req.url.path, "status": response.status_code},
+                    )
+                return response
+
+            token = attribution.set(Attribution(ip_hash=ip_hash))
+            try:
+                if settings.demo_mode:
+                    return await workspace.demo_request(request, dispatch)
+                return await dispatch(request)
+            finally:
+                attribution.reset(token)
+
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
@@ -226,16 +293,10 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None) -
         allow_methods=["*"],
         allow_headers=["*"],
     )
-    if settings.database_url:
-
-        @app.middleware("http")
-        async def record_step_timings(
-            request: Request, call_next: RequestResponseEndpoint
-        ) -> Response:
-            with capture_timings(request.app.state.ledger):
-                return await call_next(request)
-
     app.include_router(assistant.router)
+    app.include_router(audit.router)
+    app.include_router(editor_accounts.router)
+    app.include_router(workspace.router)
     app.include_router(library.router)
     app.include_router(metrics.router)
     app.include_router(review.router)

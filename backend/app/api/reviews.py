@@ -5,9 +5,11 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Response, status
+from pydantic import BeforeValidator
 
 from app.api.deps import get_editorial_graph, get_review_repository
 from app.api.schemas import ArticleRequest
+from app.api.workspace import DemoLimitDependency, require_editor
 from app.models.editor_decision import (
     MAX_REVISION_ROUNDS,
     ApproveDecision,
@@ -15,6 +17,7 @@ from app.models.editor_decision import (
     RecordedDecision,
     SendBackDecision,
 )
+from app.security.workspaces import guest, workspace_id, workspace_scope
 from app.services.review_reads import (
     ReviewDetails,
     ReviewNotFound,
@@ -40,7 +43,11 @@ async def create_review_job(
     body: ArticleRequest,
     response: Response,
     repository: Annotated[ReviewRepository, Depends(get_review_repository)],
+    limits: DemoLimitDependency,
 ) -> ReviewCreated:
+    require_editor()
+    if limits is not None:
+        await limits.review(workspace_id(), body.article)
     job = await repository.create_review(body.article)
     response.headers["Location"] = f"/reviews/{job.id}"
     return ReviewCreated(id=job.id)
@@ -69,16 +76,26 @@ async def get_review_job(
         raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(exc)) from exc
 
 
+def decision_identity(body: object) -> object:
+    scope = workspace_scope.get()
+    if scope and scope.editor_email and isinstance(body, dict):
+        return {**body, "editor_name": scope.editor_email}
+    return body
+
+
 @router.post("/{review_id}/decision", status_code=status.HTTP_202_ACCEPTED)
 async def submit_editor_decision(
     review_id: UUID,
-    body: Annotated[EditorDecision, Body()],
+    body: Annotated[EditorDecision, BeforeValidator(decision_identity), Body()],
     repository: Annotated[ReviewRepository, Depends(get_review_repository)],
     graph: Annotated[ReviewGraph, Depends(get_editorial_graph)],
+    limits: DemoLimitDependency,
 ) -> RecordedDecision:
     job = await repository.get_review(review_id)
     if job is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Review not found.")
+    if guest() and (not job.is_sample or isinstance(body, SendBackDecision)):
+        require_editor()
     if job.status != "waiting_for_editor":
         raise _not_waiting()
 
@@ -109,6 +126,8 @@ async def submit_editor_decision(
                 detail="The review has no flagged sentences that can be revised.",
             )
 
+    if limits is not None and isinstance(body, SendBackDecision):
+        await limits.budget()
     decision = await repository.record_decision(review_id, job.current_version, body)
     if decision is None:
         raise _not_waiting()

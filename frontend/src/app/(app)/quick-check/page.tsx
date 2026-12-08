@@ -4,6 +4,7 @@ import { Loader2, PenLine, Save, Sparkles, Zap } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { ErrorMessage } from "@/components/app-shell/error-message";
 import { ArticleView } from "@/components/review/article-view";
 import { IssuesPanel } from "@/components/review/issues-panel";
 import { Button } from "@/components/ui/button";
@@ -127,7 +128,7 @@ export default function QuickCheck() {
               placeholder="Paste or write the article here…"
               className="min-h-80 resize-y p-4 font-serif text-[17px] leading-relaxed"
             />
-            {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+            {error && <ErrorMessage message={error} className="text-sm text-danger" />}
             <div className="flex items-center gap-3">
               <span className="text-sm text-muted-foreground">{words} {words === 1 ? "word" : "words"}</span>
               <Button type="button" variant="ghost" size="sm" className="ml-auto" onClick={() => setDraft(SAMPLE_DRAFT)}>
@@ -141,7 +142,7 @@ export default function QuickCheck() {
       ) : (
         <div className="flex min-h-0 flex-1">
           <div className="min-w-0 flex-1 overflow-y-auto px-10 py-12" onClick={() => setSelected(null)}>
-            {error && <p role="alert" className="mx-auto mb-6 max-w-[40rem] text-sm text-danger">{error}</p>}
+            {error && <ErrorMessage message={error} className="mx-auto mb-6 max-w-[40rem] text-sm text-danger" />}
             <ArticleView
               text={checked}
               findings={findings}

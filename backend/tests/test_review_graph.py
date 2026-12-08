@@ -8,14 +8,14 @@ import pytest
 from app.llm.base import LLMError
 from app.models.review import AgentResult
 from app.workflows.review_graph import build_review_graph, prepare_draft, run_review
-from tests.fakes import FakeAnswer, FakeCall, FakeLLM
+from tests.fakes import FakeAnswer, FakeCall, FakeLLM, prompt_data
 
 GRAMMAR = {"score": 80, "issues": [], "summary": "grammar ok"}
 STYLE = {"score": 60, "issues": [], "summary": "style needs work"}
 
 
 def is_grammar(call: FakeCall) -> bool:
-    return "grammar, spelling and punctuation" in call.prompt
+    return "grammar, spelling and punctuation" in prompt_data(call.prompt)
 
 
 async def by_agent(call: FakeCall) -> FakeAnswer:
@@ -82,7 +82,10 @@ async def test_agents_see_the_tidied_article() -> None:
 
     await run_review(build_review_graph(llm), "  Line one.\r\nLine two.  \n")
 
-    assert all("<article>\nLine one.\nLine two.\n</article>" in call.prompt for call in llm.calls)
+    assert all(
+        "<article>\nLine one.\nLine two.\n</article>" in prompt_data(call.prompt)
+        for call in llm.calls
+    )
 
 
 def test_prepare_draft_tidies_text() -> None:

@@ -81,6 +81,16 @@ export function IssuesPanel({
 
   return (
     <div className="flex flex-col gap-1.5 px-4 py-4">
+      {!!results.instruction_warnings?.length && (
+        <section aria-label="Possible hidden instructions" className="mx-1 mb-2 rounded-lg bg-review-bg px-3 py-2 text-[13px] text-review">
+          <h3 className="font-semibold">Possible hidden instructions</h3>
+          <ul className="mt-1 space-y-1">
+            {results.instruction_warnings.map((passage) => (
+              <li key={passage}><mark className="break-words rounded bg-review/15 px-1 text-inherit">{passage}</mark></li>
+            ))}
+          </ul>
+        </section>
+      )}
       <Brief results={results} />
       {failed.map(([section, reason]) => (
         <p key={section} className="mx-1 mb-1 rounded-lg bg-review-bg px-3 py-2 text-[13px] text-review">

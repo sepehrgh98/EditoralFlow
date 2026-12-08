@@ -11,7 +11,7 @@ from app.agents.style_guide import StyleGuideAnswer
 from app.llm.base import LLMTransientError
 from app.models.review import AgentResult, EditorialReviewResponse
 from app.workflows.review_graph import build_review_graph
-from tests.fakes import FakeAnswer, FakeCall, FakeLLM
+from tests.fakes import FakeAnswer, FakeCall, FakeLLM, prompt_data
 from tests.test_style_guide import PERCENT_ISSUE, agent_for
 
 ARTICLE = (
@@ -47,7 +47,7 @@ async def test_saved_review_filters_each_section_in_one_call(critic_fails: bool)
         if call.schema is StyleGuideAnswer:
             return {"score": 90, "issues": [PERCENT_ISSUE, FALSE_STYLE], "summary": "Edit."}
         if call.schema is FindingCriticAnswer:
-            header, payload = call.prompt.split("\n", 1)
+            header, payload = prompt_data(call.prompt).split("\n", 1)
             section = header.removeprefix("Section: ")
             assert section not in seen
             seen[section] = json.loads(payload.split("\n", 2)[-1])

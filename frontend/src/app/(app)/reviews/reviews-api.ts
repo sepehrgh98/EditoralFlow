@@ -18,6 +18,7 @@ export type ReviewJob = {
   progress?: Partial<Record<ReviewStage, SectionProgress>> | null;
   /** Derived by the list endpoint (ADR 0035); absent on single-review responses. */
   title?: string;
+  owner_label?: string;
   /** Finding counts once results exist, otherwise null (ADR 0035). */
   findings?: Findings | null;
 };
@@ -61,6 +62,7 @@ export type SavedResults = {
   grammar_result?: AgentResult | null;
   style_result?: AgentResult | null;
   fact_check_result?: { results: ClaimResult[] } | null;
+  instruction_warnings?: string[];
   failed_sections?: Partial<Record<"grammar" | "style" | "fact_check" | "editor_in_chief", string>>;
   summary?: string | null;
   brief?: {
@@ -83,6 +85,7 @@ export type DecisionRecord = {
   created_at: string;
 };
 export type ReviewDetail = ReviewJob & {
+  is_sample?: boolean;
   last_error?: string | null;
   version: DraftVersion;
   versions: DraftVersion[];
@@ -106,9 +109,31 @@ export type DecisionRequest = { editor_name: string } & (
   | { action: "reject"; reason: string }
 );
 
+export type WorkspaceSession = { demo: boolean; admin: boolean; editorEmail?: string | null };
+
+export const WORKSPACE_SESSION_CHANGED = "editoralflow:workspace-session-changed";
+
+let sessionRequest: Promise<WorkspaceSession> | undefined;
+let workspaceReady: Promise<WorkspaceSession> | undefined;
+
+export function fetchWorkspaceSession(): Promise<WorkspaceSession> {
+  sessionRequest ??= apiRequest<WorkspaceSession>("/workspace", undefined, "Couldn’t initialize the workspace.")
+    .finally(() => { sessionRequest = undefined; });
+  return sessionRequest;
+}
+
+function ensureWorkspace() {
+  workspaceReady ??= fetchWorkspaceSession().catch((error: unknown) => {
+    workspaceReady = undefined;
+    throw error;
+  });
+  return workspaceReady;
+}
+
 /** Any backend request; a failure throws the API's `detail` message when it has one. */
 export async function apiRequest<T>(path: string, options?: RequestInit, failure = "The request failed."): Promise<T> {
-  const response = await fetch(`${API}${path}`, { ...options, cache: "no-store" });
+  if (path.startsWith("/reviews")) await ensureWorkspace();
+  const response = await fetch(`${API}${path}`, { credentials: "include", ...options, cache: "no-store" });
   if (!response.ok) {
     const data = await response.json().catch(() => null);
     throw new Error(typeof data?.detail === "string" ? data.detail : failure);
