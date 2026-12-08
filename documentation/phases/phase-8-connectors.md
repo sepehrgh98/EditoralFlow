@@ -166,11 +166,15 @@ One commit at a time: explain before, explain module by module after, then stop 
 | 9 | **Demo mode rules.** Allowed hosts, private address block, no stdio, per-editor limits | Demo mode refuses unsafe connections | planned |
 | 10 | **Eval run and docs.** Connector eval on Ollama, live check with a real app, current-state, roadmap, MAP, MCP guide, Outcome | Phase 8 documented with its scores | planned |
 
+## Owner's answers (2026-12-08)
+
+- **Stdio servers:** allowed in local mode, never in demo mode.
+- **Tool budget:** six requests per question when an app is connected, at most three of them to outside apps.
+- **Real app for the live check:** open; options listed below.
+
 ## Questions for the owner
 
-1. **Which real app for the live check?** Gmail is the best story for an editorial desk, but Google requires an app review before strangers can sign in; for your own account a "testing" setup works. A document store (Google Drive or Notion) is the other option. Recommended: Gmail in testing mode, for your own account only.
-2. **Stdio servers locally:** allow local programs as connectors in local mode (handy for trying community servers), or HTTP only everywhere? Recommended: allow locally, never in demo mode.
-3. **Tool budget:** six requests per question with at most three outside calls, as proposed, or keep five?
+1. **Which real app for the live check?** Options, in recommended order: Notion (hosted MCP server with standard OAuth, pages to import and write to), Gmail in Google's testing mode (best email story, own account only, needs a Google Cloud project), Zotero (the writer's reference library, local only), GitHub (official hosted server, but not an editorial fit).
 
 ## Outcome
 
