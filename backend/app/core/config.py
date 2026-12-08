@@ -87,6 +87,13 @@ class Settings(BaseSettings):
     demo_secure_cookies: bool = True
     workspace_ttl_days: int = Field(default=7, ge=1)
     admin_password_hash: SecretStr | None = None
+    editor_smtp_host: str | None = None
+    editor_smtp_port: int = Field(default=587, ge=1, le=65535)
+    editor_smtp_starttls: bool = True
+    editor_smtp_username: str | None = None
+    editor_smtp_password: SecretStr | None = None
+    editor_email_from: str | None = None
+    editor_app_url: str | None = None
     audit_local_enabled: bool = False
     audit_ip_hash_key: SecretStr | None = None
     review_worker_concurrency: int = Field(default=2, gt=0)

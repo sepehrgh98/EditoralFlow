@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import {
   apiRequest, fetchWorkspaceSession, jsonPost, WORKSPACE_SESSION_CHANGED, type WorkspaceSession,
 } from "@/app/(app)/reviews/reviews-api";
+import { EditorAccounts } from "@/components/app-shell/editor-accounts";
 import { Button } from "@/components/ui/button";
 
 export default function AdminPage() {
@@ -50,6 +51,7 @@ export default function AdminPage() {
           }}>Log out</Button>
         </div>
       )}
+      {session?.admin && <EditorAccounts />}
       {session?.demo && !session.admin && (
         <form className="space-y-4" onSubmit={async (event) => {
           event.preventDefault();

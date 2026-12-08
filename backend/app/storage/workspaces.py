@@ -142,6 +142,8 @@ class WorkspaceRepository:
         """Remove one batch of expired workspaces. Skip reviews active in a worker."""
         async with await AsyncConnection.connect(self._url, connect_timeout=5) as conn:
             await conn.execute("DELETE FROM admin_sessions WHERE expires_at <= now()")
+            await conn.execute("DELETE FROM editor_sessions WHERE expires_at <= now()")
+            await conn.execute("DELETE FROM editor_password_links WHERE expires_at <= now()")
             await conn.execute(
                 """
                 DELETE FROM demo_requests

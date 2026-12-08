@@ -105,3 +105,24 @@ CREATE TABLE IF NOT EXISTS demo_requests (
 );
 CREATE INDEX IF NOT EXISTS demo_requests_bucket_time_idx ON demo_requests (bucket, at);
 CREATE INDEX IF NOT EXISTS demo_requests_time_idx ON demo_requests (at);
+
+CREATE TABLE IF NOT EXISTS editor_accounts (
+    id uuid PRIMARY KEY,
+    email text NOT NULL UNIQUE,
+    password_hash text,
+    disabled boolean NOT NULL DEFAULT false
+);
+
+CREATE TABLE IF NOT EXISTS editor_password_links (
+    account_id uuid PRIMARY KEY REFERENCES editor_accounts (id) ON DELETE CASCADE,
+    token_hash text NOT NULL UNIQUE,
+    purpose text NOT NULL CHECK (purpose IN ('invite', 'reset')),
+    expires_at timestamptz NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS editor_sessions (
+    token_hash text PRIMARY KEY,
+    account_id uuid NOT NULL REFERENCES editor_accounts (id) ON DELETE CASCADE,
+    expires_at timestamptz NOT NULL
+);
+CREATE INDEX IF NOT EXISTS editor_sessions_account_idx ON editor_sessions (account_id);

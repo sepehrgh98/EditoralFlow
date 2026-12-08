@@ -24,6 +24,7 @@ from app.agents.style_guide import load_style_guide
 from app.api import (
     assistant,
     audit,
+    editor_accounts,
     fact_check,
     health,
     library,
@@ -294,6 +295,7 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None) -
     )
     app.include_router(assistant.router)
     app.include_router(audit.router)
+    app.include_router(editor_accounts.router)
     app.include_router(workspace.router)
     app.include_router(library.router)
     app.include_router(metrics.router)

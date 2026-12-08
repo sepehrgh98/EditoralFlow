@@ -366,6 +366,16 @@ One commit at a time: explain before, explain module by module after, then stop 
 | 15 | **Public demo and docs (deferred).** URL in README, ADRs 0040–0042, current-state, roadmap, MAP, Outcome | Public demo URL works and dashboard shows cost per article | deferred |
 
 
+### Editor accounts follow-up (branch `phase-7b`)
+
+| # | Commit | Visible result | Status |
+| --- | --- | --- | --- |
+| E1 | **Editor accounts and invitations.** Email verification, password setup, sign-in, reset and account disable | Admin can invite an editor who can set a password; reset and disable revoke sessions | complete |
+| E2 | **Private editor workspaces.** Account-based review ownership, verified decision identity and guest sample access | Two editors and a guest see only their own reviews and permitted actions | planned |
+| E3 | **Editor dashboard and navigation.** Editor sign-in and private review queues | Editors land on My Dashboard after signing in | planned |
+
+See [ADR 0043](../decisions/0043-invite-only-editor-accounts.md). E1 adds the account API, the **Editor accounts** controls on the signed-in Admin page, and the password setup page linked from email. The editor sign-in page and review ownership follow in E2 and E3. In demo mode, configure `EDITOR_APP_URL` for the frontend and `EDITOR_SMTP_HOST`, `EDITOR_SMTP_PORT` and `EDITOR_EMAIL_FROM` for delivery. SMTP STARTTLS is enabled by default. Add `EDITOR_SMTP_USERNAME` and `EDITOR_SMTP_PASSWORD` if required. The integration test captures mail locally.
+
 ## Outcome
 
 Phase 7a completed locally on `phase-7a` on December 5, 2026.

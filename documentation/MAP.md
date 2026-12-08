@@ -67,6 +67,7 @@ Start here. Every documentation file is listed below with what it answers. Files
 | [0037](decisions/0037-postgres-review-queue.md) | Use Postgres for the review queue | accepted |
 | [0038](decisions/0038-model-call-ledger-and-dashboard.md) | Record model usage in a Postgres ledger | accepted |
 | [0039](decisions/0039-exact-caches-and-verification-routing.md) | Use exact caches and keep routing opt-in | accepted |
+| [0043](decisions/0043-invite-only-editor-accounts.md) | Invite-only editor accounts | accepted |
 
 ### Phases
 
@@ -82,7 +83,7 @@ Start here. Every documentation file is listed below with what it answers. Files
 | 6 MCP server and editor's assistant | [phase-6-mcp-and-assistant.md](phases/phase-6-mcp-and-assistant.md) | merged |
 | 6.5 Product UI and UX | [phase-6.5-product-ux.md](phases/phase-6.5-product-ux.md) | done on `phase-6.5` |
 | 6.6 Answer quality | [phase-6.6-answer-quality.md](phases/phase-6.6-answer-quality.md) | implemented on `phase-6.6`, SciFact dev-100 deferred, hosted eval blocked |
-| 7 Production hardening (7a service, 7b public) | [phase-7-production-hardening.md](phases/phase-7-production-hardening.md) | 7a merged, 7b draft-instruction protections, telemetry masking, audit log, demo workspaces, sidebar admin sign-in with Dashboard redirect and usage controls on `phase-7b`, public deployment deferred |
+| 7 Production hardening (7a service, 7b public) | [phase-7-production-hardening.md](phases/phase-7-production-hardening.md) | 7a merged, 7b draft-instruction protections, telemetry masking, audit log, demo workspaces, sidebar admin sign-in with Dashboard redirect, usage controls and invite-only editor account endpoints on `phase-7b`, public deployment deferred |
 
 ## Status values
 

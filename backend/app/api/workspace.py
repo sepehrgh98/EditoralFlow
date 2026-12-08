@@ -99,7 +99,14 @@ async def demo_request(request: Request, call_next: RequestResponseEndpoint) -> 
             try:
                 await limits.write(
                     peer,
-                    login=request.method == "POST" and path == "/workspace/admin",
+                    login=request.method == "POST"
+                    and path
+                    in {
+                        "/workspace/admin",
+                        "/editor/login",
+                        "/editor/password/reset",
+                        "/editor/password",
+                    },
                 )
             except LimitHit as hit:
                 return await limit_response(request, hit)

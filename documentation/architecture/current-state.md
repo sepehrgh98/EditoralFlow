@@ -178,6 +178,10 @@ The shared LLM interface accepts a conversation and tool schemas through `genera
 
 `DEMO_MODE=true` uses a Postgres-backed workspace cookie to scope saved reviews, editor decisions, assistant tools and per-review metrics. The browser receives two prepared sample reviews. Expiry clears workspace-owned content and checkpoints. The demo sidebar has an **Admin sign in** link above **Settings**. A separate admin cookie grants access to all reviews, aggregate metrics and the Audit tab. Local mode retains its existing workflow. Setup, cookie and password hashing details are in the [Phase 7 plan](../phases/phase-7-production-hardening.md#demo-workspace-configuration).
 
+### Editor accounts
+
+In demo mode, the Admin page can invite and disable editors. The account API sends single-use invitation and reset links through configured SMTP, verifies email and password credentials, and issues HTTP-only editor sessions. Password changes and account disable revoke existing sessions. Review ownership still uses the visitor workspace until the follow-up scoping commit. See [ADR 0043](../decisions/0043-invite-only-editor-accounts.md).
+
 ### Demo admission limits
 
 Demo mode uses rolling Postgres quotas for workspace submissions, questions per review, peer IP writes and admin login attempts. Draft word limits and daily and monthly ledger caps apply to new model-backed work. Existing reviews and model-free decisions remain accessible under a budget stop. HTTP MCP requires a bearer token, uses a dedicated workspace and applies the relevant limits. Local mode and trusted stdio retain their existing behavior. See the [usage and budget controls](../phases/phase-7-production-hardening.md#usage-and-budget-controls).

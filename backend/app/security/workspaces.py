@@ -4,6 +4,7 @@ import hashlib
 import hmac
 from contextvars import ContextVar
 from dataclasses import dataclass
+from secrets import token_bytes
 from uuid import UUID
 
 
@@ -28,6 +29,12 @@ def restricted() -> bool:
 
 def hash_token(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
+
+
+def hash_password(password: str) -> str:
+    salt = token_bytes(16)
+    digest = hashlib.scrypt(password.encode(), salt=salt, n=2**14, r=8, p=1, dklen=32)
+    return f"{salt.hex()}${digest.hex()}"
 
 
 def valid_password(password: str, encoded: str) -> bool:
