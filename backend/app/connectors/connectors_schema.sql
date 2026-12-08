@@ -8,3 +8,5 @@ CREATE TABLE IF NOT EXISTS connector_connections (
 
 CREATE INDEX IF NOT EXISTS connector_connections_owner_idx
     ON connector_connections (editor_id, created_at, id);
+
+ALTER TABLE connector_connections ADD COLUMN IF NOT EXISTS encrypted_registration bytea;

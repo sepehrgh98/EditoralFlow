@@ -3,6 +3,7 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import timedelta
+from ipaddress import ip_address
 from os import devnull
 from urllib.parse import urlsplit
 
@@ -31,16 +32,36 @@ def validate_http_endpoint(url: str) -> None:
         raise ValueError("Use an MCP HTTP endpoint without credentials or a fragment.")
 
 
+def validate_oauth_url(url: str) -> None:
+    validate_http_endpoint(url)
+    parsed = urlsplit(url)
+    if parsed.scheme == "https" or parsed.hostname == "localhost":
+        return
+    try:
+        if parsed.hostname is not None and ip_address(parsed.hostname).is_loopback:
+            return
+    except ValueError:
+        pass
+    raise ValueError("OAuth requires HTTPS outside loopback.")
+
+
+async def _validate_oauth_request(request: httpx.Request) -> None:
+    validate_oauth_url(str(request.url))
+
+
 @asynccontextmanager
 async def open_http_session(
-    url: str, *, auth: httpx.Auth | None = None
+    url: str, *, auth: httpx.Auth | None = None, initialize_timeout: int = REQUEST_TIMEOUT
 ) -> AsyncIterator[ClientSession]:
     validate_http_endpoint(url)
+    hooks = {"request": [_validate_oauth_request]} if auth is not None else None
     async with (
-        httpx.AsyncClient(auth=auth, timeout=REQUEST_TIMEOUT, trust_env=False) as http,
+        httpx.AsyncClient(
+            auth=auth, timeout=REQUEST_TIMEOUT, trust_env=False, event_hooks=hooks
+        ) as http,
         streamable_http_client(url, http_client=http) as (reader, writer, _),
         ClientSession(
-            reader, writer, read_timeout_seconds=timedelta(seconds=REQUEST_TIMEOUT)
+            reader, writer, read_timeout_seconds=timedelta(seconds=initialize_timeout)
         ) as session,
     ):
         await session.initialize()

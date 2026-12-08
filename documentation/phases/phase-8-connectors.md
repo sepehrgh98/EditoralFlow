@@ -157,7 +157,7 @@ One commit at a time: explain before, explain module by module after, then stop 
 | --- | --- | --- | --- |
 | 1 | **Fixture server and eval first.** Fake mailbox MCP server, task and attack cases, scorecard; baseline shows no connector support | Numbers to beat | done |
 | 2 | **Client and storage.** MCP client sessions, connections table, encrypted token store, ADR 0044 | A test connects to the fixture server | done |
-| 3 | **OAuth sign-in.** SDK OAuth flow, callback route, refresh, disconnect | Sign in to the fixture server's OAuth stub | planned |
+| 3 | **OAuth sign-in.** SDK OAuth flow, callback route, refresh, disconnect | Sign in to the fixture server's OAuth stub | done |
 | 4 | **Tool import and safety rules.** Prefixed names, kind decision, editor toggles, fingerprints, ADR 0045 | Tools listed with kinds; a changed tool switches off | planned |
 | 5 | **Connected apps screen.** Add, sign in, tool list with switches, disconnect | Settings shows a connected app | planned |
 | 6 | **Assistant reads.** Outside read tools in the loop, budget split, untrusted wrapping, labels, detector note, ADR 0047 | The assistant answers from a connected mailbox | planned |

@@ -24,6 +24,7 @@ from app.agents.style_guide import load_style_guide
 from app.api import (
     assistant,
     audit,
+    connectors,
     editor_accounts,
     fact_check,
     health,
@@ -35,6 +36,7 @@ from app.api import (
 )
 from app.cache.storage import PostgresCache
 from app.cache.verdicts import VerdictCache
+from app.connectors.oauth import ConnectorOAuth
 from app.connectors.store import ConnectorStore
 from app.core.config import Settings, get_settings
 from app.core.logging import setup_logging
@@ -234,6 +236,13 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None) -
                 if settings.database_url is not None and settings.connector_token_key is not None
                 else None
             )
+            app.state.connector_oauth = None
+            if app.state.connector_store is not None and settings.connector_oauth_callback_url:
+                oauth = ConnectorOAuth(
+                    app.state.connector_store, settings.connector_oauth_callback_url
+                )
+                app.state.connector_oauth = oauth
+                resources.push_async_callback(oauth.close)
             app.state.assistant_repository = None
             app.state.assistant_graph = None
             if settings.database_url is not None and services.repository is not None:
@@ -302,6 +311,7 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None) -
     app.include_router(assistant.router)
     app.include_router(audit.router)
     app.include_router(editor_accounts.router)
+    app.include_router(connectors.router)
     app.include_router(workspace.router)
     app.include_router(library.router)
     app.include_router(metrics.router)

@@ -1,0 +1,95 @@
+"""Start and complete connector OAuth for the current owner."""
+
+from ipaddress import ip_address
+from typing import Annotated
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi.responses import PlainTextResponse
+from pydantic import BaseModel, Field
+
+from app.api.deps import get_settings_from_app
+from app.connectors.client import validate_oauth_url
+from app.connectors.oauth import ConnectorOAuth, ConnectorOAuthError
+from app.core.config import Settings
+from app.security.workspaces import workspace_scope
+
+router = APIRouter(prefix="/connectors", tags=["connectors"])
+Config = Annotated[Settings, Depends(get_settings_from_app)]
+_PRIVATE_HEADERS = {"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"}
+
+
+class AddConnection(BaseModel):
+    endpoint: str = Field(max_length=2048)
+
+
+def owner(request: Request, settings: Settings) -> UUID | None:
+    if settings.demo_mode:
+        scope = workspace_scope.get()
+        if scope is None or scope.admin or scope.editor_id is None:
+            raise HTTPException(403, "Sign in as an editor to manage connected apps.")
+        return scope.editor_id
+    try:
+        local = request.client is not None and ip_address(request.client.host).is_loopback
+    except ValueError:
+        local = False
+    origin = request.headers.get("origin")
+    if not local or (
+        origin
+        and origin not in settings.cors_origins
+        and origin != str(request.base_url).rstrip("/")
+    ):
+        raise HTTPException(403, "Local connector management requires a trusted loopback request.")
+    return None
+
+
+def oauth_service(request: Request) -> ConnectorOAuth:
+    service: ConnectorOAuth | None = request.app.state.connector_oauth
+    if service is None:
+        raise HTTPException(503, "Connector OAuth is not configured.")
+    return service
+
+
+@router.post("", status_code=201)
+async def start(
+    body: AddConnection, request: Request, response: Response, settings: Config
+) -> dict[str, str]:
+    editor_id = owner(request, settings)
+    # Enable outbound demo connections only after the demo destination checks land.
+    if settings.demo_mode:
+        raise HTTPException(403, "Connector sign-in is currently available in local mode.")
+    try:
+        validate_oauth_url(body.endpoint)
+    except ValueError:
+        raise HTTPException(422, "Enter a valid MCP HTTP endpoint.") from None
+    try:
+        connection_id, url = await oauth_service(request).start(editor_id, body.endpoint)
+    except ConnectorOAuthError:
+        raise HTTPException(502, "The MCP server could not start OAuth sign-in.") from None
+    response.headers.update(_PRIVATE_HEADERS)
+    return {"id": str(connection_id), "authorization_url": url}
+
+
+@router.get("/oauth/callback")
+async def callback(request: Request, settings: Config) -> PlainTextResponse:
+    editor_id = owner(request, settings)
+    state = request.query_params.get("state", "")
+    code = request.query_params.get("code", "")
+    denied = bool(request.query_params.get("error"))
+    if (
+        len(state) == 43
+        and (denied or 0 < len(code) <= 2048)
+        and await oauth_service(request).callback(editor_id, state, code if not denied else "")
+    ):
+        return PlainTextResponse("Connected. You can close this window.", headers=_PRIVATE_HEADERS)
+    return PlainTextResponse(
+        "Connector sign-in failed or expired.", status_code=400, headers=_PRIVATE_HEADERS
+    )
+
+
+@router.delete("/{connection_id}", status_code=204)
+async def disconnect(connection_id: UUID, request: Request, settings: Config) -> Response:
+    editor_id = owner(request, settings)
+    if not await oauth_service(request).disconnect(editor_id, connection_id):
+        raise HTTPException(404, "Connection not found.")
+    return Response(status_code=204)

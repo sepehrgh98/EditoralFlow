@@ -230,9 +230,11 @@ The assistant evaluation runs 26 questions against fixture reviews and a three-p
 
 ### Connector client and storage
 
-The internal connector client uses the official MCP Python SDK for Streamable HTTP and local stdio. It negotiates a session before use and closes it afterward. Stdio is rejected in demo mode. The fixture verifies discovery and reads. There is no connector route yet.
+The internal connector client uses the official MCP Python SDK for Streamable HTTP and local stdio. It negotiates a session before use and closes it afterward. Stdio is rejected in demo mode. The fixture verifies discovery and reads. The connector API starts local OAuth, receives the browser callback, and disconnects an owner-scoped connection.
 
 When `DATABASE_URL` and `CONNECTOR_TOKEN_KEY` are configured, the HTTP app creates the connector store. Postgres initializes `connector_connections` with the review schema. Each row belongs to an editor account or to the single local user. Store queries require that owner, and account deletion removes its connections. AES-256-GCM encrypts OAuth tokens before the database write and authenticates the connection ID and owner with the ciphertext. The app suppresses raw MCP client protocol logs. See [ADR 0044](../decisions/0044-mcp-client-and-editor-owned-connections.md).
+
+Configure `CONNECTOR_OAUTH_CALLBACK_URL` to enable the sign-in route. The SDK discovers authorization metadata, registers a client, and handles the PKCE code exchange. The callback consumes owner-bound state once, within five minutes. Pending browser flows live in the initiating backend process. Token expiry and encrypted OAuth registration survive restart. Authenticated SDK sessions reload credentials under a per-connection Postgres lock so concurrent workers serialize refresh. Disconnect deletes the connection row. An in-flight refresh only updates that existing row and cannot recreate it. OAuth uses HTTPS except for loopback and new demo connections stay disabled until demo destination checks land.
 
 ### Connector evaluation
 

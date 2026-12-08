@@ -9,7 +9,22 @@ LOG_FORMAT = "%(asctime)s %(levelname)-8s %(name)s: %(message)s"
 # Libraries that log routine steps at INFO; our own lines already cover them
 QUIET_LOGGERS = ("httpx", "httpcore", "bm25s")
 # The SDK can log raw outside messages and headers, even above DEBUG.
-PRIVATE_MCP_LOGGERS = ("mcp.client.streamable_http", "mcp.client.stdio", "client")
+PRIVATE_MCP_LOGGERS = (
+    "mcp.client.streamable_http",
+    "mcp.client.stdio",
+    "mcp.client.auth.oauth2",
+    "client",
+)
+
+
+class OAuthCallbackFilter(logging.Filter):
+    def filter(self, record: logging.LogRecord) -> bool:
+        # Uvicorn includes the query string (code and state) in its access log.
+        return not (
+            isinstance(record.args, tuple)
+            and len(record.args) >= 3
+            and str(record.args[2]).partition("?")[0].endswith("/connectors/oauth/callback")
+        )
 
 
 class MaskingFormatter(logging.Formatter):
@@ -29,6 +44,9 @@ def setup_logging(level: str = "INFO") -> None:
             formatter = handler.formatter or logging.Formatter(LOG_FORMAT)
             if not isinstance(formatter, MaskingFormatter):
                 handler.setFormatter(MaskingFormatter(formatter))
+    access = logging.getLogger("uvicorn.access")
+    if not any(isinstance(item, OAuthCallbackFilter) for item in access.filters):
+        access.addFilter(OAuthCallbackFilter())
     for name in QUIET_LOGGERS:
         logging.getLogger(name).setLevel(logging.WARNING)
     for name in PRIVATE_MCP_LOGGERS:

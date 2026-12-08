@@ -1,0 +1,219 @@
+"""Run SDK OAuth with an editor-bound browser callback and encrypted persistence."""
+
+import asyncio
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager, suppress
+from dataclasses import dataclass
+from time import time
+from urllib.parse import parse_qs, urlsplit
+from uuid import UUID
+
+from langsmith import tracing_context
+from mcp import ClientSession
+from mcp.client.auth import OAuthClientProvider
+from mcp.shared.auth import OAuthClientInformationFull, OAuthClientMetadata, OAuthToken
+from pydantic import AnyUrl
+
+from app.security.workspaces import hash_token
+
+from .client import open_http_session, validate_oauth_url
+from .store import Connection, ConnectorStore, OAuthRegistration
+
+SIGN_IN_TIMEOUT = 300
+
+
+class ConnectorOAuthError(Exception):
+    """A public error with no upstream details."""
+
+
+class _Storage:
+    def __init__(
+        self,
+        store: ConnectorStore,
+        owner: UUID | None,
+        connection: Connection,
+        callback_url: str,
+        saved: tuple[OAuthToken, OAuthRegistration] | None = None,
+    ) -> None:
+        self.store = store
+        self.owner = owner
+        self.connection = connection
+        self.tokens, registration = saved if saved is not None else (None, None)
+        self.client = registration.client if registration is not None else None
+        self.provider = OAuthClientProvider(
+            server_url=connection.endpoint,
+            client_metadata=OAuthClientMetadata(
+                client_name="EditoralFlow",
+                redirect_uris=[AnyUrl(callback_url)],
+                grant_types=["authorization_code", "refresh_token"],
+                response_types=["code"],
+                token_endpoint_auth_method="none",
+            ),
+            storage=self,
+        )
+        if registration is not None:
+            self.provider.context.oauth_metadata = registration.metadata
+            self.provider.context.token_expiry_time = registration.expires_at
+
+    async def get_tokens(self) -> OAuthToken | None:
+        return self.tokens
+
+    async def get_client_info(self) -> OAuthClientInformationFull | None:
+        return self.client
+
+    async def set_client_info(self, client_info: OAuthClientInformationFull) -> None:
+        self.client = client_info
+
+    async def set_tokens(self, tokens: OAuthToken) -> None:
+        if self.client is None:
+            raise ConnectorOAuthError("OAuth registration is missing.")
+        if tokens.refresh_token is None and self.tokens is not None:
+            tokens = tokens.model_copy(update={"refresh_token": self.tokens.refresh_token})
+        expiry = None if tokens.expires_in is None else time() + max(0, tokens.expires_in - 10)
+        registration = OAuthRegistration(
+            client=self.client,
+            metadata=self.provider.context.oauth_metadata,
+            expires_at=expiry,
+        )
+        if not await self.store.save_tokens(self.owner, self.connection.id, tokens, registration):
+            raise ConnectorOAuthError("The connection was removed.")
+        self.tokens = tokens
+        self.provider.context.current_tokens = tokens
+        self.provider.context.token_expiry_time = expiry
+
+
+@dataclass
+class _Pending:
+    owner: UUID | None
+    connection: Connection
+    code: asyncio.Future[tuple[str, str]]
+    url: asyncio.Future[str | None]
+    expires_at: float
+    task: asyncio.Task[bool] | None = None
+
+
+class ConnectorOAuth:
+    def __init__(self, store: ConnectorStore, callback_url: str) -> None:
+        validate_oauth_url(callback_url)
+        self.store = store
+        self.callback_url = callback_url
+        self._pending: dict[str, _Pending] = {}
+        self._tasks: set[asyncio.Task[bool]] = set()
+
+    async def start(self, owner: UUID | None, endpoint: str) -> tuple[UUID, str]:
+        loop = asyncio.get_running_loop()
+        connection = await self.store.create(owner, endpoint)
+        pending = _Pending(
+            owner,
+            connection,
+            loop.create_future(),
+            loop.create_future(),
+            loop.time() + SIGN_IN_TIMEOUT,
+        )
+        task = asyncio.create_task(self._authorize(pending))
+        pending.task = task
+        self._tasks.add(task)
+        task.add_done_callback(self._tasks.discard)
+        try:
+            url = await asyncio.shield(pending.url)
+        except asyncio.CancelledError:
+            task.cancel()
+            raise
+        if url is None:
+            raise ConnectorOAuthError("The MCP server could not start OAuth sign-in.")
+        return connection.id, url
+
+    async def _authorize(self, pending: _Pending) -> bool:
+        state_key = None
+        completed = False
+
+        async def redirect(url: str) -> None:
+            nonlocal state_key
+            if pending.url.done():
+                raise ConnectorOAuthError("The server unexpectedly requested sign-in again.")
+            validate_oauth_url(url)
+            state = parse_qs(urlsplit(url).query)["state"][0]
+            state_key = hash_token(state)
+            self._pending[state_key] = pending
+            pending.url.set_result(url)
+
+        async def get_code() -> tuple[str, str | None]:
+            return await pending.code
+
+        try:
+            storage = _Storage(self.store, pending.owner, pending.connection, self.callback_url)
+            storage.provider.context.redirect_handler = redirect
+            storage.provider.context.callback_handler = get_code
+            with tracing_context(enabled=False):
+                async with (
+                    asyncio.timeout_at(pending.expires_at),
+                    open_http_session(
+                        pending.connection.endpoint,
+                        auth=storage.provider,
+                        initialize_timeout=SIGN_IN_TIMEOUT,
+                    ),
+                ):
+                    completed = storage.tokens is not None
+        except Exception:
+            # Upstream SDK errors can include whole response bodies and must stay private.
+            completed = False
+        finally:
+            if state_key is not None:
+                self._pending.pop(state_key, None)
+            if not completed:
+                with suppress(Exception):
+                    await self.store.disconnect(pending.owner, pending.connection.id)
+            if not pending.url.done():
+                pending.url.set_result(None)
+        return completed
+
+    async def callback(self, owner: UUID | None, state: str, code: str) -> bool:
+        key = hash_token(state)
+        pending = self._pending.get(key)
+        if (
+            pending is None
+            or pending.owner != owner
+            or pending.task is None
+            or asyncio.get_running_loop().time() >= pending.expires_at
+        ):
+            return False
+        del self._pending[key]
+        pending.code.set_result((code, state))
+        try:
+            return await asyncio.shield(pending.task)
+        except asyncio.CancelledError:
+            if pending.task.cancelled():
+                return False
+            raise
+
+    async def disconnect(self, owner: UUID | None, connection_id: UUID) -> bool:
+        removed = await self.store.disconnect(owner, connection_id)
+        if removed:
+            for pending in self._pending.values():
+                if pending.connection.id == connection_id and pending.task is not None:
+                    pending.task.cancel()
+                    break
+        return removed
+
+    async def close(self) -> None:
+        tasks = tuple(self._tasks)
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+
+    @asynccontextmanager
+    async def session(
+        self, owner: UUID | None, connection_id: UUID
+    ) -> AsyncIterator[ClientSession]:
+        # Reload the latest tokens under a database lock, including across worker processes.
+        async with self.store.oauth_lock(connection_id):
+            saved = await self.store.load_oauth(owner, connection_id)
+            if saved is None:
+                raise ConnectorOAuthError("Sign in to this connection first.")
+            connection, tokens, registration = saved
+            storage = _Storage(
+                self.store, owner, connection, self.callback_url, (tokens, registration)
+            )
+            with tracing_context(enabled=False):
+                async with open_http_session(connection.endpoint, auth=storage.provider) as session:
+                    yield session
