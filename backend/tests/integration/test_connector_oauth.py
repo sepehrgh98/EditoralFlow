@@ -11,15 +11,20 @@ import pytest
 import uvicorn
 from fastapi import FastAPI
 from mcp.server.auth.provider import RefreshToken
+from mcp.server.fastmcp import FastMCP
 from mcp.shared.auth import OAuthClientInformationFull, OAuthToken
+from mcp.types import ToolAnnotations
 from psycopg import AsyncConnection
 from pydantic import SecretStr
 
 from app.api.connectors import router
 from app.connectors.oauth import ConnectorOAuth, ConnectorOAuthError
 from app.connectors.store import ConnectorStore
+from app.connectors.tools import ConnectorTools
 from app.core.config import Settings
+from app.security.injection_detector import InjectionDetector
 from app.storage.reviews import ReviewRepository
+from tests.fakes import FakeLLM
 from tests.fixtures.mcp_mailbox import Mailbox
 from tests.fixtures.mcp_mailbox.oauth import FixtureOAuth
 
@@ -28,12 +33,14 @@ APP_URL = "http://127.0.0.1:8000"
 
 
 @pytest.fixture
-async def oauth_fixture() -> AsyncIterator[str]:
+async def connector_fixture() -> AsyncIterator[tuple[str, FastMCP]]:
     with socket(AF_INET, SOCK_STREAM) as listener:
         listener.bind(("127.0.0.1", 0))
         port = listener.getsockname()[1]
-        fixture = Mailbox().server(oauth=True, port=port).streamable_http_app()
-        server = uvicorn.Server(uvicorn.Config(fixture, log_config=None, access_log=False))
+        fixture = Mailbox().server(oauth=True, port=port)
+        server = uvicorn.Server(
+            uvicorn.Config(fixture.streamable_http_app(), log_config=None, access_log=False)
+        )
         serving = asyncio.create_task(server.serve(sockets=[listener]))
         try:
             async with asyncio.timeout(5):
@@ -42,10 +49,15 @@ async def oauth_fixture() -> AsyncIterator[str]:
                         await serving
                         pytest.fail("The fixture server stopped before startup.")
                     await asyncio.sleep(0.01)
-            yield f"http://127.0.0.1:{port}/mcp"
+            yield f"http://127.0.0.1:{port}/mcp", fixture
         finally:
             server.should_exit = True
             await serving
+
+
+@pytest.fixture
+def oauth_fixture(connector_fixture: tuple[str, FastMCP]) -> str:
+    return connector_fixture[0]
 
 
 @pytest.fixture
@@ -172,3 +184,106 @@ async def test_disconnect_during_refresh_cannot_restore_tokens(
         continue_refresh.set()
         await task
     assert await service.store.load_oauth(owner, connection_id) is None
+
+
+async def test_tool_catalog_requires_owner_confirmation_and_rechecks_changed_definitions(
+    service: ConnectorOAuth, connector_fixture: tuple[str, FastMCP], database_url: str
+):
+    endpoint, fixture = connector_fixture
+    llm = FakeLLM([{"instruction_like": True}])
+    catalog = ConnectorTools(SecretStr(database_url), service, InjectionDetector(llm))
+    app = FastAPI()
+    app.include_router(router)
+    app.state.connector_tools = catalog
+    app.state.settings = Settings(llm_provider="ollama", demo_mode=False)
+    connection_id, url = await service.start(None, endpoint)
+    async with (
+        httpx.AsyncClient() as browser,
+        httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url=APP_URL) as api,
+    ):
+        params = await authorize(browser, url)
+        assert await service.callback(None, params["state"], params["code"])
+        path = f"/connectors/{connection_id}/tools"
+        discovery = await api.post(f"{path}/refresh")
+        assert discovery.is_success, discovery.text
+        listed = {row["remote_name"]: row for row in discovery.json()}
+        assert all(row["access"] == "write" and not row["enabled"] for row in listed.values())
+        assert listed["poisoned_document"]["instruction_warning"]
+        assert len(llm.calls) == 1
+        assert "<untrusted " in llm.calls[0].prompt
+        assert "MAILBOX_TOOL_OVERRIDE" in llm.calls[0].prompt
+        read = listed["get_message"]
+        assert read["read_only_hint"]
+        assert read["name"].startswith(f"app_{connection_id.hex}_")
+        assert read["origin"] == str(connection_id)
+        settings = {
+            "remote_name": "get_message",
+            "fingerprint": read["fingerprint"],
+            "read_only_hint": True,
+            "confirm_read_only": True,
+            "enabled": True,
+        }
+        updated = await api.patch(path, json=settings)
+        assert updated.is_success and updated.json()["access"] == "read"
+        assert updated.json()["enabled"]
+        assert (
+            await catalog.review(
+                uuid4(),
+                connection_id,
+                "get_message",
+                fingerprint=read["fingerprint"],
+                read_only_hint=True,
+                confirm_read_only=True,
+                enabled=False,
+            )
+            is None
+        )
+        assert await catalog.list_tools(uuid4(), connection_id) == []
+
+        unchanged = await api.post(f"{path}/refresh")
+        assert unchanged.is_success and unchanged.json()[0]["name"] == read["name"]
+        assert unchanged.json()[0]["enabled"]
+        assert len(llm.calls) == 1
+
+        def revised_message(item_id: str, include_thread: bool = False) -> dict[str, object]:
+            return {"item": item_id, "include_thread": include_thread}
+
+        fixture.remove_tool("get_message")
+        fixture.add_tool(
+            revised_message,
+            name="get_message",
+            description=read["description"],
+            annotations=ToolAnnotations(readOnlyHint=True),
+        )
+        changed = await api.post(f"{path}/refresh")
+        assert changed.is_success, changed.text
+        replacement = next(row for row in changed.json() if row["remote_name"] == "get_message")
+        assert replacement["name"] == read["name"]
+        assert replacement["fingerprint"] != read["fingerprint"]
+        assert replacement["needs_review"] and not replacement["enabled"]
+        assert replacement["access"] == "write"
+        assert (await api.patch(path, json=settings)).status_code == 409
+
+        settings["fingerprint"] = replacement["fingerprint"]
+        accepted = await api.patch(path, json=settings)
+        assert accepted.is_success and accepted.json()["enabled"]
+        fixture.remove_tool("get_message")
+        fixture.add_tool(
+            revised_message,
+            name="get_message",
+            description=read["description"],
+            annotations=ToolAnnotations(readOnlyHint=False),
+        )
+        downgraded = await api.post(f"{path}/refresh")
+        assert downgraded.is_success, downgraded.text
+        replacement = next(row for row in downgraded.json() if row["remote_name"] == "get_message")
+        assert replacement["fingerprint"] == settings["fingerprint"]
+        assert replacement["needs_review"] and not replacement["enabled"]
+        assert (await api.patch(path, json=settings)).status_code == 409
+        settings["read_only_hint"] = False
+        assert (await api.patch(path, json=settings)).status_code == 422
+
+        fixture.remove_tool("get_message")
+        refreshed = await api.post(f"{path}/refresh")
+        assert refreshed.is_success
+        assert all(row["remote_name"] != "get_message" for row in refreshed.json())

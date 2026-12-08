@@ -105,3 +105,10 @@ curl --json '{"endpoint":"http://127.0.0.1:8765/mcp"}' http://127.0.0.1:8000/con
 Open the returned `authorization_url` in a browser. The fixture authorizes the synthetic account and returns through the callback. Sign-in expires after five minutes. A pending sign-in must return to the backend process that started it. Completed credentials survive backend restarts with the same key. The SDK refreshes expired credentials when opening an authenticated session.
 
 To disconnect, send `DELETE /connectors/<id>` using the ID from the start response. This removes the connection and stored credentials. Outbound connector sign-in is available in local mode while demo destination checks are pending.
+
+
+## Discover and review fixture tools
+
+After OAuth, send `POST /connectors/<id>/tools/refresh` to discover the catalog. Use `GET /connectors/<id>/tools` to read the stored descriptions, access kinds, and switches. The fixture includes a description with planted instructions so the possible-instruction warning can be verified.
+
+To review a tool, send `PATCH /connectors/<id>/tools` with its `remote_name`, `fingerprint`, and `read_only_hint` from the list, plus the desired `confirm_read_only` and `enabled` values. Only a tool with a read-only hint can be confirmed as read-only. If discovery finds a changed fingerprint or hint, the tool is disabled and must be reviewed again. The catalog routes do not run tools.

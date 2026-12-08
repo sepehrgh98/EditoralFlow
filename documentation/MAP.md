@@ -70,6 +70,7 @@ Start here. Every documentation file is listed below with what it answers. Files
 | [0039](decisions/0039-exact-caches-and-verification-routing.md) | Use exact caches and keep routing opt-in | accepted |
 | [0043](decisions/0043-invite-only-editor-accounts.md) | Invite-only editor accounts | accepted |
 | [0044](decisions/0044-mcp-client-and-editor-owned-connections.md) | MCP client and editor-owned connections | accepted |
+| [0045](decisions/0045-outside-tool-classification-and-fingerprints.md) | Outside tool classification and fingerprints | accepted |
 
 ### Phases
 
@@ -86,7 +87,7 @@ Start here. Every documentation file is listed below with what it answers. Files
 | 6.5 Product UI and UX | [phase-6.5-product-ux.md](phases/phase-6.5-product-ux.md) | done on `phase-6.5` |
 | 6.6 Answer quality | [phase-6.6-answer-quality.md](phases/phase-6.6-answer-quality.md) | implemented on `phase-6.6`, SciFact dev-100 deferred, hosted eval blocked |
 | 7 Production hardening (7a service, 7b public) | [phase-7-production-hardening.md](phases/phase-7-production-hardening.md) | 7a merged, 7b draft-instruction protections, telemetry masking, audit log, demo workspaces, admin sign-in with Dashboard redirect, usage controls and invite-only editor accounts, private editor workspaces, and one sign-in page with My Dashboard on `phase-7b`; readable audit trail (E4) complete, admin editor activity and review ownership (E5) implemented, public deployment deferred |
-| 8 Connectors | [phase-8-connectors.md](phases/phase-8-connectors.md) | fixture baseline, MCP client, encrypted storage, and local OAuth complete on `phase-8` |
+| 8 Connectors | [phase-8-connectors.md](phases/phase-8-connectors.md) | fixture baseline, MCP client, encrypted storage, local OAuth, and tool discovery complete on `phase-8` |
 
 ## Status values
 

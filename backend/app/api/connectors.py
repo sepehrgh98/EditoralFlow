@@ -1,7 +1,7 @@
 """Start and complete connector OAuth for the current owner."""
 
 from ipaddress import ip_address
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 from app.api.deps import get_settings_from_app
 from app.connectors.client import validate_oauth_url
 from app.connectors.oauth import ConnectorOAuth, ConnectorOAuthError
+from app.connectors.tools import ConnectorTool, ConnectorTools
 from app.core.config import Settings
 from app.security.workspaces import workspace_scope
 
@@ -93,3 +94,102 @@ async def disconnect(connection_id: UUID, request: Request, settings: Config) ->
     if not await oauth_service(request).disconnect(editor_id, connection_id):
         raise HTTPException(404, "Connection not found.")
     return Response(status_code=204)
+
+
+class ToolReview(BaseModel):
+    remote_name: str = Field(min_length=1, max_length=128)
+    fingerprint: str = Field(pattern=r"^[0-9a-f]{64}$")
+    read_only_hint: bool
+    confirm_read_only: bool
+    enabled: bool
+
+
+class ToolDetails(BaseModel):
+    name: str
+    remote_name: str
+    origin: UUID
+    description: str
+    input_schema: dict[str, object]
+    fingerprint: str
+    read_only_hint: bool
+    access: Literal["read", "write"]
+    enabled: bool
+    needs_review: bool
+    instruction_warning: bool
+
+    @classmethod
+    def from_tool(cls, tool: ConnectorTool) -> "ToolDetails":
+        return cls(
+            name=tool.name,
+            remote_name=tool.remote_name,
+            origin=tool.origin,
+            description=tool.description,
+            input_schema=tool.input_schema,
+            fingerprint=tool.fingerprint,
+            read_only_hint=tool.read_only_hint,
+            access=tool.access,
+            enabled=tool.enabled,
+            needs_review=tool.needs_review,
+            instruction_warning=tool.instruction_warning,
+        )
+
+
+def tool_service(request: Request) -> ConnectorTools:
+    service: ConnectorTools | None = request.app.state.connector_tools
+    if service is None:
+        raise HTTPException(503, "Connectors are not configured.")
+    return service
+
+
+@router.get("/{connection_id}/tools")
+async def list_tools(
+    connection_id: UUID, request: Request, response: Response, settings: Config
+) -> list[ToolDetails]:
+    editor_id = owner(request, settings)
+    response.headers.update(_PRIVATE_HEADERS)
+    tools = await tool_service(request).list_tools(editor_id, connection_id)
+    return [ToolDetails.from_tool(tool) for tool in tools]
+
+
+@router.post("/{connection_id}/tools/refresh")
+async def refresh_tools(
+    connection_id: UUID, request: Request, response: Response, settings: Config
+) -> list[ToolDetails]:
+    editor_id = owner(request, settings)
+    if settings.demo_mode:
+        raise HTTPException(403, "Connector discovery is currently available in local mode.")
+    service = tool_service(request)
+    try:
+        tools = await service.refresh(editor_id, connection_id)
+    except Exception:
+        # MCP errors may include complete outside response bodies.
+        raise HTTPException(502, "Connector tools could not be discovered.") from None
+    response.headers.update(_PRIVATE_HEADERS)
+    return [ToolDetails.from_tool(tool) for tool in tools]
+
+
+@router.patch("/{connection_id}/tools")
+async def update_tool(
+    connection_id: UUID,
+    body: ToolReview,
+    request: Request,
+    response: Response,
+    settings: Config,
+) -> ToolDetails:
+    editor_id = owner(request, settings)
+    try:
+        tool = await tool_service(request).review(
+            editor_id,
+            connection_id,
+            body.remote_name,
+            fingerprint=body.fingerprint,
+            read_only_hint=body.read_only_hint,
+            confirm_read_only=body.confirm_read_only,
+            enabled=body.enabled,
+        )
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from None
+    if tool is None:
+        raise HTTPException(409, "This tool is unavailable or has changed. Refresh the tool list.")
+    response.headers.update(_PRIVATE_HEADERS)
+    return ToolDetails.from_tool(tool)

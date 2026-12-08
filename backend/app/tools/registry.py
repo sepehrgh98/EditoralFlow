@@ -3,8 +3,11 @@
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from typing import Annotated, Literal
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, StringConstraints
+
+type ToolOrigin = Literal["builtin"] | UUID
 
 type Nonblank = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
@@ -25,6 +28,7 @@ class Tool:
     input_model: type[BaseModel]
     output_model: type[BaseModel]
     call: Callable[[Mapping[str, object]], Awaitable[BaseModel]]
+    origin: ToolOrigin = "builtin"
 
 
 def define_tool[Input: BaseModel, Output: BaseModel](
@@ -48,12 +52,16 @@ class ToolRegistry:
             raise ValueError("Tool names must be unique.")
 
     def list_tools(self, *, allow_write: bool = False) -> tuple[Tool, ...]:
-        return tuple(tool for tool in self._tools.values() if allow_write or tool.access == "read")
+        return tuple(
+            tool
+            for tool in self._tools.values()
+            if tool.origin == "builtin" and (allow_write or tool.access == "read")
+        )
 
     async def call(
         self, name: str, arguments: Mapping[str, object], *, allow_write: bool = False
     ) -> BaseModel:
         tool = self._tools.get(name)
-        if tool is None or (tool.access == "write" and not allow_write):
+        if tool is None or tool.origin != "builtin" or (tool.access == "write" and not allow_write):
             raise ToolError(f"Tool is unavailable: {name}")
         return await tool.call(arguments)
