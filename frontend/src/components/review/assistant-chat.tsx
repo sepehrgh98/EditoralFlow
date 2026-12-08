@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUp, Loader2, NotebookPen, Sparkles } from "lucide-react";
+import { AlertTriangle, ArrowUp, ExternalLink, Loader2, NotebookPen, Sparkles } from "lucide-react";
 import { Fragment, useEffect, useRef, useState } from "react";
 
 import { jsonPost, reviewRequest, type AssistantExchange } from "@/app/(app)/reviews/reviews-api";
@@ -190,16 +190,24 @@ function Question({ text }: { text: string }) {
 }
 
 /** An answer as plain text for the send-back notes: no emphasis marks, sources by title. */
-function notesText(answer: string, citations: AssistantExchange["response"]["citations"]) {
-  const titles = new Map(citations.map((citation) => [`[${citation.doc_id}:${citation.sentence_index}]`, citation.title]));
-  return stripInline(answer).replace(/\[[\w.-]+:[0-9]+\]/gu, (marker) => {
+function notesText(response: AssistantExchange["response"]) {
+  const titles = new Map(response.citations.map((citation) => [`[${citation.doc_id}:${citation.sentence_index}]`, citation.title]));
+  for (const item of response.outside_references ?? []) {
+    titles.set(`[${item.label}]`, `${item.title}, from ${item.app}`);
+  }
+  return stripInline(response.answer).replace(/\[(?:[\w.-]+:[0-9]+|A[0-9]+)\]/gu, (marker) => {
     const title = titles.get(marker);
     return title ? `(${title})` : marker;
   });
 }
 
 function Answer({ entry, onAddToNotes }: { entry: AssistantExchange; onAddToNotes?: (text: string) => void }) {
-  const { answer, citations, tools_used: tools } = entry.response;
+  const {
+    answer, citations, tools_used: tools,
+    outside_references: outside = [], outside_instruction_warnings: warnings = [],
+  } = entry.response;
+  const itemByMarker = new Map(outside.map((item) => [`[${item.label}]`, item]));
+  const itemId = (label: string) => `outside-${entry.id}-${label}`;
   // Markers like [5678:5] become numbered references to the quote cards below.
   const numbers = new Map(citations.map((citation, index) => [`[${citation.doc_id}:${citation.sentence_index}]`, index + 1]));
   const quoteId = (n: number) => `quote-${entry.id}-${n}`;
@@ -207,7 +215,15 @@ function Answer({ entry, onAddToNotes }: { entry: AssistantExchange; onAddToNote
   return (
     <div className="flex flex-col gap-2.5 text-sm leading-relaxed">
       <p className="whitespace-pre-wrap break-words">
-        {answer.split(/(\[[\w.-]+:[0-9]+\])/u).map((part, index) => {
+        {answer.split(/(\[(?:[\w.-]+:[0-9]+|A[0-9]+)\])/u).map((part, index) => {
+          const item = itemByMarker.get(part);
+          if (item) {
+            return (
+              <a key={index} href={`#${itemId(item.label)}`} className="mx-0.5 rounded bg-muted px-1 text-[11px] font-semibold">
+                {item.label}
+              </a>
+            );
+          }
           const n = numbers.get(part);
           return n ? (
             <a key={index} href={`#${quoteId(n)}`} aria-label={`Source ${n}`} className="mx-0.5 rounded bg-running-bg px-1 align-[1px] text-[11px] font-semibold text-running no-underline">
@@ -240,8 +256,26 @@ function Answer({ entry, onAddToNotes }: { entry: AssistantExchange; onAddToNote
           </figcaption>
         </figure>
       ))}
+      {outside.length > 0 && (
+        <ul className="space-y-1 rounded-lg border border-border px-3 py-2 text-xs">
+          {outside.map((item) => (
+            <li key={item.label} id={itemId(item.label)} className="scroll-mt-4 break-words">
+              <span className="font-medium">From {item.app}: </span>
+              <a href={item.url} target="_blank" rel="noreferrer" className="text-running hover:underline">
+                {item.title} <ExternalLink aria-hidden className="inline size-3 align-[-1px]" />
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+      {warnings.length > 0 && (
+        <p className="flex items-start gap-1.5 text-xs font-medium text-review">
+          <AlertTriangle aria-hidden className="size-3.5 shrink-0" />
+          <span>Possible hidden instructions from {warnings.join(", ")}.</span>
+        </p>
+      )}
       <div className="flex flex-wrap items-center gap-1.5">
-        {[...new Set(tools)].map((tool) => (
+        {[...new Set(tools)].filter((tool) => !tool.startsWith("app_")).map((tool) => (
           <span key={tool} className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
             {TOOL_LABEL[tool] ?? tool}
           </span>
@@ -249,7 +283,7 @@ function Answer({ entry, onAddToNotes }: { entry: AssistantExchange; onAddToNote
         {onAddToNotes && (
           <button
             type="button"
-            onClick={() => onAddToNotes(notesText(answer, citations))}
+            onClick={() => onAddToNotes(notesText(entry.response))}
             className={cn("inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[12px] text-muted-foreground hover:bg-muted hover:text-foreground", tools.length && "ml-auto")}
           >
             <NotebookPen className="size-3.5" />

@@ -25,3 +25,5 @@ CREATE TABLE IF NOT EXISTS connector_tools (
     PRIMARY KEY (connection_id, remote_name),
     CHECK (NOT read_confirmed OR read_only_hint)
 );
+
+ALTER TABLE connector_tools ADD COLUMN IF NOT EXISTS definition_current boolean NOT NULL DEFAULT true;

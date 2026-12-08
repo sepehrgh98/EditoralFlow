@@ -114,3 +114,8 @@ To disconnect, send `DELETE /connectors/<id>` using the ID from the start respon
 After OAuth, send `POST /connectors/<id>/tools/refresh` to discover the catalog. Use `GET /connectors/<id>/tools` to read the stored descriptions, access kinds, and switches. The fixture includes a description with planted instructions so the possible-instruction warning can be verified.
 
 To review a tool, send `PATCH /connectors/<id>/tools` with its `remote_name`, `fingerprint`, and `read_only_hint` from the list, plus the desired `confirm_read_only` and `enabled` values. Only a tool with a read-only hint can be confirmed as read-only. If discovery finds a changed fingerprint or hint, the tool is disabled and must be reviewed again. The catalog routes do not run tools.
+
+
+## Read from the fixture in a saved review
+
+After connecting the fixture, confirm read-only access for `search_messages` and `get_message`. Open a saved review and ask the assistant what appendix the “Source packet” message names. The fixture answer is “Magnolia Appendix.” The answer can link to the fixture item under the app name. The paper citation cards continue to show sentences from the local paper library.

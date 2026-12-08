@@ -1,5 +1,6 @@
 """Discover outside tools and maintain their editor-reviewed metadata."""
 
+from asyncio import timeout
 from collections.abc import Sequence
 from dataclasses import dataclass
 from hashlib import sha256
@@ -14,11 +15,12 @@ from mcp import ClientSession, types
 from psycopg import AsyncConnection
 from psycopg.rows import class_row
 from psycopg.types.json import Jsonb
-from pydantic import SecretStr
+from pydantic import JsonValue, SecretStr
 
 from app.security.injection_detector import InjectionDetector
 from app.security.untrusted import untrusted
 
+from .client import REQUEST_TIMEOUT
 from .oauth import ConnectorOAuth
 
 _MAX_TOOLS = 100
@@ -43,6 +45,11 @@ class ConnectorTool:
     enabled: bool
     needs_review: bool
     instruction_warning: bool
+    definition_current: bool = True
+
+    @property
+    def allows_read(self) -> bool:
+        return self.enabled and self.access == "read" and self.definition_current
 
     @property
     def origin(self) -> UUID:
@@ -211,8 +218,10 @@ class ConnectorTools:
                         instruction_warning = EXCLUDED.instruction_warning,
                         enabled = false,
                         read_confirmed = false,
-                        needs_review = true
-                    WHERE (connector_tools.fingerprint, connector_tools.read_only_hint)
+                        needs_review = true,
+                        definition_current = true
+                    WHERE NOT connector_tools.definition_current
+                        OR (connector_tools.fingerprint, connector_tools.read_only_hint)
                         IS DISTINCT FROM (EXCLUDED.fingerprint, EXCLUDED.read_only_hint)
                     """,
                     [
@@ -229,6 +238,73 @@ class ConnectorTools:
                     ],
                 )
         return await self.list_tools(owner, connection_id)
+
+    async def call_read(
+        self, owner: UUID | None, tool: ConnectorTool, arguments: dict[str, JsonValue]
+    ) -> types.CallToolResult:
+        if not tool.allows_read:
+            raise ToolDiscoveryError("This connector tool is unavailable.")
+        async with (
+            timeout(REQUEST_TIMEOUT),
+            self._oauth.session(owner, tool.connection_id) as session,
+        ):
+            live = next(
+                (entry for entry in await _list_remote(session) if entry.name == tool.remote_name),
+                None,
+            )
+            try:
+                current = _describe(tool.connection_id, live) if live is not None else None
+            except ToolDiscoveryError:
+                current = None
+            if (
+                current is None
+                or current.fingerprint != tool.fingerprint
+                or not current.read_only_hint
+            ):
+                await self._invalidate(owner, tool)
+                raise ToolDiscoveryError("The connector tool changed. Refresh it in Settings.")
+            async with await AsyncConnection.connect(
+                self._database_url.get_secret_value(), connect_timeout=5
+            ) as conn:
+                # Keep the approved policy in force through dispatch. A concurrent switch
+                # or disconnect waits for the already-authorized read to finish.
+                approved = await conn.execute(
+                    """
+                    SELECT t.remote_name FROM connector_tools t
+                    JOIN connector_connections c ON c.id = t.connection_id
+                    WHERE c.editor_id IS NOT DISTINCT FROM %s AND t.connection_id = %s
+                        AND t.remote_name = %s AND t.fingerprint = %s
+                        AND t.enabled AND t.read_confirmed AND t.read_only_hint
+                        AND t.definition_current
+                    FOR SHARE OF t
+                    """,
+                    (owner, tool.connection_id, tool.remote_name, tool.fingerprint),
+                )
+                if await approved.fetchone() is None:
+                    raise ToolDiscoveryError("This connector tool is unavailable.")
+                # This is an untrusted result. Parse the MCP envelope without running
+                # server-supplied JSON Schema validation over the returned text.
+                request = types.CallToolRequest(
+                    params=types.CallToolRequestParams(name=tool.remote_name, arguments=arguments)
+                )
+                return await session.send_request(
+                    types.ClientRequest(request), types.CallToolResult
+                )
+
+    async def _invalidate(self, owner: UUID | None, tool: ConnectorTool) -> None:
+        async with await AsyncConnection.connect(
+            self._database_url.get_secret_value(), connect_timeout=5
+        ) as conn:
+            await conn.execute(
+                """
+                UPDATE connector_tools t SET definition_current = false, needs_review = true,
+                    enabled = false, read_confirmed = false
+                FROM connector_connections c
+                WHERE c.id = t.connection_id AND c.editor_id IS NOT DISTINCT FROM %s
+                    AND t.connection_id = %s AND t.remote_name = %s AND t.fingerprint = %s
+                """,
+                (owner, tool.connection_id, tool.remote_name, tool.fingerprint),
+            )
 
     async def review(
         self,
@@ -256,7 +332,7 @@ class ConnectorTools:
                 FROM connector_connections c
                 WHERE c.id = t.connection_id AND c.id = %s
                     AND c.editor_id IS NOT DISTINCT FROM %s AND t.remote_name = %s
-                    AND t.fingerprint = %s AND t.read_only_hint = %s
+                    AND t.fingerprint = %s AND t.read_only_hint = %s AND t.definition_current
                 RETURNING t.*
                 """,
                 (

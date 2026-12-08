@@ -7,10 +7,13 @@ from uuid import UUID
 
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
+from langgraph.runtime import Runtime
+from langsmith import tracing_context
 from pydantic import BaseModel, ValidationError
 from typing_extensions import TypedDict
 
 from app.agents.assistant import EditorAssistant
+from app.connectors.reads import MAX_RESULT_CHARS, ConnectorAccess
 from app.core.tracing import graph_tracing
 from app.llm.base import LLMError, Usage
 from app.llm.tool_calls import (
@@ -21,18 +24,23 @@ from app.llm.tool_calls import (
     ToolResultMessage,
     UserMessage,
 )
-from app.models.assistant import AssistantAnswer, AssistantExchange
+from app.models.assistant import AssistantAnswer, AssistantExchange, OutsideReference
 from app.models.fact_check import Citation, ClaimResult, FactCheckResponse
 from app.retrieval.corpus import Corpus
+from app.security.untrusted import untrusted
 from app.tools.papers import GetPaperOutput
 from app.tools.registry import ToolError, ToolRegistry
 from app.tools.reviews import GetReviewOutput
 
 MAX_TOOL_CALLS = 5
+MAX_CONNECTED_TOOL_CALLS = 6
+MAX_OUTSIDE_CALLS = 3
 REVIEW_TOOLS = frozenset(
     {"get_review", "search_sources", "get_paper", "check_claims", "lookup_style_rule"}
 )
 _CITATION = re.compile(r"\[(?:(?P<label>[Ss][0-9]+)|(?P<doc>[\w.-]+):(?P<index>[^\[\]\s]+))\]")
+_OUTSIDE_LABEL = re.compile(r"\[(A[0-9]+)\]", re.IGNORECASE)
+_OUTSIDE_LIMIT = "I reached the connected-app call limit for this question."
 _LIMIT_MESSAGE = "I reached the tool-call limit for this question."
 
 
@@ -50,13 +58,19 @@ class AssistantState(AssistantInput):
     saved_claims: NotRequired[list[ClaimResult]]
     review_context: NotRequired[str]
     disagreements: NotRequired[list[str]]
+    outside_calls: NotRequired[int]
+    outside_apps: NotRequired[list[str]]
+    outside_refs: NotRequired[dict[str, OutsideReference]]
+    outside_warnings: NotRequired[list[str]]
 
 
 class AssistantOutput(TypedDict):
     response: AssistantAnswer
 
 
-type AssistantGraph = CompiledStateGraph[AssistantState, None, AssistantInput, AssistantOutput]
+type AssistantGraph = CompiledStateGraph[
+    AssistantState, ConnectorAccess, AssistantInput, AssistantOutput
+]
 
 
 def _source(corpus: Corpus | None, doc_id: str, index: int) -> Citation | None:
@@ -120,10 +134,15 @@ def _disagreement_notes(saved: list[ClaimResult], fresh: FactCheckResponse) -> l
 
 
 def verify_citations(
-    text: str, corpus: Corpus | None, sources: dict[str, Citation] | None = None
+    text: str,
+    corpus: Corpus | None,
+    sources: dict[str, Citation] | None = None,
+    *,
+    require_seen: bool = False,
 ) -> tuple[str, list[Citation], int]:
     citations: dict[tuple[str, int], Citation] = {}
     removed = 0
+    seen = {(item.doc_id, item.sentence_index) for item in (sources or {}).values()}
 
     def verify(match: re.Match[str]) -> str:
         nonlocal removed
@@ -132,7 +151,9 @@ def verify_citations(
         if label:
             source = (sources or {}).get(label.upper())
         elif re.fullmatch(r"[0-9]{1,10}", raw_index):
-            source = _source(corpus, doc_id, int(raw_index))
+            key = (doc_id, int(raw_index))
+            if not require_seen or key in seen:
+                source = _source(corpus, *key)
         if source is not None:
             citations[(source.doc_id, source.sentence_index)] = source
             return f"[{source.doc_id}:{source.sentence_index}]"
@@ -192,14 +213,17 @@ def build_assistant_graph(
             "sources": sources,
         }
 
-    async def think(state: AssistantState) -> AssistantState:
-        exhausted = state.get("tool_calls", 0) >= MAX_TOOL_CALLS
+    async def think(state: AssistantState, runtime: Runtime[ConnectorAccess]) -> AssistantState:
+        access = runtime.context
+        exhausted = state.get("tool_calls", 0) >= _budget(access)
+        outside = [] if access is None else [tool.definition for tool in access.tools.values()]
         # Keep schemas available for provider replay of earlier tool calls.
         result = await assistant.respond(
             state["review_id"],
             state["messages"],
-            definitions,
+            [*definitions, *outside],
             tool_budget_exhausted=exhausted,
+            outside_budget_exhausted=state.get("outside_calls", 0) >= MAX_OUTSIDE_CALLS,
             review_context=state.get("review_context"),
         )
         turn = result.content
@@ -243,19 +267,82 @@ def build_assistant_graph(
             )
             return ToolResultMessage(call_id=call.id, name=call.name, text=message, is_error=True)
 
-    async def run_tools(state: AssistantState) -> AssistantState:
+    async def run_tools(state: AssistantState, runtime: Runtime[ConnectorAccess]) -> AssistantState:
         turn = state["messages"][-1]
         assert isinstance(turn, AssistantMessage)
-        remaining = MAX_TOOL_CALLS - state.get("tool_calls", 0)
+        access = runtime.context
+        outside = {} if access is None else access.tools
+        remaining = _budget(access) - state.get("tool_calls", 0)
         accepted = turn.tool_calls[:remaining]
         sources = state.get("sources", {}).copy()
         disagreements = state.get("disagreements", []).copy()
-        results = [
-            await execute(
-                call, state["review_id"], sources, state.get("saved_claims", []), disagreements
-            )
-            for call in accepted
-        ]
+        outside_refs = state.get("outside_refs", {}).copy()
+        outside_apps = state.get("outside_apps", []).copy()
+        warnings = state.get("outside_warnings", []).copy()
+        outside_calls = state.get("outside_calls", 0)
+        usage = state.get("usage", []).copy()
+        tools_used = state.get("tools_used", []).copy()
+        results = []
+        for call in accepted:
+            tool = outside.get(call.name)
+            if tool is None:
+                results.append(
+                    await execute(
+                        call,
+                        state["review_id"],
+                        sources,
+                        state.get("saved_claims", []),
+                        disagreements,
+                    )
+                )
+                if call.name in allowed:
+                    tools_used.append(call.name)
+                continue
+            if outside_calls >= MAX_OUTSIDE_CALLS:
+                results.append(
+                    ToolResultMessage(
+                        call_id=call.id, name=call.name, text=_OUTSIDE_LIMIT, is_error=True
+                    )
+                )
+                continue
+            outside_calls += 1
+            try:
+                result = await tool.call(call.arguments)
+            except Exception:
+                # Outside SDK failures may include response text or credential material.
+                results.append(
+                    ToolResultMessage(
+                        call_id=call.id,
+                        name=call.name,
+                        text="The connected app read was unavailable. Check its tools in Settings.",
+                        is_error=True,
+                    )
+                )
+                continue
+            tools_used.append(call.name)
+            outside_apps.append(tool.app)
+            usage.extend(result.usage)
+            if result.warning:
+                warnings.append(tool.app)
+            labels = {}
+            for item in result.sources:
+                existing = next(
+                    (
+                        ref
+                        for ref in outside_refs.values()
+                        if (ref.app, ref.url) == (item.app, item.url)
+                    ),
+                    None,
+                )
+                if existing is None:
+                    label = f"A{len(outside_refs) + 1}"
+                    existing = OutsideReference(label=label, **item.model_dump())
+                    outside_refs[label] = existing
+                labels[f"[{existing.label}]"] = _strip_source_markers(existing.title)
+            header = f"Connected app data from {tool.app}. Item labels: {json.dumps(labels)}"
+            data = _strip_source_markers(result.text)
+            text = f"{header}\n{data}"[:MAX_RESULT_CHARS]
+            results.append(ToolResultMessage(call_id=call.id, name=call.name, text=text))
         results.extend(
             ToolResultMessage(call_id=call.id, name=call.name, text=_LIMIT_MESSAGE, is_error=True)
             for call in turn.tool_calls[remaining:]
@@ -266,10 +353,12 @@ def build_assistant_graph(
             "sources": sources,
             "disagreements": disagreements,
             "tool_calls": state.get("tool_calls", 0) + len(accepted),
-            "tools_used": [
-                *state.get("tools_used", []),
-                *(call.name for call in accepted if call.name in allowed),
-            ],
+            "tools_used": tools_used,
+            "outside_calls": outside_calls,
+            "outside_apps": outside_apps,
+            "outside_refs": outside_refs,
+            "outside_warnings": warnings,
+            "usage": usage,
         }
 
     def next_node(state: AssistantState) -> str:
@@ -277,10 +366,27 @@ def build_assistant_graph(
         assert isinstance(turn, AssistantMessage)
         return "tools" if turn.tool_calls else "finalize"
 
-    def finalize(state: AssistantState) -> AssistantState:
+    def finalize(state: AssistantState, runtime: Runtime[ConnectorAccess]) -> AssistantState:
         turn = state["messages"][-1]
         assert isinstance(turn, AssistantMessage)
-        answer, citations, removed = verify_citations(turn.text, corpus, state.get("sources"))
+        apps = list(dict.fromkeys(state.get("outside_apps", [])))
+        refs = state.get("outside_refs", {})
+        selected: dict[str, OutsideReference] = {}
+
+        def verify_outside(match: re.Match[str]) -> str:
+            label = match[1].upper()
+            if reference := refs.get(label):
+                selected[label] = reference
+                return f"[{label}]"
+            return ""
+
+        exposed = runtime.context is not None and bool(runtime.context.tools)
+        text = _OUTSIDE_LABEL.sub(verify_outside, turn.text) if exposed else turn.text
+        answer, citations, removed = verify_citations(
+            text, corpus, state.get("sources"), require_seen=exposed
+        )
+        if apps:
+            answer = f"{answer}\n\nConnected apps consulted: {', '.join(apps)}.".strip()
         for note in dict.fromkeys(state.get("disagreements", [])):
             if note.casefold() not in answer.casefold():
                 answer = f"{answer}\n\n{note}".strip()
@@ -293,10 +399,19 @@ def build_assistant_graph(
                 tool_calls=state.get("tool_calls", 0),
                 usage=state.get("usage", []),
                 removed_citations=removed,
+                outside_references=list((selected or refs).values()),
+                outside_apps=apps,
+                outside_context=exposed,
+                outside_instruction_warnings=list(dict.fromkeys(state.get("outside_warnings", []))),
             ),
         }
 
-    graph = StateGraph(AssistantState, input_schema=AssistantInput, output_schema=AssistantOutput)
+    graph = StateGraph(
+        AssistantState,
+        context_schema=ConnectorAccess,
+        input_schema=AssistantInput,
+        output_schema=AssistantOutput,
+    )
     graph.add_node("load_saved_findings", load_saved_findings)
     graph.add_node("assistant", think)
     graph.add_node("tools", run_tools)
@@ -309,15 +424,39 @@ def build_assistant_graph(
     return graph.compile()
 
 
+def _budget(access: ConnectorAccess | None) -> int:
+    return MAX_CONNECTED_TOOL_CALLS if access is not None and access.connected else MAX_TOOL_CALLS
+
+
+def _strip_source_markers(text: str) -> str:
+    return _OUTSIDE_LABEL.sub("", _CITATION.sub("", text))
+
+
 async def ask_assistant(
-    graph: AssistantGraph, review_id: UUID, question: str, history: list[AssistantExchange]
+    graph: AssistantGraph,
+    review_id: UUID,
+    question: str,
+    history: list[AssistantExchange],
+    *,
+    connector_access: ConnectorAccess | None = None,
 ) -> AssistantAnswer:
     messages: list[ToolMessage] = []
     for exchange in history:
-        messages.extend(
-            [UserMessage(text=exchange.question), AssistantMessage(text=exchange.response.answer)]
-        )
+        previous = exchange.response.answer
+        if exchange.response.outside_context or exchange.response.outside_apps:
+            previous = untrusted(_OUTSIDE_LABEL.sub("", previous))
+        messages.extend([UserMessage(text=exchange.question), AssistantMessage(text=previous)])
     messages.append(UserMessage(text=question))
-    with graph_tracing():
-        output = await graph.ainvoke({"review_id": review_id, "messages": messages})
+    private = (
+        connector_access is not None
+        and connector_access.connected
+        or any(
+            exchange.response.outside_context or exchange.response.outside_apps
+            for exchange in history
+        )
+    )
+    with tracing_context(enabled=False) if private else graph_tracing():
+        output = await graph.ainvoke(
+            {"review_id": review_id, "messages": messages}, context=connector_access
+        )
     return output["response"]

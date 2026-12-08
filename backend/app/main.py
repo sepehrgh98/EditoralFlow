@@ -37,6 +37,7 @@ from app.api import (
 from app.cache.storage import PostgresCache
 from app.cache.verdicts import VerdictCache
 from app.connectors.oauth import ConnectorOAuth
+from app.connectors.reads import ConnectorReads
 from app.connectors.store import ConnectorStore
 from app.connectors.tools import ConnectorTools
 from app.core.config import Settings, get_settings
@@ -240,6 +241,7 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None) -
             )
             app.state.connector_oauth = None
             app.state.connector_tools = None
+            app.state.connector_reads = None
             if (
                 app.state.connector_store is not None
                 and settings.connector_oauth_callback_url
@@ -249,8 +251,11 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None) -
                     app.state.connector_store, settings.connector_oauth_callback_url
                 )
                 app.state.connector_oauth = oauth
-                app.state.connector_tools = ConnectorTools(
-                    settings.database_url, oauth, InjectionDetector(client)
+                detector = InjectionDetector(client)
+                catalog = ConnectorTools(settings.database_url, oauth, detector)
+                app.state.connector_tools = catalog
+                app.state.connector_reads = ConnectorReads(
+                    app.state.connector_store, catalog, detector
                 )
                 resources.push_async_callback(oauth.close)
             app.state.assistant_repository = None

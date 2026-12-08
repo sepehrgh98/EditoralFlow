@@ -21,6 +21,16 @@ class AssistantQuestion(BaseModel):
         return question
 
 
+class OutsideSource(BaseModel):
+    app: str
+    title: str
+    url: str
+
+
+class OutsideReference(OutsideSource):
+    label: str
+
+
 class AssistantAnswer(BaseModel):
     answer: str
     citations: list[Citation]
@@ -28,6 +38,10 @@ class AssistantAnswer(BaseModel):
     tool_calls: int
     usage: list[Usage]
     removed_citations: int
+    outside_references: list[OutsideReference] = Field(default_factory=list)
+    outside_apps: list[str] = Field(default_factory=list)
+    outside_context: bool = False
+    outside_instruction_warnings: list[str] = Field(default_factory=list)
 
 
 class AssistantExchange(BaseModel):

@@ -17,6 +17,12 @@ PRIVATE_MCP_LOGGERS = (
 )
 
 
+class MCPProtocolFilter(logging.Filter):
+    def filter(self, record: logging.LogRecord) -> bool:
+        # The SDK's shared receive loop can log malformed messages via the root logger.
+        return not record.pathname.replace("\\", "/").endswith("/mcp/shared/session.py")
+
+
 class OAuthCallbackFilter(logging.Filter):
     def filter(self, record: logging.LogRecord) -> bool:
         # Uvicorn includes the query string (code and state) in its access log.
@@ -41,6 +47,8 @@ def setup_logging(level: str = "INFO") -> None:
     logging.basicConfig(level=level.upper(), format=LOG_FORMAT, force=True)
     for logger_name in ("", "uvicorn", "uvicorn.error", "uvicorn.access"):
         for handler in logging.getLogger(logger_name).handlers:
+            if not any(isinstance(item, MCPProtocolFilter) for item in handler.filters):
+                handler.addFilter(MCPProtocolFilter())
             formatter = handler.formatter or logging.Formatter(LOG_FORMAT)
             if not isinstance(formatter, MaskingFormatter):
                 handler.setFormatter(MaskingFormatter(formatter))

@@ -93,6 +93,8 @@ export type ReviewDetail = ReviewJob & {
   results: SavedResults | null;
 };
 
+export type OutsideReference = { label: string; app: string; title: string; url: string };
+
 export type AssistantExchange = {
   id: number;
   question: string;
@@ -100,6 +102,8 @@ export type AssistantExchange = {
     answer: string;
     citations: Citation[];
     tools_used: string[];
+    outside_references?: OutsideReference[];
+    outside_instruction_warnings?: string[];
   };
 };
 
