@@ -86,3 +86,10 @@ DEMO_MODE=false LLM_PROVIDER=ollama OLLAMA_HOST=http://127.0.0.1:11434 \
 ```
 
 The eval starts its own in-process fixture and saves a local scorecard. See the [Phase 8 baseline](phases/phase-8-connectors.md#connector-baseline).
+
+
+## Connector credential storage
+
+With Postgres configured, set `CONNECTOR_TOKEN_KEY` to a base64-encoded 32-byte key. Generate a key with `openssl rand -base64 32` and place it in `backend/.env` or the deployment secret store. Use the same key across backend restarts and across instances that share the database. Replacing the key makes previously stored credentials unreadable.
+
+The backend can now open fixture sessions and store encrypted credentials. Editor sign-in through the fixture's OAuth flow is the next implementation step.

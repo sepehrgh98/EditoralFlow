@@ -102,6 +102,9 @@ class Settings(BaseSettings):
     mcp_allow_write: bool = False
     mcp_token: SecretStr | None = None
 
+    # Encryption key for editor-owned MCP client credentials.
+    connector_token_key: SecretStr | None = None
+
     # Demo admission limits
     demo_max_draft_words: int = Field(default=1500, gt=0)
     demo_reviews_per_hour: int = Field(default=5, gt=0)

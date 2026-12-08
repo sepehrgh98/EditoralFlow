@@ -35,6 +35,7 @@ from app.api import (
 )
 from app.cache.storage import PostgresCache
 from app.cache.verdicts import VerdictCache
+from app.connectors.store import ConnectorStore
 from app.core.config import Settings, get_settings
 from app.core.logging import setup_logging
 from app.llm.base import LLMClient
@@ -228,6 +229,11 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None) -
                 await resources.enter_async_context(
                     workspace.cleanup_workspaces(app.state.workspaces)
                 )
+            app.state.connector_store = (
+                ConnectorStore(settings.database_url, settings.connector_token_key)
+                if settings.database_url is not None and settings.connector_token_key is not None
+                else None
+            )
             app.state.assistant_repository = None
             app.state.assistant_graph = None
             if settings.database_url is not None and services.repository is not None:

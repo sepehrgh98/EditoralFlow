@@ -115,7 +115,7 @@ Found in the second Phase 6.5 live test on local Ollama models. These change age
 - **Scope:** connect external MCP servers from Settings → Integrations → Connected apps (an empty section in Phase 6.5). EditoralFlow already serves MCP (Phase 6); here it also becomes a client.
 - **Rules:** a write action in a connected app (sending an email, for example) runs only after the editor clicks it, as with review decisions ([ADR 0030](../decisions/0030-shared-tools-layer-and-human-only-approval.md)). Content from a connected app, such as an email body, is untrusted input, so this phase builds on Phase 7's prompt-injection handling.
 - **Design:** [phases/phase-8-connectors.md](../phases/phase-8-connectors.md) (agreed 2026-12-08).
-- **Progress:** The synthetic mailbox fixture and local Ollama baseline are in place. See the [Phase 8 commit plan](../phases/phase-8-connectors.md#commit-plan) for implementation status.
+- **Progress:** The synthetic mailbox fixture and local Ollama baseline are in place, along with SDK client sessions and editor-scoped encrypted storage. See the [Phase 8 commit plan](../phases/phase-8-connectors.md#commit-plan) for implementation status.
 - **Status:** design agreed; implementation on `phase-8`. Live check with Notion.
 
 ## Phase 9: Editor memory

@@ -228,6 +228,12 @@ The LangGraph loop uses the strong tier and handles at most five tool requests p
 
 The assistant evaluation runs 26 questions against fixture reviews and a three-paper fixture library. It reports the original 20 questions, five saved-verdict questions and one fresh-check disagreement separately. From `backend/`, run `LLM_PROVIDER=ollama uv run python -m evals run assistant`. The scorecard records expected tool use, citation validity and match, the five-call limit, answer checks, refusal, and the planted instruction case. It also records per-question tool and model calls, latency and cost. It uses deterministic checks and an in-memory checkpointer. The [first local run](../phases/phase-6-mcp-and-assistant.md#assistant-evaluation) used the expected tools in all 17 applicable cases and returned a verified expected citation in 0 of 8 citation cases. The [source-label follow-up](../phases/phase-6-mcp-and-assistant.md#citation-label-follow-up) improved expected citation coverage to 7 of 8. One answer selected the wrong sentence index.
 
+### Connector client and storage
+
+The internal connector client uses the official MCP Python SDK for Streamable HTTP and local stdio. It negotiates a session before use and closes it afterward. Stdio is rejected in demo mode. The fixture verifies discovery and reads. There is no connector route yet.
+
+When `DATABASE_URL` and `CONNECTOR_TOKEN_KEY` are configured, the HTTP app creates the connector store. Postgres initializes `connector_connections` with the review schema. Each row belongs to an editor account or to the single local user. Store queries require that owner, and account deletion removes its connections. AES-256-GCM encrypts OAuth tokens before the database write and authenticates the connection ID and owner with the ciphertext. The app suppresses raw MCP client protocol logs. See [ADR 0044](../decisions/0044-mcp-client-and-editor-owned-connections.md).
+
 ### Connector evaluation
 
 The `connectors` eval uses the saved-review assistant and the repository's [synthetic MCP mailbox](../../backend/tests/fixtures/mcp_mailbox/). The fixture includes a mailbox, shared documents, an in-memory outbox, and a loopback HTTP OAuth stub. The baseline discovers fixture tools using the official SDK and runs the questions through the existing assistant. Connected-app tools are not yet available to that assistant, so the attack payloads are unexposed and the proposal and steering rates are unmeasured. See the [Phase 8 baseline](../phases/phase-8-connectors.md#connector-baseline).

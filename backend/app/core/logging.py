@@ -8,6 +8,8 @@ LOG_FORMAT = "%(asctime)s %(levelname)-8s %(name)s: %(message)s"
 
 # Libraries that log routine steps at INFO; our own lines already cover them
 QUIET_LOGGERS = ("httpx", "httpcore", "bm25s")
+# The SDK can log raw outside messages and headers, even above DEBUG.
+PRIVATE_MCP_LOGGERS = ("mcp.client.streamable_http", "mcp.client.stdio", "client")
 
 
 class MaskingFormatter(logging.Formatter):
@@ -29,3 +31,5 @@ def setup_logging(level: str = "INFO") -> None:
                 handler.setFormatter(MaskingFormatter(formatter))
     for name in QUIET_LOGGERS:
         logging.getLogger(name).setLevel(logging.WARNING)
+    for name in PRIVATE_MCP_LOGGERS:
+        logging.getLogger(name).disabled = True
