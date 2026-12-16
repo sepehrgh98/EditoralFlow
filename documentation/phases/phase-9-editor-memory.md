@@ -183,7 +183,7 @@ One commit at a time: explain before, explain module by module after, then stop 
 | # | Commit | Visible result | Status |
 | --- | --- | --- | --- |
 | 1 | **Eval first.** Simulated editors, fixture review sequences, scorecard with no memory | Baseline: 0% noise reduction | done |
-| 2 | **Dismiss signal.** `editor_signals`, dismiss API with reasons, keep detection, Dismiss on issue cards | Dismissing a finding is saved | planned |
+| 2 | **Dismiss signal.** `editor_signals`, dismiss API with reasons, keep detection, Dismiss on issue cards | Dismissing a finding is saved | done |
 | 3 | **Learning rules.** `editor_preferences`, thresholds, decay, restore, ADR 0049 and 0050 | Preferences form in tests and the eval | planned |
 | 4 | **Grouping.** Apply step, "You usually dismiss these", faded highlights, to-do and Inbox counts, new-preference note with Undo | Noise moves out of the main list | planned |
 | 5 | **Claim hints.** Similar past overrides with the existing reranker, ADR 0051 | "You overrode a similar claim before" | planned |
@@ -200,9 +200,12 @@ One commit at a time: explain before, explain module by module after, then stop 
 
 ## Decisions during implementation
 
-- **Grammar categories come from code** (agreed with commit 1). The Grammar agent labels findings only `grammar`, `spelling` or `punctuation`, which is too broad to learn from: dismissing comma splices would also group every other punctuation error. Code will derive a narrower category (such as comma splice, article or agreement) by comparing the quoted text with the suggestion. Findings it cannot classify are never learned. The agent's prompt is unchanged. The classifier arrives with commit 2.
+- **Grammar categories come from code** (agreed with commit 1). The Grammar agent labels findings only `grammar`, `spelling` or `punctuation`, which is too broad to learn from: dismissing comma splices would also group every other punctuation error. Code will derive a narrower category (such as comma splice, article or agreement) by comparing the quoted text with the suggestion. Findings it cannot classify are never learned. The agent's prompt is unchanged. The classifier is in `app/memory/findings.py` and recognises a single comma splice, agreement, article, tense or spelling change.
 - **Eval findings are scripted, not recorded** (agreed with commit 1). Past scorecards saved only the agents' mistakes, and the existing eval sets have no headline, quote or comma-splice cases. The findings are written in the agents' output format and reuse existing eval sentences where they fit.
 - **Noise reduction pools all three editors**, including one-off dismissals that match no habit. Learning both habits fully would score 17 of 23 (74%), not 100%.
+- **Dismissed findings are left out of a send-back revision** (agreed with commit 2). Otherwise the AI would rewrite words the editor had just dismissed, and the change would count as a keep.
+- **Undo cancels a dismissal** (agreed with commit 2). It is saved as `undone` and counts neither for nor against a habit, unlike **Restore** on a grouped finding.
+- **A send-back counts as keeping every finding it changes.** The revision covers all flagged sentences, so this includes findings the editor did not act on one by one. It makes learning more cautious.
 
 ## Outcome
 

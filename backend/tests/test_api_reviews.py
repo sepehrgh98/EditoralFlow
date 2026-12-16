@@ -1,4 +1,5 @@
 import asyncio
+from collections.abc import Sequence
 from dataclasses import asdict
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
@@ -13,6 +14,7 @@ from langgraph.types import Command
 from app.agents.revise import RevisionAnswer
 from app.api.reviews import router
 from app.llm.base import LLMOutputError
+from app.memory.findings import ReviewFinding
 from app.models.editor_decision import (
     ApproveDecision,
     EditorDecision,
@@ -89,7 +91,16 @@ class JobRepository(MemoryRepository):
         self.decisions.setdefault(review_id, []).append(saved)
         return saved
 
-    async def save_revision(self, review_id: UUID, previous_version: int, text: str) -> None:
+    async def dismissed_findings(self, review_id: UUID, version: int) -> frozenset[str]:
+        return frozenset()
+
+    async def save_revision(
+        self,
+        review_id: UUID,
+        previous_version: int,
+        text: str,
+        kept: Sequence[ReviewFinding] = (),
+    ) -> None:
         job = self.jobs[review_id]
         assert job.status == "revising"
         assert job.current_version == previous_version

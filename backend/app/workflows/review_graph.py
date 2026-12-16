@@ -2,6 +2,7 @@
 parallel -> Merge results."""
 
 import logging
+from collections.abc import Collection
 from uuid import UUID
 
 from langchain_core.runnables import RunnableConfig
@@ -19,6 +20,7 @@ from app.agents.style_guide import StyleGuideAgent
 from app.core.tracing import graph_tracing
 from app.llm.base import LLMClient, Usage
 from app.llm.context import call_context, llm_call_context
+from app.memory.findings import kept_by_revision
 from app.models.review import EditorialReviewResponse, ReviewResponse
 from app.security.audit import AuditRepository
 from app.security.injection_detector import InjectionDetector
@@ -202,10 +204,20 @@ def build_review_graph(
     if editorial:
         reviser = ReviseAgent(llm)
 
-        async def revise(state: ReviewState) -> ReviewUpdate:
+        async def dismissed_findings(state: ReviewState, config: RunnableConfig) -> Collection[str]:
+            thread_id = config.get("configurable", {}).get("thread_id")
+            if revision_store is None or not isinstance(thread_id, str):
+                return ()
+            return await revision_store.dismissed_findings(
+                UUID(thread_id), state.get("review_version", 1)
+            )
+
+        async def revise(state: ReviewState, config: RunnableConfig) -> ReviewUpdate:
             draft = state.get("original_draft", state["article"])
             notes = state.get("revision_notes")
-            targets = revision_targets(draft, state["response"])
+            targets = revision_targets(
+                draft, state["response"], await dismissed_findings(state, config)
+            )
             if notes is None or not targets:
                 raise ValueError("Revision requires editor notes and flagged draft sentences.")
             context = llm_call_context.get()
@@ -223,7 +235,13 @@ def build_review_graph(
             if not isinstance(thread_id, str):
                 raise RuntimeError("Revision requires a saved review thread.")
             review_id = UUID(thread_id)
-            await revision_store.save_revision(review_id, version, text)
+            kept = kept_by_revision(
+                state.get("original_draft", state["article"]),
+                text,
+                state["response"],
+                await dismissed_findings(state, config),
+            )
+            await revision_store.save_revision(review_id, version, text, kept)
             return {
                 "article": text,
                 "original_draft": text,

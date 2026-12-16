@@ -1,4 +1,5 @@
 import asyncio
+from collections.abc import Sequence
 from pathlib import Path
 from uuid import UUID, uuid4
 
@@ -10,6 +11,7 @@ from psycopg import AsyncConnection
 from app.agents.revise import RevisionAnswer
 from app.agents.style_guide import StyleGuideAnswer
 from app.llm.base import LLMOutputError
+from app.memory.findings import ReviewFinding
 from app.models.editor_decision import SendBackDecision
 from app.storage.checkpoints import open_review_checkpointer
 from app.storage.reviews import ReviewRepository
@@ -233,8 +235,17 @@ async def test_restart_reuses_revision_saved_before_checkpoint(
     config: RunnableConfig = {"configurable": {"thread_id": str(job.id)}}
 
     class InterruptAfterSave:
-        async def save_revision(self, review_id: UUID, previous_version: int, text: str) -> None:
-            await repository.save_revision(review_id, previous_version, text)
+        async def dismissed_findings(self, review_id: UUID, version: int) -> frozenset[str]:
+            return await repository.dismissed_findings(review_id, version)
+
+        async def save_revision(
+            self,
+            review_id: UUID,
+            previous_version: int,
+            text: str,
+            kept: Sequence[ReviewFinding],
+        ) -> None:
+            await repository.save_revision(review_id, previous_version, text, kept)
             raise RuntimeError("Simulated stop after version write")
 
     async def respond(call: FakeCall) -> FakeAnswer:

@@ -1,16 +1,23 @@
 "use client";
 
-import { ChevronDown, Copy, MessageSquare, MoreHorizontal, NotebookPen, Pencil, Sparkles, Undo2 } from "lucide-react";
+import { ChevronDown, Copy, MessageSquare, MoreHorizontal, NotebookPen, Pencil, Sparkles, Undo2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
-import type { SavedResults, Verdict } from "@/app/(app)/reviews/reviews-api";
+import type { DismissReason, SavedResults, Verdict } from "@/app/(app)/reviews/reviews-api";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Textarea } from "@/components/ui/textarea";
 import type { Finding, Tone } from "@/lib/findings";
 import { paperHref } from "@/lib/library-api";
 import { cn } from "@/lib/utils";
+
+const NONE: ReadonlySet<string> = new Set();
+const DISMISS_REASONS: [DismissReason, string][] = [
+  ["not_an_error", "Not an error"],
+  ["house_exception", "House exception"],
+  ["dont_care", "Don\u2019t care"],
+];
 
 export type DraftOverride = { label: Verdict; reason: string };
 
@@ -50,6 +57,9 @@ export function IssuesPanel({
   onSelect,
   overrides,
   onOverride,
+  dismissed = NONE,
+  onDismiss,
+  onUndoDismiss,
   onAddToNotes,
   onAsk,
   message,
@@ -64,14 +74,37 @@ export function IssuesPanel({
   overrides: Record<string, DraftOverride>;
   /** Present only while the editor can still decide; `null` removes an override. */
   onOverride?: (claimId: string, override: DraftOverride | null) => void;
-  onAddToNotes?: (text: string) => void;
+  /** Style and grammar findings this editor dismissed, by finding ID. */
+  dismissed?: ReadonlySet<string>;
+  /** Present only while the editor can still decide. Claims cannot be dismissed. */
+  onDismiss?: (finding: Finding, reason?: DismissReason) => void;
+  onUndoDismiss?: (finding: Finding) => void;
+  onAddToNotes?: (text: string, finding?: Finding) => void;
   /** Open the assistant with a question about this finding. */
   onAsk?: (finding: Finding) => void;
 }) {
   const [showSupported, setShowSupported] = useState(false);
-  const open = findings.filter((finding) => finding.tone !== "supported");
+  const [showDismissed, setShowDismissed] = useState(false);
+  const open = findings.filter((finding) => finding.tone !== "supported" && !dismissed.has(finding.id));
+  const dismissedFindings = findings.filter((finding) => dismissed.has(finding.id));
   const supported = findings.filter((finding) => finding.tone === "supported");
-  const supportedOpen = showSupported || supported.some((finding) => finding.id === selected);
+
+  const row = (finding: Finding) => (
+    <IssueRow
+      key={finding.id}
+      finding={finding}
+      selected={selected === finding.id}
+      unlocated={unlocated.has(finding.id)}
+      onSelect={onSelect}
+      override={finding.kind === "claim" ? overrides[finding.claim.claim.id] : undefined}
+      onOverride={onOverride}
+      dismissed={dismissed.has(finding.id)}
+      onDismiss={finding.kind === "claim" ? undefined : onDismiss}
+      onUndoDismiss={onUndoDismiss}
+      onAddToNotes={onAddToNotes}
+      onAsk={onAsk}
+    />
+  );
 
   if (!results) {
     return <p className="px-5 py-6 text-sm text-muted-foreground">{message ?? "Findings appear here when the checks finish."}</p>;
@@ -99,50 +132,48 @@ export function IssuesPanel({
       ))}
 
       {open.length === 0 && (
-        <p className="px-1 py-3 text-sm text-muted-foreground">Nothing to resolve. Every check passed.</p>
+        <p className="px-1 py-3 text-sm text-muted-foreground">
+          {dismissedFindings.length > 0 ? "Nothing left to resolve." : "Nothing to resolve. Every check passed."}
+        </p>
       )}
-      {open.map((finding) => (
-        <IssueRow
-          key={finding.id}
-          finding={finding}
-          selected={selected === finding.id}
-          unlocated={unlocated.has(finding.id)}
-          onSelect={onSelect}
-          override={finding.kind === "claim" ? overrides[finding.claim.claim.id] : undefined}
-          onOverride={onOverride}
-          onAddToNotes={onAddToNotes}
-          onAsk={onAsk}
-        />
-      ))}
+      {open.map(row)}
 
+      {dismissedFindings.length > 0 && (
+        <Group
+          label={`Dismissed (${dismissedFindings.length})`}
+          open={showDismissed || dismissedFindings.some((finding) => finding.id === selected)}
+          onToggle={() => setShowDismissed((value) => !value)}
+        >
+          {dismissedFindings.map(row)}
+        </Group>
+      )}
       {supported.length > 0 && (
-        <>
-          <button
-            type="button"
-            aria-expanded={supportedOpen}
-            onClick={() => setShowSupported((value) => !value)}
-            className="mt-2 flex items-center gap-1.5 px-1 py-1.5 text-[13px] text-muted-foreground hover:text-foreground"
-          >
-            <ChevronDown className={cn("size-3.5 transition-transform", !supportedOpen && "-rotate-90")} />
-            {supported.length} {supported.length === 1 ? "claim" : "claims"} supported
-          </button>
-          {supportedOpen &&
-            supported.map((finding) => (
-              <IssueRow
-                key={finding.id}
-                finding={finding}
-                selected={selected === finding.id}
-                unlocated={unlocated.has(finding.id)}
-                onSelect={onSelect}
-                override={finding.kind === "claim" ? overrides[finding.claim.claim.id] : undefined}
-                onOverride={onOverride}
-                onAddToNotes={onAddToNotes}
-                onAsk={onAsk}
-              />
-            ))}
-        </>
+        <Group
+          label={`${supported.length} ${supported.length === 1 ? "claim" : "claims"} supported`}
+          open={showSupported || supported.some((finding) => finding.id === selected)}
+          onToggle={() => setShowSupported((value) => !value)}
+        >
+          {supported.map(row)}
+        </Group>
       )}
     </div>
+  );
+}
+
+function Group({ label, open, onToggle, children }: { label: string; open: boolean; onToggle: () => void; children: React.ReactNode }) {
+  return (
+    <>
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={onToggle}
+        className="mt-2 flex items-center gap-1.5 px-1 py-1.5 text-[13px] text-muted-foreground hover:text-foreground"
+      >
+        <ChevronDown className={cn("size-3.5 transition-transform", !open && "-rotate-90")} />
+        {label}
+      </button>
+      {open && children}
+    </>
   );
 }
 
@@ -176,6 +207,9 @@ function IssueRow({
   onSelect,
   override,
   onOverride,
+  dismissed,
+  onDismiss,
+  onUndoDismiss,
   onAddToNotes,
   onAsk,
 }: {
@@ -185,7 +219,10 @@ function IssueRow({
   onSelect: (id: string | null) => void;
   override?: DraftOverride;
   onOverride?: (claimId: string, override: DraftOverride | null) => void;
-  onAddToNotes?: (text: string) => void;
+  dismissed: boolean;
+  onDismiss?: (finding: Finding, reason?: DismissReason) => void;
+  onUndoDismiss?: (finding: Finding) => void;
+  onAddToNotes?: (text: string, finding?: Finding) => void;
   onAsk?: (finding: Finding) => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -218,13 +255,18 @@ function IssueRow({
         finding.tone === "contradicted" ? "border-contradicted-line/40 bg-contradicted-bg/40" : "border-border bg-background/60",
       )}
     >
-      <button type="button" onClick={() => onSelect(null)} className="flex w-full items-center gap-2 text-left text-[12.5px] font-semibold">
-        <span aria-hidden className={cn("size-2 rounded-full", DOT[finding.tone])} />
-        <span className={finding.tone === "contradicted" ? "text-contradicted" : "text-foreground/80"}>
-          {finding.kind === "style" && finding.issue.rule ? `${HEADING.style} · ${finding.issue.rule.title}` : HEADING[finding.tone]}
-        </span>
-        {unlocated && <span className="ml-auto font-normal text-muted-foreground">Not located in the text</span>}
-      </button>
+      <div className="flex items-center gap-1">
+        <button type="button" onClick={() => onSelect(null)} className="flex min-w-0 flex-1 items-center gap-2 text-left text-[12.5px] font-semibold">
+          <span aria-hidden className={cn("size-2 rounded-full", DOT[finding.tone])} />
+          <span className={finding.tone === "contradicted" ? "text-contradicted" : "text-foreground/80"}>
+            {finding.kind === "style" && finding.issue.rule ? `${HEADING.style} · ${finding.issue.rule.title}` : HEADING[finding.tone]}
+          </span>
+          {unlocated && <span className="ml-auto font-normal text-muted-foreground">Not located in the text</span>}
+        </button>
+        {onDismiss && !dismissed && (
+          <Button size="icon" variant="ghost" aria-label="Dismiss" title="Dismiss" className="-my-2 -mr-2 shrink-0" onClick={() => onDismiss(finding)}><X /></Button>
+        )}
+      </div>
 
       {finding.kind === "claim" ? <ClaimDetail finding={finding} /> : <IssueDetail finding={finding} />}
 
@@ -234,7 +276,16 @@ function IssueRow({
         </p>
       )}
 
-      <Actions finding={finding} override={override} onOverride={onOverride} onAddToNotes={onAddToNotes} onAsk={onAsk} />
+      <Actions
+        finding={finding}
+        override={override}
+        onOverride={onOverride}
+        dismissed={dismissed}
+        onDismiss={onDismiss}
+        onUndoDismiss={onUndoDismiss}
+        onAddToNotes={onAddToNotes}
+        onAsk={onAsk}
+      />
     </div>
   );
 }
@@ -295,13 +346,19 @@ function Actions({
   finding,
   override,
   onOverride,
+  dismissed,
+  onDismiss,
+  onUndoDismiss,
   onAddToNotes,
   onAsk,
 }: {
   finding: Finding;
   override?: DraftOverride;
   onOverride?: (claimId: string, override: DraftOverride | null) => void;
-  onAddToNotes?: (text: string) => void;
+  dismissed: boolean;
+  onDismiss?: (finding: Finding, reason?: DismissReason) => void;
+  onUndoDismiss?: (finding: Finding) => void;
+  onAddToNotes?: (text: string, finding?: Finding) => void;
   onAsk?: (finding: Finding) => void;
 }) {
   const [editing, setEditing] = useState(false);
@@ -332,6 +389,9 @@ function Actions({
           <Button size="sm" variant="ghost" onClick={() => onOverride!(finding.claim.claim.id, null)}><Undo2 />Undo</Button>
         </>
       )}
+      {dismissed && onUndoDismiss && (
+        <Button size="sm" onClick={() => onUndoDismiss(finding)}><Undo2 />Undo dismiss</Button>
+      )}
       {onAsk && (
         <Button size="sm" onClick={() => onAsk(finding)}><MessageSquare />Ask</Button>
       )}
@@ -340,8 +400,13 @@ function Actions({
           <Button size="icon" variant="ghost" aria-label="More actions"><MoreHorizontal /></Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start">
-          {onAddToNotes && (
-            <DropdownMenuItem onSelect={() => onAddToNotes(noteFor(finding))}>
+          {onDismiss && !dismissed && DISMISS_REASONS.map(([reason, label]) => (
+            <DropdownMenuItem key={reason} onSelect={() => onDismiss(finding, reason)}>
+              <X />Dismiss: {label}
+            </DropdownMenuItem>
+          ))}
+          {onAddToNotes && !dismissed && (
+            <DropdownMenuItem onSelect={() => onAddToNotes(noteFor(finding), finding)}>
               <NotebookPen />Add to send-back notes
             </DropdownMenuItem>
           )}

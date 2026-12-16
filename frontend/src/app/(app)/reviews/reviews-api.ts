@@ -93,6 +93,10 @@ export type ReviewDetail = ReviewJob & {
   results: SavedResults | null;
 };
 
+/** What the signed-in editor dismissed in the current draft version. Guests have no memory. */
+export type Dismissals = { available: boolean; dismissed: string[] };
+export type DismissReason = "not_an_error" | "house_exception" | "dont_care";
+
 export type OutsideReference = { label: string; app: string; title: string; url: string };
 
 export type ConnectorProposal = {

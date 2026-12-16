@@ -23,11 +23,12 @@ import { fullTime } from "@/lib/time";
 import { deriveTitle, splitHeadline } from "@/lib/title";
 
 import {
-  fetchWorkspaceSession, reviewRequest, type Action, type Override, type ReviewDetail,
+  fetchWorkspaceSession, jsonPost, reviewRequest, type Action, type Dismissals, type DismissReason, type Override, type ReviewDetail,
   type WorkspaceSession,
 } from "../reviews-api";
 
 const reviewStages = ["grammar", "style", "fact_check"] as const;
+const NO_DISMISSALS: ReadonlySet<string> = new Set();
 const activeStatuses = new Set(["queued", "running", "revising"]);
 const TONE_PHRASE = { supported: "marked supported", contradicted: "marked contradicted", review: "flagged for review" };
 
@@ -59,6 +60,9 @@ export default function SavedReviewPage() {
     version: 0,
     map: {},
   });
+
+  // Dismissals also belong to one draft version, and are saved as soon as they are made.
+  const [dismissState, setDismissState] = useState({ key: "", available: false, refs: new Set<string>() });
 
   useEffect(() => {
     const controller = new AbortController();
@@ -101,8 +105,54 @@ export default function SavedReviewPage() {
   const notesKey = job ? `${job.id}:${job.current_version}` : "";
   const notes = notesState.key === notesKey ? notesState.text : "";
   const setNotes = (text: string) => setNotesState({ key: notesKey, text });
+  const hasResults = !!job?.results;
+  useEffect(() => {
+    if (!notesKey || !hasResults) return;
+    const controller = new AbortController();
+    reviewRequest<Dismissals>(`/${id}/findings/dismissed`, { signal: controller.signal })
+      .then((value) => {
+        if (controller.signal.aborted) return;
+        setDismissState({ key: notesKey, available: value.available, refs: new Set(value.dismissed) });
+      })
+      // Without this list the review still works; only dismissing is unavailable.
+      .catch(() => {});
+    return () => controller.abort();
+  }, [id, notesKey, hasResults, refresh]);
+  const dismissalsLoaded = dismissState.key === notesKey && dismissState.available;
+  const dismissed = dismissalsLoaded ? dismissState.refs : NO_DISMISSALS;
+  const canDismiss = waiting && dismissalsLoaded;
+
+  async function setDismissed(finding: Finding, value: boolean, reason?: DismissReason) {
+    if (!job) return;
+    const path = `/${job.id}/findings/${finding.id}/dismiss`;
+    try {
+      await reviewRequest(
+        value ? path : `${path}?version=${job.current_version}`,
+        value ? jsonPost({ version: job.current_version, reason }) : { method: "DELETE" },
+      );
+    } catch (error) {
+      toast.error((error as Error).message);
+      setRefresh((n) => n + 1);
+      return;
+    }
+    setDismissState((current) => {
+      if (current.key !== notesKey) return current;
+      const refs = new Set(current.refs);
+      if (value) refs.add(finding.id);
+      else refs.delete(finding.id);
+      return { ...current, refs };
+    });
+    if (value) {
+      setSelected(null);
+      toast("Finding dismissed", { action: { label: "Undo", onClick: () => void setDismissed(finding, false) } });
+    }
+  }
   const canSendBack = waiting && !!job && job.current_version <= MAX_SEND_BACK_VERSION;
-  function addToNotes(text: string) {
+  function addToNotes(text: string, finding?: Finding) {
+    if (job && finding && finding.kind !== "claim" && canDismiss) {
+      // Adding a finding to the notes tells memory it was worth keeping. The notes do not depend on it.
+      reviewRequest(`/${job.id}/findings/${finding.id}/keep`, jsonPost({ version: job.current_version })).catch(() => {});
+    }
     setNotes(notes.trim() ? `${notes.trimEnd()}\n\n${text}` : text);
     toast("Added to send-back notes", { action: { label: "Review", onClick: () => setDialog("send_back") } });
   }
@@ -133,12 +183,13 @@ export default function SavedReviewPage() {
       const target = event.target as HTMLElement;
       if (event.metaKey || event.ctrlKey || event.altKey || target.closest("input, textarea, select, [contenteditable]")) return;
       if (event.key !== "j" && event.key !== "k") return;
-      if (shownFindings.length === 0) return;
+      const steps = shownFindings.filter((finding) => !dismissed.has(finding.id));
+      if (steps.length === 0) return;
       event.preventDefault();
-      const index = shownFindings.findIndex((finding) => finding.id === selected);
+      const index = steps.findIndex((finding) => finding.id === selected);
       const step = event.key === "j" ? 1 : -1;
-      const next = index === -1 ? (step === 1 ? 0 : shownFindings.length - 1) : (index + step + shownFindings.length) % shownFindings.length;
-      select(shownFindings[next].id);
+      const next = index === -1 ? (step === 1 ? 0 : steps.length - 1) : (index + step + steps.length) % steps.length;
+      select(steps[next].id);
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -227,6 +278,7 @@ export default function SavedReviewPage() {
             <ArticleView
               text={viewed.text}
               findings={shownFindings}
+              dismissed={dismissed}
               selected={selected}
               onSelect={select}
               note={
@@ -292,6 +344,9 @@ export default function SavedReviewPage() {
                       return { version: job.current_version, map };
                     });
                   } : undefined}
+                  dismissed={dismissed}
+                  onDismiss={canDismiss ? (finding, reason) => void setDismissed(finding, true, reason) : undefined}
+                  onUndoDismiss={canDismiss ? (finding) => void setDismissed(finding, false) : undefined}
                   onAddToNotes={canSendBack ? addToNotes : undefined}
                   onAsk={ask}
                 />

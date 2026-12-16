@@ -27,6 +27,8 @@ const LABEL: Record<Tone, string> = {
   grammar: "Grammar issue",
 };
 
+const NONE: ReadonlySet<string> = new Set();
+
 /**
  * The draft as a readable article with findings drawn in the text (ADR 0034).
  * Clicking a highlight selects its finding; the selected one gets a ring.
@@ -34,12 +36,15 @@ const LABEL: Record<Tone, string> = {
 export function ArticleView({
   text,
   findings,
+  dismissed = NONE,
   selected,
   onSelect,
   note,
 }: {
   text: string;
   findings: Finding[];
+  /** Dismissed findings keep their highlight, faded. */
+  dismissed?: ReadonlySet<string>;
   selected?: string | null;
   onSelect?: (id: string) => void;
   /** A short line above the article, for example "AI revision · Dec 1, 2:02 PM". */
@@ -48,7 +53,7 @@ export function ArticleView({
   // The headline is shown as the title; drafts without one start straight with the text.
   const { headline, body } = splitHeadline(text);
   const { segments, unlocated } = locate(body, findings);
-  const flagged = unlocated.filter((finding) => finding.tone !== "supported");
+  const flagged = unlocated.filter((finding) => finding.tone !== "supported" && !dismissed.has(finding.id));
 
   return (
     <article className="mx-auto w-full max-w-[40rem]">
@@ -56,7 +61,7 @@ export function ArticleView({
       {headline && <h1 className="mb-7 font-serif text-[2.1rem] font-semibold leading-tight tracking-[-0.01em]">{headline}</h1>}
       <div className="whitespace-pre-wrap break-words font-serif text-[19px] leading-[1.8] text-article">
         {segments.map((segment) => (
-          <SegmentView key={segment.start} segment={segment} selected={selected} onSelect={onSelect} />
+          <SegmentView key={segment.start} segment={segment} dismissed={dismissed} selected={selected} onSelect={onSelect} />
         ))}
       </div>
       {flagged.length > 0 && (
@@ -68,21 +73,23 @@ export function ArticleView({
   );
 }
 
-function SegmentView({ segment, selected, onSelect }: { segment: Segment; selected?: string | null; onSelect?: (id: string) => void }) {
+function SegmentView({ segment, dismissed, selected, onSelect }: { segment: Segment; dismissed: ReadonlySet<string>; selected?: string | null; onSelect?: (id: string) => void }) {
   let content: React.ReactNode = segment.text;
-  if (segment.mark) content = <Highlight finding={segment.mark} styles={MARK_STYLE} selected={selected} onSelect={onSelect}>{content}</Highlight>;
+  if (segment.mark) content = <Highlight finding={segment.mark} faded={dismissed.has(segment.mark.id)} styles={MARK_STYLE} selected={selected} onSelect={onSelect}>{content}</Highlight>;
   if (segment.claim) content = <Highlight finding={segment.claim} styles={CLAIM_STYLE} selected={selected} onSelect={onSelect}>{content}</Highlight>;
   return <>{content}</>;
 }
 
 function Highlight({
   finding,
+  faded,
   styles,
   selected,
   onSelect,
   children,
 }: {
   finding: Finding;
+  faded?: boolean;
   styles: Record<Tone, string>;
   selected?: string | null;
   onSelect?: (id: string) => void;
@@ -91,7 +98,7 @@ function Highlight({
   return (
     <mark
       data-finding={finding.id}
-      title={LABEL[finding.tone]}
+      title={faded ? `${LABEL[finding.tone]}, dismissed` : LABEL[finding.tone]}
       onClick={(event) => {
         event.stopPropagation();
         onSelect?.(finding.id);
@@ -99,6 +106,7 @@ function Highlight({
       className={cn(
         "bg-transparent text-inherit",
         styles[finding.tone],
+        faded && "decoration-1 decoration-muted-foreground/40",
         onSelect && "cursor-pointer",
         // A tint rather than an outline, so a highlight split across lines reads as one.
         selected === finding.id && "bg-running-bg",

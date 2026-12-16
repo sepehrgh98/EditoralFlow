@@ -120,10 +120,15 @@ async def submit_editor_decision(
         response = snapshot.values.get("response")
         versions = await repository.list_versions(review_id)
         draft = next((item for item in versions if item.version == job.current_version), None)
-        if draft is None or response is None or not revision_targets(draft.text, response):
+        dismissed = await repository.dismissed_findings(review_id, job.current_version)
+        if (
+            draft is None
+            or response is None
+            or not revision_targets(draft.text, response, dismissed)
+        ):
             raise HTTPException(
                 status.HTTP_422_UNPROCESSABLE_CONTENT,
-                detail="The review has no flagged sentences that can be revised.",
+                detail="The review has no flagged sentences left to revise.",
             )
 
     if limits is not None and isinstance(body, SendBackDecision):

@@ -27,6 +27,7 @@ from app.api import (
     connectors,
     editor_accounts,
     fact_check,
+    findings,
     health,
     library,
     metrics,
@@ -167,7 +168,7 @@ async def open_services(settings: Settings, client: LLMClient) -> AsyncIterator[
         editorial_graph = None
         if settings.database_url:
             database_url = settings.database_url.get_secret_value()
-            repository = ReviewRepository(database_url)
+            repository = ReviewRepository(database_url, demo_mode=settings.demo_mode)
             await repository.initialize()
             checkpointer = await resources.enter_async_context(
                 open_review_checkpointer(database_url)
@@ -343,6 +344,7 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None) -
     app.include_router(metrics.router)
     app.include_router(review.router)
     app.include_router(reviews.router)
+    app.include_router(findings.router)
     app.include_router(fact_check.router)
     app.include_router(health.router)
     app.router.routes.append(Route("/mcp", endpoint=MCPHTTP()))

@@ -1,6 +1,6 @@
 """Postgres storage for durable review jobs and draft versions."""
 
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Callable, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -12,6 +12,7 @@ from psycopg import AsyncConnection, sql
 from psycopg.rows import class_row
 from psycopg.types.json import Jsonb
 
+from app.memory.findings import ReviewFinding
 from app.models.editor_decision import (
     ApproveDecision,
     EditorDecision,
@@ -22,6 +23,7 @@ from app.models.editor_decision import (
 from app.models.progress import ReviewProgress
 from app.security.audit import AuditRepository, append_event
 from app.security.workspaces import restricted, workspace_id, workspace_scope
+from app.storage.memory import MemoryStore, append_signal
 
 _SCHEMA_PATHS = (
     Path(__file__).with_name("review_schema.sql"),
@@ -71,9 +73,11 @@ class ReviewVersion:
 
 
 class ReviewRepository:
-    def __init__(self, database_url: str) -> None:
+    def __init__(self, database_url: str, *, demo_mode: bool = False) -> None:
         self._database_url = database_url
+        self._demo_mode = demo_mode
         self.audit = AuditRepository(database_url)
+        self.memory = MemoryStore(database_url)
 
     async def initialize(self) -> None:
         async with await AsyncConnection.connect(self._database_url, connect_timeout=5) as conn:
@@ -442,8 +446,20 @@ class ReviewRepository:
             )
             return await cursor.fetchall()
 
-    async def save_revision(self, review_id: UUID, previous_version: int, text: str) -> None:
-        """Persist a new draft once, including when the worker replays this step."""
+    async def dismissed_findings(self, review_id: UUID, version: int) -> frozenset[str]:
+        return await self.memory.dismissed(review_id, version)
+
+    async def save_revision(
+        self,
+        review_id: UUID,
+        previous_version: int,
+        text: str,
+        kept: Sequence[ReviewFinding] = (),
+    ) -> None:
+        """Persist a new draft once, including when the worker replays this step.
+
+        `kept` findings are saved as signals from the editor who sent the draft back.
+        """
         version = previous_version + 1
         async with await AsyncConnection.connect(self._database_url, connect_timeout=5) as conn:
             cursor = await conn.execute(
@@ -478,3 +494,24 @@ class ReviewRepository:
                 """,
                 (version, review_id),
             )
+            cursor = await conn.execute(
+                """
+                SELECT editor_account_id FROM editor_decisions
+                WHERE review_id = %s AND version = %s AND action = 'send_back'
+                ORDER BY id DESC LIMIT 1
+                """,
+                (review_id, previous_version),
+            )
+            sender = await cursor.fetchone()
+            # In demo mode a decision without an account came from the admin, who has no memory.
+            if sender is None or (self._demo_mode and sender[0] is None):
+                return
+            for finding in kept:
+                await append_signal(
+                    conn,
+                    "kept",
+                    finding,
+                    review_id=review_id,
+                    version=previous_version,
+                    editor=sender[0],
+                )

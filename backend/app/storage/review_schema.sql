@@ -140,3 +140,23 @@ ALTER TABLE editor_accounts ADD COLUMN IF NOT EXISTS created_at timestamptz
     NOT NULL DEFAULT CURRENT_TIMESTAMP;
 CREATE INDEX IF NOT EXISTS editor_decisions_account_idx ON editor_decisions (editor_account_id)
     WHERE editor_account_id IS NOT NULL;
+
+-- Append-only record of what each editor did with a finding. A null account is the local user.
+CREATE TABLE IF NOT EXISTS editor_signals (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    editor_account_id uuid REFERENCES editor_accounts (id) ON DELETE CASCADE,
+    review_id uuid NOT NULL,
+    version integer NOT NULL,
+    finding_ref text NOT NULL,
+    action text NOT NULL CHECK (action IN ('dismissed', 'undone', 'kept')),
+    section text NOT NULL CHECK (section IN ('grammar', 'style')),
+    category text,
+    place text CHECK (place IN ('headline', 'quote', 'body')),
+    quote text NOT NULL,
+    reason text CHECK (reason IN ('not_an_error', 'house_exception', 'dont_care')),
+    created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (review_id, version) REFERENCES review_versions (review_id, version) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS editor_signals_review_idx
+    ON editor_signals (review_id, version, finding_ref, id DESC);
+CREATE INDEX IF NOT EXISTS editor_signals_editor_idx ON editor_signals (editor_account_id, id);
