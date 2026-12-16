@@ -186,7 +186,7 @@ One commit at a time: explain before, explain module by module after, then stop 
 | 2 | **Dismiss signal.** `editor_signals`, dismiss API with reasons, keep detection, Dismiss on issue cards | Dismissing a finding is saved | done |
 | 3 | **Learning rules.** `editor_preferences`, thresholds, decay, restore, ADR 0049 and 0050 | Preferences form in tests and the eval | done |
 | 4 | **Grouping.** Apply step, "You usually dismiss these", faded highlights, to-do and Inbox counts, new-preference note with Undo | Noise moves out of the main list | done |
-| 5 | **Claim hints.** Similar past overrides with the existing reranker, ADR 0051 | "You overrode a similar claim before" | planned |
+| 5 | **Claim hints.** Similar past overrides with the existing reranker, ADR 0051 | "You overrode a similar claim before" | done |
 | 6 | **Assistant memory.** Preferences block, "Remember this?" card with the quote check, ADR 0052 | The assistant follows your saved preferences | planned |
 | 7 | **Settings → Memory.** List, evidence, forget, pause, delete all, audit events | Memory is visible and deletable | planned |
 | 8 | **Eval run and docs.** Memory eval, assistant cases on Ollama, override replay, current-state, roadmap, MAP, Outcome | Phase 9 documented with its scores | planned |
@@ -216,6 +216,9 @@ One commit at a time: explain before, explain module by module after, then stop 
 - **Grouping is saved when a draft version is checked.** A new habit applies to the next check, so an open review does not change while the editor works on it. A habit that switches off releases its findings at once.
 - **Only the review's owner sees groups.** The summary is told how many findings were grouped, not which.
 - **Grouping meets the eval targets** with 74% noise reduction. It also groups one planted real error, a headline comparison that matches the first editor's habit exactly. That is the one case the target allows.
+- **Overrides are saved with their claim text in `editor_precedents`** (agreed with commit 5), not as `override` signals. The learning rules read `editor_signals`, and overrides must never become a habit.
+- **The similarity cutoff is 4, scored in both directions** (agreed with commit 5). The reranker cannot tell agreement from contradiction, so the hint always quotes the old claim and asks the editor to check the wording.
+- **At most one hint per claim** (agreed with commit 5): the closest match, or the newest decision for the same claim.
 
 ## Outcome
 

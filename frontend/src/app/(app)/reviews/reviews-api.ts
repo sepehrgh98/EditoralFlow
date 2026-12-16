@@ -108,6 +108,15 @@ export type GroupedFinding = {
 };
 /** What the signed-in editor's memory says about the current draft version. Guests have none. */
 export type FindingMemory = { available: boolean; dismissed: string[]; grouped: GroupedFinding[] };
+/** The editor's own past verdict override on a similar claim. A hint only. */
+export type Precedent = {
+  review_id: string;
+  claim_text: string;
+  ai_label: Verdict;
+  label: Verdict;
+  reason: string;
+  created_at: string;
+};
 export type DismissReason = "not_an_error" | "house_exception" | "dont_care";
 
 export type OutsideReference = { label: string; app: string; title: string; url: string };

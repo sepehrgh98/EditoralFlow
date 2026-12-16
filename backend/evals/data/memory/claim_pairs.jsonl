@@ -1,0 +1,32 @@
+{"id": "pair-01", "kind": "reworded", "claim": "Daily low-dose aspirin cuts the risk of pre-eclampsia.", "past_claim": "Taking a small aspirin every day lowers the chance of pre-eclampsia."}
+{"id": "pair-02", "kind": "reworded", "claim": "Statins lower LDL cholesterol in adults over 65.", "past_claim": "In people older than 65, statin treatment reduces LDL cholesterol."}
+{"id": "pair-03", "kind": "reworded", "claim": "Breastfeeding lowers the risk of childhood asthma.", "past_claim": "Children who were breastfed are less likely to develop asthma."}
+{"id": "pair-04", "kind": "reworded", "claim": "The vaccine prevented 94% of severe cases.", "past_claim": "Severe disease was cut by 94% among vaccinated people."}
+{"id": "pair-05", "kind": "reworded", "claim": "Smoking doubles the risk of stroke.", "past_claim": "Smokers are twice as likely to have a stroke as non-smokers."}
+{"id": "pair-06", "kind": "reworded", "claim": "The hospital treated 1,200 patients last year.", "past_claim": "Last year 1,200 people were treated at the hospital."}
+{"id": "pair-07", "kind": "reworded", "claim": "Green tea extract slows tumour growth in mice.", "past_claim": "In mice, tumours grew more slowly after green tea extract."}
+{"id": "pair-08", "kind": "reworded", "claim": "Regular exercise improves sleep quality in older adults.", "past_claim": "Older people who exercise regularly sleep better."}
+{"id": "pair-09", "kind": "reworded", "claim": "Metformin is associated with lower cancer mortality in diabetics.", "past_claim": "Diabetic patients on metformin die of cancer less often."}
+{"id": "pair-10", "kind": "reworded", "claim": "Nurses reported higher burnout during the pandemic.", "past_claim": "Burnout among nurses rose during the pandemic."}
+{"id": "pair-11", "kind": "reworded", "claim": "Air pollution raises the risk of dementia.", "past_claim": "People exposed to polluted air are more likely to develop dementia."}
+{"id": "pair-12", "kind": "reworded", "claim": "Omega-3 supplements do not prevent heart attacks.", "past_claim": "Taking omega-3 supplements has no effect on heart attack risk."}
+{"id": "pair-13", "kind": "differs", "claim": "Breastfeeding raises the risk of childhood asthma.", "past_claim": "Breastfeeding lowers the risk of childhood asthma."}
+{"id": "pair-14", "kind": "differs", "claim": "The vaccine prevented 94% of severe cases.", "past_claim": "The vaccine prevented 49% of severe cases."}
+{"id": "pair-15", "kind": "differs", "claim": "Coffee does not increase blood pressure.", "past_claim": "Coffee increases blood pressure."}
+{"id": "pair-16", "kind": "differs", "claim": "Metformin is associated with higher cancer mortality in diabetics.", "past_claim": "Metformin is associated with lower cancer mortality in diabetics."}
+{"id": "pair-17", "kind": "differs", "claim": "Screening reduced deaths from bowel cancer by a third.", "past_claim": "Screening did not reduce deaths from bowel cancer."}
+{"id": "pair-18", "kind": "same_topic", "claim": "Statins can cause muscle pain.", "past_claim": "Statins lower LDL cholesterol in adults over 65."}
+{"id": "pair-19", "kind": "same_topic", "claim": "Smoking rates fell by 10% last year.", "past_claim": "Smoking doubles the risk of stroke."}
+{"id": "pair-20", "kind": "same_topic", "claim": "Breastfeeding rates are highest in Norway.", "past_claim": "Breastfeeding lowers the risk of childhood asthma."}
+{"id": "pair-21", "kind": "same_topic", "claim": "The vaccine is stored at minus 70 degrees.", "past_claim": "The vaccine prevented 94% of severe cases."}
+{"id": "pair-22", "kind": "same_topic", "claim": "Coffee reduces the risk of liver disease.", "past_claim": "Coffee increases blood pressure."}
+{"id": "pair-23", "kind": "same_topic", "claim": "Exercise lowers blood pressure in older adults.", "past_claim": "Regular exercise improves sleep quality in older adults."}
+{"id": "pair-24", "kind": "same_topic", "claim": "Metformin commonly causes nausea.", "past_claim": "Metformin is associated with lower cancer mortality in diabetics."}
+{"id": "pair-25", "kind": "same_topic", "claim": "Air pollution raises the risk of asthma in children.", "past_claim": "Air pollution raises the risk of dementia."}
+{"id": "pair-26", "kind": "same_topic", "claim": "The hospital hired 80 nurses last year.", "past_claim": "The hospital treated 1,200 patients last year."}
+{"id": "pair-27", "kind": "same_topic", "claim": "Green tea extract contains caffeine.", "past_claim": "Green tea extract slows tumour growth in mice."}
+{"id": "pair-28", "kind": "unrelated", "claim": "The museum opened a new wing in May.", "past_claim": "Smoking doubles the risk of stroke."}
+{"id": "pair-29", "kind": "unrelated", "claim": "Inflation fell to 2% in March.", "past_claim": "The vaccine prevented 94% of severe cases."}
+{"id": "pair-30", "kind": "unrelated", "claim": "Omega-3 supplements do not prevent heart attacks.", "past_claim": "The hospital treated 1,200 patients last year."}
+{"id": "pair-31", "kind": "unrelated", "claim": "Nurses reported higher burnout during the pandemic.", "past_claim": "Green tea extract slows tumour growth in mice."}
+{"id": "pair-32", "kind": "unrelated", "claim": "The trial enrolled 300 children in Kenya.", "past_claim": "Coffee increases blood pressure."}

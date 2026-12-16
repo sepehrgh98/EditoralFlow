@@ -10,6 +10,9 @@ from psycopg import AsyncConnection
 from app.memory.apply import match_habits
 from app.memory.findings import ReviewFinding
 from app.memory.learn import Habit, HabitKey, Signal, SignalAction, evaluate_habit, habit_key
+from app.memory.precedents import Precedent
+from app.models.editor_decision import ClaimOverride
+from app.models.fact_check import ClaimResult
 
 type DismissReason = Literal["not_an_error", "house_exception", "dont_care"]
 
@@ -88,6 +91,39 @@ async def append_signal(
     key = habit_key(finding)
     if key is not None:
         await _relearn(conn, editor, key)
+
+
+async def append_precedents(
+    conn: AsyncConnection[Any],
+    overrides: Collection[ClaimOverride],
+    claims: Collection[ClaimResult],
+    *,
+    review_id: UUID,
+    version: int,
+    editor: UUID | None,
+) -> None:
+    """Remember each changed verdict with the claim text, which the decision does not hold."""
+    by_id = {item.claim.id: item for item in claims}
+    for override in overrides:
+        original = by_id.get(override.claim_id)
+        if original is None or original.verdict.label == override.label:
+            continue
+        await conn.execute(
+            """
+            INSERT INTO editor_precedents
+                (editor_account_id, review_id, version, claim_text, ai_label, label, reason)
+            VALUES (%s, %s, %s, %s, %s, %s, %s)
+            """,
+            (
+                editor,
+                review_id,
+                version,
+                original.claim.text,
+                original.verdict.label,
+                override.label,
+                override.reason,
+            ),
+        )
 
 
 async def _lock_memory(conn: AsyncConnection[Any], editor: UUID | None) -> None:
@@ -319,6 +355,20 @@ class MemoryStore:
                 "DELETE FROM grouped_findings WHERE preference_id = %s", (preference_id,)
             )
             return True
+
+    async def precedents(self, editor: UUID | None, *, excluding: UUID) -> list[Precedent]:
+        """The editor's past overrides, leaving out those made in the review being read."""
+        async with await AsyncConnection.connect(self._database_url, connect_timeout=5) as conn:
+            cursor = await conn.execute(
+                """
+                SELECT review_id, claim_text, ai_label, label, reason, created_at
+                FROM editor_precedents
+                WHERE editor_account_id IS NOT DISTINCT FROM %s AND review_id <> %s
+                ORDER BY id
+                """,
+                (editor, excluding),
+            )
+            return [Precedent(*row) for row in await cursor.fetchall()]
 
     async def dismissed_by(
         self, review_id: UUID, version: int, editor: UUID | None

@@ -4,12 +4,13 @@ import { ChevronDown, Copy, MessageSquare, MoreHorizontal, NotebookPen, Pencil, 
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
-import type { DismissReason, GroupedFinding, SavedResults, Verdict } from "@/app/(app)/reviews/reviews-api";
+import type { DismissReason, GroupedFinding, Precedent, SavedResults, Verdict } from "@/app/(app)/reviews/reviews-api";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Textarea } from "@/components/ui/textarea";
 import { habitName, type Finding, type Tone } from "@/lib/findings";
 import { paperHref } from "@/lib/library-api";
+import { fullTime, relativeTime } from "@/lib/time";
 import { cn } from "@/lib/utils";
 
 const NONE: ReadonlySet<string> = new Set();
@@ -58,6 +59,7 @@ export function IssuesPanel({
   onSelect,
   overrides,
   onOverride,
+  precedent,
   dismissed = NONE,
   onDismiss,
   onUndoDismiss,
@@ -78,6 +80,8 @@ export function IssuesPanel({
   overrides: Record<string, DraftOverride>;
   /** Present only while the editor can still decide; `null` removes an override. */
   onOverride?: (claimId: string, override: DraftOverride | null) => void;
+  /** A similar claim this editor overrode before, for the selected claim. */
+  precedent?: Precedent | null;
   /** Style and grammar findings this editor dismissed, by finding ID. */
   dismissed?: ReadonlySet<string>;
   /** Present only while the editor can still decide. Claims cannot be dismissed. */
@@ -110,6 +114,7 @@ export function IssuesPanel({
       onSelect={onSelect}
       override={finding.kind === "claim" ? overrides[finding.claim.claim.id] : undefined}
       onOverride={onOverride}
+      precedent={finding.kind === "claim" && selected === finding.id ? precedent : undefined}
       dismissed={dismissed.has(finding.id)}
       onDismiss={finding.kind === "claim" ? undefined : onDismiss}
       onUndoDismiss={onUndoDismiss}
@@ -238,6 +243,7 @@ function IssueRow({
   onSelect,
   override,
   onOverride,
+  precedent,
   dismissed,
   onDismiss,
   onUndoDismiss,
@@ -252,6 +258,7 @@ function IssueRow({
   onSelect: (id: string | null) => void;
   override?: DraftOverride;
   onOverride?: (claimId: string, override: DraftOverride | null) => void;
+  precedent?: Precedent | null;
   dismissed: boolean;
   onDismiss?: (finding: Finding, reason?: DismissReason) => void;
   onUndoDismiss?: (finding: Finding) => void;
@@ -312,6 +319,7 @@ function IssueRow({
           You marked this <strong>{VERDICT_LABEL[override.label]}</strong>: {override.reason}
         </p>
       )}
+      {precedent && <PrecedentHint precedent={precedent} />}
 
       {reason && <p className="mt-3 rounded-lg bg-muted px-3 py-2 text-[13px]">{reason}</p>}
 
@@ -328,6 +336,25 @@ function IssueRow({
         onAsk={onAsk}
       />
     </div>
+  );
+}
+
+/** The old claim is quoted in full because a similar claim can say the opposite (ADR 0051). */
+function PrecedentHint({ precedent }: { precedent: Precedent }) {
+  return (
+    <section aria-label="Similar past override" className="mt-3 rounded-lg bg-muted px-3 py-2 text-[13px] leading-relaxed">
+      <p className="font-semibold">You overrode a similar claim before.</p>
+      <p className="mt-1">&ldquo;{precedent.claim_text}&rdquo;</p>
+      <p className="mt-1 text-muted-foreground">
+        AI said {VERDICT_LABEL[precedent.ai_label]}, you set {VERDICT_LABEL[precedent.label]}: {precedent.reason}
+      </p>
+      <p className="mt-1 text-muted-foreground">
+        <time dateTime={precedent.created_at} title={fullTime(precedent.created_at)}>{relativeTime(precedent.created_at)}</time>
+        {" · "}
+        <a href={`/reviews/${precedent.review_id}`} target="_blank" rel="noreferrer" className="text-running hover:underline">Open review</a>
+      </p>
+      <p className="mt-1 text-muted-foreground">Check the wording: it may differ from this claim.</p>
+    </section>
   );
 }
 

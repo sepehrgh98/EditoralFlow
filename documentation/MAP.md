@@ -78,6 +78,7 @@ Start here. Every documentation file is listed below with what it answers. Files
 | [0048](decisions/0048-github-read-only-oauth.md) | Registered GitHub App, not an OAuth app, for public read-only lookups | accepted |
 | [0049](decisions/0049-editor-only-memory-signals.md) | Only the editor's own actions can teach editor memory | accepted |
 | [0050](decisions/0050-learned-preferences-by-fixed-rules.md) | Learn preferences with fixed rules, not a model | accepted |
+| [0051](decisions/0051-overrides-are-precedents-shown-as-hints.md) | Verdict overrides are precedents shown as hints | accepted |
 
 ### Phases
 
@@ -95,7 +96,7 @@ Start here. Every documentation file is listed below with what it answers. Files
 | 6.6 Answer quality | [phase-6.6-answer-quality.md](phases/phase-6.6-answer-quality.md) | implemented on `phase-6.6`, SciFact dev-100 deferred, hosted eval blocked |
 | 7 Production hardening (7a service, 7b public) | [phase-7-production-hardening.md](phases/phase-7-production-hardening.md) | 7a merged, 7b draft-instruction protections, telemetry masking, audit log, demo workspaces, admin sign-in with Dashboard redirect, usage controls and invite-only editor accounts, private editor workspaces, and one sign-in page with My Dashboard on `phase-7b`; readable audit trail (E4) complete, admin editor activity and review ownership (E5) implemented, public deployment deferred |
 | 8 Connectors | [phase-8-connectors.md](phases/phase-8-connectors.md) | merged (PR #20); eval and live Notion and GitHub checks in the Outcome |
-| 9 Editor memory | [phase-9-editor-memory.md](phases/phase-9-editor-memory.md) | agreed, building on `phase-9`; commits 1 (memory eval), 2 (dismiss signal), 3 (learning rules) and 4 (grouping) done |
+| 9 Editor memory | [phase-9-editor-memory.md](phases/phase-9-editor-memory.md) | agreed, building on `phase-9`; commits 1 (memory eval), 2 (dismiss signal), 3 (learning rules), 4 (grouping) and 5 (claim hints) done |
 
 ## Status values
 

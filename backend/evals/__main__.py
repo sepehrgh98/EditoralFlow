@@ -22,10 +22,12 @@ from app.core.config import DEFAULT_RERANKER_MODEL, RetrieverMode, Settings
 from app.llm.base import LLMClient, LLMError
 from app.llm.context import call_context
 from app.llm.factory import build_llm_client
+from app.memory.precedents import SIMILARITY_CUTOFF, PrecedentFinder
 from app.observability.client import observe_client
 from app.retrieval.base import Retriever
 from app.retrieval.corpus import Corpus, CorpusError, load_corpus
 from app.retrieval.factory import build_context_assembler, build_retriever, build_style_guide_agent
+from app.retrieval.rerank import CrossEncoderReranker
 from app.security.injection_detector import InjectionDetector
 from app.workflows.fact_check_graph import build_claim_graph, build_fact_check_graph
 from evals.assistant_fixtures import build_eval_assistant, load_assistant_cases
@@ -64,6 +66,7 @@ from evals.runners.extraction import evaluate_extraction
 from evals.runners.grammar import evaluate_grammar
 from evals.runners.injection import draft_pairs, evaluate_injection
 from evals.runners.memory import LearnedMemory, evaluate_memory
+from evals.runners.precedents import evaluate_precedents, load_claim_pairs
 from evals.runners.retrieval import evaluate_retrieval
 from evals.runners.style_guide import evaluate_style_guide
 from evals.runners.verifier import evaluate_verifier
@@ -102,6 +105,7 @@ def main(argv: list[str] | None = None) -> None:
     # Memory replays fixed sequences, so a partial run or model options would not apply.
     memory = evaluations.add_parser("memory", help="replay scripted editors, no model calls")
     memory.add_argument("--output", type=Path, help="write to this JSON path")
+    evaluations.add_parser("precedents", help="check the claim hint cutoff, local reranker only")
     for name, description in {
         "all": "run the standard evaluations",
         **STAGES,
@@ -185,6 +189,8 @@ def main(argv: list[str] | None = None) -> None:
             )
         elif args.command == "run" and args.evaluation == "memory":
             run_memory_evaluation(args.output)
+        elif args.command == "run" and args.evaluation == "precedents":
+            asyncio.run(run_precedent_evaluation())
         elif args.command == "run":
             if getattr(args, "ablation_dir", None) or getattr(args, "ablation_row", None):
                 parser.error("--ablation-dir and --ablation-row require --ablation.")
@@ -271,6 +277,22 @@ def run_memory_evaluation(output: Path | None) -> None:
     path = write_scorecard(scorecard, output=output)
     for name, value in metric_values(scorecard).items():
         print(f"{name}: {value:.4f}")
+    print(f"Scorecard: {path}")
+
+
+async def run_precedent_evaluation() -> None:
+    finder = PrecedentFinder(CrossEncoderReranker())
+    result = await evaluate_precedents(load_claim_pairs(), finder)
+    path = write_scorecard(
+        {
+            "evaluation": "precedents",
+            "git_commit": git_revision(),
+            "cutoff": SIMILARITY_CUTOFF,
+            **result,
+        }
+    )
+    print(f"Hints shown: {result['hints_shown']} of {result['hints_expected']} expected")
+    print(f"Wrong hints: {result['wrong_hints']} of {result['pairs_without_hint']} other pairs")
     print(f"Scorecard: {path}")
 
 

@@ -1,7 +1,7 @@
 """Postgres storage for durable review jobs and draft versions."""
 
 from collections.abc import AsyncIterator, Callable, Collection, Sequence
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -20,6 +20,7 @@ from app.models.editor_decision import (
     RejectDecision,
     SendBackDecision,
 )
+from app.models.fact_check import ClaimResult
 from app.models.progress import ReviewProgress
 from app.security.audit import AuditRepository, append_event
 from app.security.workspaces import (
@@ -29,7 +30,7 @@ from app.security.workspaces import (
     workspace_id,
     workspace_scope,
 )
-from app.storage.memory import MemoryStore, append_signal
+from app.storage.memory import MemoryStore, append_precedents, append_signal
 
 _SCHEMA_PATHS = (
     Path(__file__).with_name("review_schema.sql"),
@@ -363,9 +364,16 @@ class ReviewRepository:
             return await cursor.fetchall()
 
     async def record_decision(
-        self, review_id: UUID, version: int, decision: EditorDecision
+        self,
+        review_id: UUID,
+        version: int,
+        decision: EditorDecision,
+        claims: Collection[ClaimResult] = (),
     ) -> RecordedDecision | None:
-        """Atomically record the editor's choice and make the job eligible to resume."""
+        """Atomically record the editor's choice and make the job eligible to resume.
+
+        `claims` are the checked claims, so that an override is remembered with its text.
+        """
         async with (
             await AsyncConnection.connect(self._database_url, connect_timeout=5) as conn,
             conn.cursor(row_factory=class_row(RecordedDecision)) as cursor,
@@ -434,6 +442,15 @@ class ReviewRepository:
                         review_id=review_id,
                         version=version,
                         details={"claim_id": override.claim_id, "label": override.label},
+                    )
+                with suppress(NoMemoryOwner):
+                    await append_precedents(
+                        conn,
+                        decision.overrides,
+                        claims,
+                        review_id=review_id,
+                        version=version,
+                        editor=memory_owner(self._demo_mode),
                     )
             await conn.execute("NOTIFY editoralflow_review_jobs")
             return saved

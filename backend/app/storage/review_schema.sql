@@ -197,3 +197,18 @@ CREATE TABLE IF NOT EXISTS grouped_findings (
     FOREIGN KEY (review_id, version) REFERENCES review_versions (review_id, version) ON DELETE CASCADE
 );
 CREATE INDEX IF NOT EXISTS grouped_findings_preference_idx ON grouped_findings (preference_id);
+
+-- Verdict overrides with the claim they were about, shown as hints on similar claims.
+CREATE TABLE IF NOT EXISTS editor_precedents (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    editor_account_id uuid REFERENCES editor_accounts (id) ON DELETE CASCADE,
+    review_id uuid NOT NULL,
+    version integer NOT NULL,
+    claim_text text NOT NULL,
+    ai_label text NOT NULL,
+    label text NOT NULL,
+    reason text NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (review_id, version) REFERENCES review_versions (review_id, version) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS editor_precedents_editor_idx ON editor_precedents (editor_account_id, id);

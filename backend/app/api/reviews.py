@@ -17,6 +17,7 @@ from app.models.editor_decision import (
     RecordedDecision,
     SendBackDecision,
 )
+from app.models.fact_check import ClaimResult
 from app.security.workspaces import guest, workspace_id, workspace_scope
 from app.services.review_reads import (
     ReviewDetails,
@@ -99,14 +100,15 @@ async def submit_editor_decision(
     if job.status != "waiting_for_editor":
         raise _not_waiting()
 
+    claims: list[ClaimResult] = []
     if isinstance(body, ApproveDecision) and body.overrides:
         snapshot = await graph.aget_state({"configurable": {"thread_id": str(job.id)}})
         response = snapshot.values.get("response")
         fact_check = response.fact_check_result if response is not None else None
-        claim_ids = (
-            {item.claim.id for item in fact_check.results} if fact_check is not None else set()
+        claims = fact_check.results if fact_check is not None else []
+        unknown = sorted(
+            {item.claim_id for item in body.overrides} - {item.claim.id for item in claims}
         )
-        unknown = sorted({item.claim_id for item in body.overrides} - claim_ids)
         if unknown:
             raise HTTPException(
                 status.HTTP_422_UNPROCESSABLE_CONTENT,
@@ -133,7 +135,7 @@ async def submit_editor_decision(
 
     if limits is not None and isinstance(body, SendBackDecision):
         await limits.budget()
-    decision = await repository.record_decision(review_id, job.current_version, body)
+    decision = await repository.record_decision(review_id, job.current_version, body, claims)
     if decision is None:
         raise _not_waiting()
     return decision

@@ -22,6 +22,7 @@ from app.models.editor_decision import (
     RejectDecision,
     SendBackDecision,
 )
+from app.models.fact_check import ClaimResult
 from app.storage.reviews import ReviewJob, ReviewListHead, ReviewListItem, ReviewVersion
 from app.workflows.review_graph import build_review_graph
 from app.workflows.review_worker import ReviewWorker
@@ -63,7 +64,11 @@ class JobRepository(MemoryRepository):
         return self.versions[review_id]
 
     async def record_decision(
-        self, review_id: UUID, version: int, decision: EditorDecision
+        self,
+        review_id: UUID,
+        version: int,
+        decision: EditorDecision,
+        claims: Collection[ClaimResult] = (),
     ) -> RecordedDecision | None:
         job = self.jobs[review_id]
         if job.current_version != version or not await self.transition(

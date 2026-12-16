@@ -32,6 +32,7 @@ from app.api import (
     library,
     memory,
     metrics,
+    precedents,
     review,
     reviews,
     workspace,
@@ -48,12 +49,18 @@ from app.core.logging import setup_logging
 from app.llm.base import LLMClient
 from app.llm.factory import build_llm_client
 from app.mcp.server import MCPHTTP, create_http_manager
+from app.memory.precedents import PrecedentFinder
 from app.observability.client import observe_client
 from app.observability.ledger import capture_timings
 from app.retrieval.base import Retriever
 from app.retrieval.bm25 import BM25Retriever
 from app.retrieval.corpus import Corpus, CorpusError, load_corpus
-from app.retrieval.factory import build_context_assembler, build_retriever, build_style_guide_agent
+from app.retrieval.factory import (
+    build_context_assembler,
+    build_retriever,
+    build_style_guide_agent,
+    load_reranker,
+)
 from app.security.audit import Attribution, attribution
 from app.security.injection_detector import InjectionDetector
 from app.security.limits import DemoLimits, LimitHit
@@ -114,6 +121,7 @@ class BackendServices:
     tools: ToolRegistry
     corpus: Corpus | None
     style_guide: Corpus
+    precedents: PrecedentFinder | None
 
 
 @asynccontextmanager
@@ -167,7 +175,10 @@ async def open_services(settings: Settings, client: LLMClient) -> AsyncIterator[
 
         repository = None
         editorial_graph = None
+        finder = None
         if settings.database_url:
+            reranker = await load_reranker(settings)
+            finder = PrecedentFinder(reranker)
             database_url = settings.database_url.get_secret_value()
             repository = ReviewRepository(database_url, demo_mode=settings.demo_mode)
             await repository.initialize()
@@ -182,7 +193,7 @@ async def open_services(settings: Settings, client: LLMClient) -> AsyncIterator[
                 editorial=True,
                 revision_store=repository,
                 audit=repository.audit,
-                style_guide=await build_style_guide_agent(settings, client),
+                style_guide=await build_style_guide_agent(settings, client, reranker),
             )
 
         guide = load_style_guide()
@@ -197,7 +208,14 @@ async def open_services(settings: Settings, client: LLMClient) -> AsyncIterator[
             style_retriever=BM25Retriever(guide),
         )
         yield BackendServices(
-            repository, fact_check_graph, fact_check_error, editorial_graph, tools, corpus, guide
+            repository,
+            fact_check_graph,
+            fact_check_error,
+            editorial_graph,
+            tools,
+            corpus,
+            guide,
+            finder,
         )
 
 
@@ -230,6 +248,7 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None) -
             app.state.editorial_graph = services.editorial_graph
             app.state.tools = services.tools
             app.state.style_guide = services.style_guide
+            app.state.precedents = services.precedents
             if settings.demo_mode and settings.database_url:
                 app.state.workspaces = WorkspaceRepository(
                     settings.database_url.get_secret_value(), settings.workspace_ttl_days
@@ -347,6 +366,7 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None) -
     app.include_router(reviews.router)
     app.include_router(findings.router)
     app.include_router(memory.router)
+    app.include_router(precedents.router)
     app.include_router(fact_check.router)
     app.include_router(health.router)
     app.router.routes.append(Route("/mcp", endpoint=MCPHTTP()))

@@ -23,7 +23,7 @@ import { fullTime } from "@/lib/time";
 import { deriveTitle } from "@/lib/title";
 
 import {
-  apiRequest, fetchWorkspaceSession, jsonPost, reviewRequest, type Action, type DismissReason, type FindingMemory, type Override, type ReviewDetail,
+  apiRequest, fetchWorkspaceSession, jsonPost, reviewRequest, type Action, type DismissReason, type FindingMemory, type Override, type Precedent, type ReviewDetail,
   type WorkspaceSession,
 } from "../reviews-api";
 
@@ -122,6 +122,25 @@ export default function SavedReviewPage() {
   const grouped = useMemo(() => new Map(memory?.grouped.map((item) => [item.ref, item])), [memory]);
   const setAside = useMemo(() => new Set([...dismissed, ...grouped.keys()]), [dismissed, grouped]);
   const canDismiss = waiting && !!memory;
+
+  // A similar claim this editor overrode before, looked up when a claim is first selected.
+  const [precedents, setPrecedents] = useState<Record<string, Precedent | null>>({});
+  const selectedClaim = shownFindings.find((finding) => finding.id === selected && finding.kind === "claim");
+  const claimId = selectedClaim?.kind === "claim" ? selectedClaim.claim.claim.id : "";
+  const precedentKey = memory && claimId ? `${notesKey}:${claimId}` : "";
+  const precedent = precedents[precedentKey];
+  const precedentLoaded = precedent !== undefined;
+  useEffect(() => {
+    if (!precedentKey || precedentLoaded) return;
+    const controller = new AbortController();
+    reviewRequest<Precedent | null>(`/${id}/claims/${encodeURIComponent(claimId)}/precedent`, { signal: controller.signal })
+      .then((found) => {
+        if (!controller.signal.aborted) setPrecedents((current) => ({ ...current, [precedentKey]: found }));
+      })
+      // Without the hint the claim card is still complete.
+      .catch(() => {});
+    return () => controller.abort();
+  }, [id, claimId, precedentKey, precedentLoaded]);
 
   /** Save one change to memory, then read the result back: it can affect other findings too. */
   async function changeMemory(change: () => Promise<unknown>): Promise<boolean> {
@@ -358,6 +377,7 @@ export default function SavedReviewPage() {
                       return { version: job.current_version, map };
                     });
                   } : undefined}
+                  precedent={precedent}
                   dismissed={dismissed}
                   onDismiss={canDismiss ? (finding, reason) => void setDismissed(finding, true, reason) : undefined}
                   onUndoDismiss={canDismiss ? (finding) => void setDismissed(finding, false) : undefined}
