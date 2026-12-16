@@ -125,7 +125,7 @@ Found in the second Phase 6.5 live test on local Ollama models. These change age
 - **Measured by:** the override export from Phase 5. On held-out reviews, the share of findings the editor overrides or dismisses should drop, while planted real errors are still found.
 - **Rules:** memory never makes a decision. It only changes what is shown and how it is ranked, and the editor can see and delete what is remembered.
 - **Design:** [phases/phase-9-editor-memory.md](../phases/phase-9-editor-memory.md) (agreed 2026-12-16). Includes memory in the assistant chat.
-- **Status:** design agreed; implementation on `phase-9`. The memory eval and its no-memory baseline are in place, editors can dismiss style and grammar findings, habits are learned from those dismissals, matching findings are grouped in later reviews, and claims show similar past overrides as hints.
+- **Status:** design agreed; implementation on `phase-9`. The memory eval and its no-memory baseline are in place, editors can dismiss style and grammar findings, habits are learned from those dismissals, matching findings are grouped in later reviews, claims show similar past overrides as hints, and editors can save and undo chat preferences for later reviews.
 
 ## Phase 10: Measure
 

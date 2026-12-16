@@ -32,7 +32,14 @@ class OutsideReference(OutsideSource):
     label: str
 
 
+class PreferenceCard(BaseModel):
+    quote: str
+    remembered: bool = False
+
+
 class AssistantAnswer(BaseModel):
+    suggestion: str | None = Field(default=None, exclude=True)
+    memory_note: str = ""
     answer: str
     citations: list[Citation]
     tools_used: list[str]
@@ -47,6 +54,7 @@ class AssistantAnswer(BaseModel):
 
 
 class AssistantExchange(BaseModel):
+    preference: PreferenceCard | None = None
     id: int
     question: str
     response: AssistantAnswer

@@ -1,6 +1,6 @@
 """Ask the editor's assistant and reopen the chat for a saved review."""
 
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
@@ -13,9 +13,10 @@ from app.connectors.proposals import ConnectorProposals, ProposalUnavailable
 from app.connectors.reads import ConnectorAccess, ConnectorReads
 from app.core.config import Settings
 from app.llm.context import call_context
-from app.models.assistant import AssistantExchange, AssistantQuestion
+from app.memory.context import MemorySource
+from app.models.assistant import AssistantExchange, AssistantQuestion, PreferenceCard
 from app.models.connector_actions import ProposalApproval, ProposalCard, ProposalEdit
-from app.security.workspaces import workspace_id
+from app.security.workspaces import NoMemoryOwner, memory_owner, workspace_id
 from app.storage.assistant import AssistantRepository
 from app.storage.reviews import ReviewJob, ReviewRepository
 from app.workflows.assistant_graph import AssistantGraph, ask_assistant
@@ -60,16 +61,54 @@ async def require_review(
     return review
 
 
+def get_memory(
+    request: Request,
+    settings: Annotated[Settings, Depends(get_settings_from_app)],
+    reviews: Annotated[ReviewRepository, Depends(get_review_repository)],
+) -> MemorySource | None:
+    try:
+        editor = memory_owner(settings.demo_mode)
+    except NoMemoryOwner:
+        return None
+    store = getattr(reviews, "memory", None)
+    return (
+        MemorySource(editor, store, getattr(request.app.state, "precedents", None))
+        if store
+        else None
+    )
+
+
+type ChatMemory = Annotated[MemorySource | None, Depends(get_memory)]
+
+
+@router.post("/preferences/{message_id}/{action}", dependencies=[Depends(require_review)])
+async def change_preference(
+    review_id: UUID,
+    message_id: int,
+    action: Literal["remember", "dismiss", "undo"],
+    memory: ChatMemory,
+    repository: Annotated[AssistantRepository, Depends(get_assistant_repository)],
+) -> PreferenceCard | None:
+    if not memory:
+        raise HTTPException(403, "Editor memory is unavailable.")
+    if not (card := await repository.change_card(review_id, message_id, memory.editor, action)):
+        raise HTTPException(404, "Preference card unavailable.")
+    return card if action == "remember" else None
+
+
 @router.get("", dependencies=[Depends(require_review)])
 async def assistant_history(
     review_id: UUID,
     request: Request,
     response: Response,
+    memory: ChatMemory,
     repository: Annotated[AssistantRepository, Depends(get_assistant_repository)],
     settings: Annotated[Settings, Depends(get_settings_from_app)],
 ) -> list[AssistantExchange]:
     response.headers["Cache-Control"] = "no-store"
     history = await repository.list_messages(review_id)
+    if memory and history:
+        await repository.load_cards(review_id, memory.editor, history)
     proposals: ConnectorProposals | None = getattr(request.app.state, "connector_proposals", None)
     if not history or proposals is None:
         return history
@@ -88,6 +127,7 @@ async def assistant_question(
     review_id: UUID,
     body: AssistantQuestion,
     reply: Response,
+    memory: ChatMemory,
     review: Annotated[ReviewJob, Depends(require_review)],
     graph: Annotated[AssistantGraph, Depends(get_assistant_graph)],
     repository: Annotated[AssistantRepository, Depends(get_assistant_repository)],
@@ -103,9 +143,18 @@ async def assistant_question(
         call_context(source="assistant", review_id=review_id, version=review.current_version),
     ):
         response = await ask_assistant(
-            graph, review_id, body.question, history, connector_access=connector_access
+            graph,
+            review_id,
+            body.question,
+            history,
+            memory=memory,
+            connector_access=connector_access,
         )
     reply.headers["Cache-Control"] = "no-store"
+    if memory and response.suggestion:
+        return await repository.save_message(
+            review_id, body.question, response, version=review.current_version, editor=memory.editor
+        )
     return await repository.save_message(
         review_id, body.question, response, version=review.current_version
     )

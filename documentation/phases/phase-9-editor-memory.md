@@ -187,7 +187,7 @@ One commit at a time: explain before, explain module by module after, then stop 
 | 3 | **Learning rules.** `editor_preferences`, thresholds, decay, restore, ADR 0049 and 0050 | Preferences form in tests and the eval | done |
 | 4 | **Grouping.** Apply step, "You usually dismiss these", faded highlights, to-do and Inbox counts, new-preference note with Undo | Noise moves out of the main list | done |
 | 5 | **Claim hints.** Similar past overrides with the existing reranker, ADR 0051 | "You overrode a similar claim before" | done |
-| 6 | **Assistant memory.** Preferences block, "Remember this?" card with the quote check, ADR 0052 | The assistant follows your saved preferences | planned |
+| 6 | **Assistant memory.** Preferences block, "Remember this?" card with the quote check, ADR 0052 | The assistant follows your saved preferences | done |
 | 7 | **Settings → Memory.** List, evidence, forget, pause, delete all, audit events | Memory is visible and deletable | planned |
 | 8 | **Eval run and docs.** Memory eval, assistant cases on Ollama, override replay, current-state, roadmap, MAP, Outcome | Phase 9 documented with its scores | planned |
 
@@ -219,6 +219,9 @@ One commit at a time: explain before, explain module by module after, then stop 
 - **Overrides are saved with their claim text in `editor_precedents`** (agreed with commit 5), not as `override` signals. The learning rules read `editor_signals`, and overrides must never become a habit.
 - **The similarity cutoff is 4, scored in both directions** (agreed with commit 5). The reranker cannot tell agreement from contradiction, so the hint always quotes the old claim and asks the editor to check the wording.
 - **At most one hint per claim** (agreed with commit 5): the closest match, or the newest decision for the same claim.
+- **Chat preferences use an exact quote** (agreed with commit 6). The server checks up to 200 characters of the current question and rejects wording from drafts or findings, including passages inserted by Ask. Remember saves the passage from the stored question. Undo removes the preference. See [ADR 0052](../decisions/0052-assistant-memory.md).
+- **The answer shows what memory it received.** Counts come from code. The prompt asks the assistant to explain when it used a preference. Old overrides are marked as untrusted data.
+- **A preference on its own gets a short confirmation.** In a local Ollama check, a second model call after proposing the card answered an unrelated question about the draft. When the proposed quote covers the whole message and is the only tool call, code now asks the editor to choose Remember. A question alongside a preference still gets a model answer.
 
 ## Outcome
 

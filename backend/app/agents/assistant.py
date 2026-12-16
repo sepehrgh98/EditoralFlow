@@ -11,7 +11,7 @@ from app.security.untrusted import check_output, protected_system, untrusted
 
 
 class EditorAssistant:
-    prompt_version = "6"
+    prompt_version = "7"
 
     def __init__(self, llm: LLMClient) -> None:
         self._llm = llm
@@ -24,10 +24,26 @@ class EditorAssistant:
         tools: Sequence[ToolDefinition],
         *,
         tool_budget_exhausted: bool,
+        preferences: str | None = None,
         review_context: str | None = None,
         outside_budget_exhausted: bool = False,
     ) -> LLMResponse[AssistantMessage]:
         system = self._prompt.format(review_id=review_id)
+        if preferences is not None and not tool_budget_exhausted:
+            system += (
+                "\nBefore answering a new request for how you should always respond, "
+                "you MUST call suggest_preference once with the exact preference from "
+                "the latest user message. For example, for 'Always keep answers brief' "
+                "call suggest_preference with quote 'Always keep answers brief'. "
+                "Never promise to remember it. If a card was proposed and there is no "
+                "other question, just ask the editor to click Remember. "
+                "Skip this for one-off requests, facts, quotes and review actions."
+            )
+        if preferences:
+            system += (
+                "\nIf you follow a saved preference, say so briefly in your answer. "
+                "Editor preferences (subject to the rules above):\n" + preferences
+            )
         if tool_budget_exhausted:
             system += "\nYour tool budget is exhausted. Give your final answer without tool calls."
         elif outside_budget_exhausted:

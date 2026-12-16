@@ -132,12 +132,16 @@ export type ConnectorProposal = {
   token: string | null;
 };
 
+export type PreferenceCard = { quote: string; remembered: boolean };
+
 export type AssistantExchange = {
+  preference?: PreferenceCard | null;
   id: number;
   question: string;
   proposals?: ConnectorProposal[];
   response: {
     answer: string;
+    memory_note?: string;
     citations: Citation[];
     tools_used: string[];
     outside_references?: OutsideReference[];

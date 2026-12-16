@@ -397,3 +397,15 @@ class MemoryStore:
             return frozenset(
                 ref for ref, action in await cursor.fetchall() if action == "dismissed"
             )
+
+    async def saved_preferences(self, editor: UUID | None) -> list[str]:
+        async with await AsyncConnection.connect(self._database_url, connect_timeout=5) as conn:
+            rows = await conn.execute(
+                """
+                SELECT wording FROM saved_preferences JOIN preference_cards USING (message_id)
+                WHERE editor_account_id IS NOT DISTINCT FROM %s
+                GROUP BY wording ORDER BY max(saved_at) DESC, wording LIMIT 50
+            """,
+                (editor,),
+            )
+            return [row[0] for row in await rows.fetchall()]

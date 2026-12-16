@@ -7,7 +7,8 @@ from psycopg.rows import class_row
 from psycopg.types.json import Jsonb
 
 from app.connectors.proposals import ConnectorProposals
-from app.models.assistant import AssistantAnswer, AssistantExchange
+from app.memory.context import valid_quote
+from app.models.assistant import AssistantAnswer, AssistantExchange, PreferenceCard
 from app.security.audit import append_event
 
 
@@ -31,7 +32,13 @@ class AssistantRepository:
             return await cursor.fetchall()
 
     async def save_message(
-        self, review_id: UUID, question: str, response: AssistantAnswer, *, version: int
+        self,
+        review_id: UUID,
+        question: str,
+        response: AssistantAnswer,
+        *,
+        version: int,
+        editor: UUID | None = None,
     ) -> AssistantExchange:
         async with (
             await AsyncConnection.connect(self._database_url, connect_timeout=5) as conn,
@@ -48,9 +55,74 @@ class AssistantRepository:
             message = await cursor.fetchone()
             assert message is not None
             await append_event(conn, "assistant_question", review_id=review_id, version=version)
+            quote = response.suggestion
+            if quote and valid_quote(quote, question):
+                await conn.execute(
+                    """INSERT INTO preference_cards
+                    (message_id, editor_account_id, quote_start, quote_length)
+                    VALUES (%s,%s,%s,%s)""",
+                    (message.id, editor, question.index(quote), len(quote)),
+                )
+                message.preference = PreferenceCard(quote=quote)
             if self._proposals is not None:
                 message.proposals = [
                     await self._proposals.create(conn, message.id, review_id, version, draft)
                     for draft in response.proposal_drafts
                 ]
             return message
+
+    async def load_cards(
+        self, review_id: UUID, editor: UUID | None, history: list[AssistantExchange]
+    ) -> None:
+        async with await AsyncConnection.connect(self._database_url, connect_timeout=5) as conn:
+            rows = await conn.execute(
+                """
+                SELECT c.message_id, quote_start, quote_length, s.message_id IS NOT NULL
+                FROM preference_cards c JOIN assistant_messages m ON m.id=c.message_id
+                LEFT JOIN saved_preferences s USING (message_id)
+                WHERE m.review_id=%s AND c.editor_account_id IS NOT DISTINCT FROM %s
+            """,
+                (review_id, editor),
+            )
+            messages = {m.id: m for m in history}
+            for mid, start, length, saved in await rows.fetchall():
+                if message := messages.get(mid):
+                    message.preference = PreferenceCard(
+                        quote=message.question[start : start + length], remembered=saved
+                    )
+
+    async def change_card(
+        self, review_id: UUID, message_id: int, editor: UUID | None, action: str
+    ) -> PreferenceCard | None:
+        async with await AsyncConnection.connect(self._database_url, connect_timeout=5) as conn:
+            rows = await conn.execute(
+                """
+                SELECT question,quote_start,quote_length FROM preference_cards c
+                JOIN assistant_messages m ON c.message_id=m.id
+                WHERE m.review_id=%s AND c.message_id=%s
+                  AND c.editor_account_id IS NOT DISTINCT FROM %s FOR UPDATE OF c
+            """,
+                (review_id, message_id, editor),
+            )
+            row = await rows.fetchone()
+            if not row:
+                return None
+            question, start, length = row
+            quote = question[start : start + length]
+            if len(quote) != length or not valid_quote(quote, question):
+                return None
+            if action == "remember":
+                await conn.execute(
+                    """INSERT INTO saved_preferences(message_id,wording)
+                    VALUES (%s,%s) ON CONFLICT DO NOTHING""",
+                    (message_id, quote),
+                )
+            else:
+                deleted = await conn.execute(
+                    """DELETE FROM preference_cards WHERE message_id=%s
+                    AND EXISTS (SELECT 1 FROM saved_preferences WHERE message_id=%s) = %s""",
+                    (message_id, message_id, action == "undo"),
+                )
+                if not deleted.rowcount:
+                    return None
+            return PreferenceCard(quote=quote, remembered=action == "remember")

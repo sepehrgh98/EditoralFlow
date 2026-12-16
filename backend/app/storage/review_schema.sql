@@ -212,3 +212,16 @@ CREATE TABLE IF NOT EXISTS editor_precedents (
     FOREIGN KEY (review_id, version) REFERENCES review_versions (review_id, version) ON DELETE CASCADE
 );
 CREATE INDEX IF NOT EXISTS editor_precedents_editor_idx ON editor_precedents (editor_account_id, id);
+
+-- Pending cards point into the saved question. Only confirmation writes a preference.
+CREATE TABLE IF NOT EXISTS preference_cards (
+    message_id bigint PRIMARY KEY REFERENCES assistant_messages(id) ON DELETE CASCADE,
+    editor_account_id uuid REFERENCES editor_accounts(id) ON DELETE CASCADE,
+    quote_start integer NOT NULL CHECK (quote_start >= 0),
+    quote_length integer NOT NULL CHECK (quote_length BETWEEN 1 AND 200)
+);
+CREATE TABLE IF NOT EXISTS saved_preferences (
+    message_id bigint PRIMARY KEY REFERENCES preference_cards(message_id) ON DELETE CASCADE,
+    wording text NOT NULL CHECK (length(wording) BETWEEN 1 AND 200),
+    saved_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
