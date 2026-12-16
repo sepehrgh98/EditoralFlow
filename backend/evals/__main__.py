@@ -265,7 +265,7 @@ def run_memory_evaluation(output: Path | None) -> None:
         "git_commit": git_revision(),
         "evaluation": "memory",
         "dataset": "scripted-editors-v1",
-        "memory": "learning rules, no grouping",
+        "memory": "learned habits",
         **evaluate_memory(load_memory_cases(), LearnedMemory),
     }
     path = write_scorecard(scorecard, output=output)

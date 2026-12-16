@@ -1,8 +1,7 @@
 "use client";
 
 import type { Finding, Segment, Tone } from "@/lib/findings";
-import { locate } from "@/lib/findings";
-import { splitHeadline } from "@/lib/title";
+import { locateDraft } from "@/lib/findings";
 import { cn } from "@/lib/utils";
 
 const CLAIM_STYLE: Record<Tone, string> = {
@@ -36,33 +35,33 @@ const NONE: ReadonlySet<string> = new Set();
 export function ArticleView({
   text,
   findings,
-  dismissed = NONE,
+  faded = NONE,
   selected,
   onSelect,
   note,
 }: {
   text: string;
   findings: Finding[];
-  /** Dismissed findings keep their highlight, faded. */
-  dismissed?: ReadonlySet<string>;
+  /** Dismissed and grouped findings keep their highlight, faded. */
+  faded?: ReadonlySet<string>;
   selected?: string | null;
   onSelect?: (id: string) => void;
   /** A short line above the article, for example "AI revision · Dec 1, 2:02 PM". */
   note?: React.ReactNode;
 }) {
   // The headline is shown as the title; drafts without one start straight with the text.
-  const { headline, body } = splitHeadline(text);
-  const { segments, unlocated } = locate(body, findings);
-  const flagged = unlocated.filter((finding) => finding.tone !== "supported" && !dismissed.has(finding.id));
+  const { headline, body, unlocated } = locateDraft(text, findings);
+  const view = (segment: Segment) => (
+    <SegmentView key={segment.start} segment={segment} faded={faded} selected={selected} onSelect={onSelect} />
+  );
+  const flagged = unlocated.filter((finding) => finding.tone !== "supported" && !faded.has(finding.id));
 
   return (
     <article className="mx-auto w-full max-w-[40rem]">
       {note && <p className="mb-3 text-[13px] text-muted-foreground">{note}</p>}
-      {headline && <h1 className="mb-7 font-serif text-[2.1rem] font-semibold leading-tight tracking-[-0.01em]">{headline}</h1>}
+      {headline && <h1 className="mb-7 font-serif text-[2.1rem] font-semibold leading-tight tracking-[-0.01em]">{headline.map(view)}</h1>}
       <div className="whitespace-pre-wrap break-words font-serif text-[19px] leading-[1.8] text-article">
-        {segments.map((segment) => (
-          <SegmentView key={segment.start} segment={segment} dismissed={dismissed} selected={selected} onSelect={onSelect} />
-        ))}
+        {body.map(view)}
       </div>
       {flagged.length > 0 && (
         <p className="mt-8 border-t border-border pt-4 text-[13px] text-muted-foreground">
@@ -73,9 +72,9 @@ export function ArticleView({
   );
 }
 
-function SegmentView({ segment, dismissed, selected, onSelect }: { segment: Segment; dismissed: ReadonlySet<string>; selected?: string | null; onSelect?: (id: string) => void }) {
+function SegmentView({ segment, faded, selected, onSelect }: { segment: Segment; faded: ReadonlySet<string>; selected?: string | null; onSelect?: (id: string) => void }) {
   let content: React.ReactNode = segment.text;
-  if (segment.mark) content = <Highlight finding={segment.mark} faded={dismissed.has(segment.mark.id)} styles={MARK_STYLE} selected={selected} onSelect={onSelect}>{content}</Highlight>;
+  if (segment.mark) content = <Highlight finding={segment.mark} faded={faded.has(segment.mark.id)} styles={MARK_STYLE} selected={selected} onSelect={onSelect}>{content}</Highlight>;
   if (segment.claim) content = <Highlight finding={segment.claim} styles={CLAIM_STYLE} selected={selected} onSelect={onSelect}>{content}</Highlight>;
   return <>{content}</>;
 }
@@ -98,7 +97,7 @@ function Highlight({
   return (
     <mark
       data-finding={finding.id}
-      title={faded ? `${LABEL[finding.tone]}, dismissed` : LABEL[finding.tone]}
+      title={faded ? `${LABEL[finding.tone]}, set aside` : LABEL[finding.tone]}
       onClick={(event) => {
         event.stopPropagation();
         onSelect?.(finding.id);

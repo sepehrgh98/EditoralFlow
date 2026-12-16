@@ -1,5 +1,6 @@
 """Read saved reviews for the API and shared tools."""
 
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Annotated, Protocol
 from uuid import UUID
@@ -22,6 +23,7 @@ class ReviewReader(Protocol):
 
 class ReviewSummaryReader(Protocol):
     async def list_review_heads(self) -> list[ReviewListHead]: ...
+    async def grouped_refs(self) -> Mapping[UUID, Collection[str]]: ...
 
 
 class ReviewReadError(Exception):
@@ -46,6 +48,8 @@ class ReviewFindings:
     needs_review: int
     style: int
     grammar: int
+    # Style and grammar findings set aside by the viewer's habits, not counted above
+    grouped: Annotated[int, Field(exclude_if=lambda count: count == 0)] = 0
 
 
 @dataclass(frozen=True)
@@ -57,6 +61,7 @@ class ReviewSummary(ReviewListItem):
 
 def count_findings(
     results: EditorialReviewResponse | ReviewResponse | None,
+    grouped: Collection[str] = (),
 ) -> ReviewFindings | None:
     if results is None:
         return None
@@ -71,12 +76,17 @@ def count_findings(
             supported += 1
     style = results.style_result
     grammar = results.grammar_result
+
+    def open_issues(section: str, issues: Sequence[object]) -> int:
+        return sum(f"{section}:{index}" not in grouped for index in range(len(issues)))
+
     return ReviewFindings(
         supported=supported,
         contradicted=contradicted,
         needs_review=needs_review,
-        style=len(style.issues) if style is not None else 0,
-        grammar=len(grammar.issues) if grammar is not None else 0,
+        style=open_issues("style", style.issues if style is not None else []),
+        grammar=open_issues("grammar", grammar.issues if grammar is not None else []),
+        grouped=len(grouped),
     )
 
 
@@ -85,6 +95,7 @@ async def list_review_summaries(
 ) -> list[ReviewSummary]:
     """List rows with a derived title and, once results exist, their finding counts."""
     summaries: list[ReviewSummary] = []
+    grouped = await repository.grouped_refs()
     for row in await repository.list_review_heads():
         results = None
         if row.status in _RESULTS_READY:
@@ -100,7 +111,7 @@ async def list_review_summaries(
                 preview=row.preview,
                 progress=row.progress,
                 title=derive_title(row.head),
-                findings=count_findings(results),
+                findings=count_findings(results, grouped.get(row.id, ())),
                 owner_label=row.owner_label,
             )
         )

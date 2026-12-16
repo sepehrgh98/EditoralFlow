@@ -30,6 +30,7 @@ from app.api import (
     findings,
     health,
     library,
+    memory,
     metrics,
     review,
     reviews,
@@ -345,6 +346,7 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None) -
     app.include_router(review.router)
     app.include_router(reviews.router)
     app.include_router(findings.router)
+    app.include_router(memory.router)
     app.include_router(fact_check.router)
     app.include_router(health.router)
     app.router.routes.append(Route("/mcp", endpoint=MCPHTTP()))

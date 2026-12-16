@@ -29,6 +29,8 @@ export type Findings = {
   needs_review: number;
   style: number;
   grammar: number;
+  /** Set aside by the editor's habits and not counted above. */
+  grouped?: number;
 };
 
 export type DraftVersion = {
@@ -93,8 +95,19 @@ export type ReviewDetail = ReviewJob & {
   results: SavedResults | null;
 };
 
-/** What the signed-in editor dismissed in the current draft version. Guests have no memory. */
-export type Dismissals = { available: boolean; dismissed: string[] };
+/** A finding set aside because it matches one of the editor's habits. */
+export type GroupedFinding = {
+  ref: string;
+  preference_id: number;
+  category: string;
+  place: "headline" | "quote" | "body";
+  dismissed: number;
+  total: number;
+  /** The habit took effect for the first time in this draft version. */
+  new: boolean;
+};
+/** What the signed-in editor's memory says about the current draft version. Guests have none. */
+export type FindingMemory = { available: boolean; dismissed: string[]; grouped: GroupedFinding[] };
 export type DismissReason = "not_an_error" | "house_exception" | "dont_care";
 
 export type OutsideReference = { label: string; app: string; title: string; url: string };

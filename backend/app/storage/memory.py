@@ -1,14 +1,41 @@
 """Postgres storage for what each editor did with findings, and the habits learned from it."""
 
+from collections.abc import Collection
+from dataclasses import dataclass
 from typing import Any, Literal, LiteralString
 from uuid import UUID
 
 from psycopg import AsyncConnection
 
+from app.memory.apply import match_habits
 from app.memory.findings import ReviewFinding
 from app.memory.learn import Habit, HabitKey, Signal, SignalAction, evaluate_habit, habit_key
 
 type DismissReason = Literal["not_an_error", "house_exception", "dont_care"]
+
+# Any signal on a finding is the editor's own choice, so it is no longer grouped.
+_GROUPED = """
+    FROM grouped_findings g
+    JOIN editor_preferences p ON p.id = g.preference_id
+    WHERE NOT EXISTS (
+        SELECT 1 FROM editor_signals s
+        WHERE s.review_id = g.review_id AND s.version = g.version
+            AND s.finding_ref = g.finding_ref
+            AND s.editor_account_id IS NOT DISTINCT FROM p.editor_account_id
+    )
+"""
+
+
+@dataclass(frozen=True)
+class GroupedFinding:
+    ref: str
+    preference_id: int
+    category: str
+    place: str
+    dismissed: int
+    total: int
+    new: bool  # The habit took effect for the first time in this draft version
+
 
 # The newest signal for a finding is its current state.
 _LATEST = """
@@ -63,24 +90,52 @@ async def append_signal(
         await _relearn(conn, editor, key)
 
 
-async def _relearn(conn: AsyncConnection[Any], editor: UUID | None, key: HabitKey) -> None:
-    """Apply the learning rules to every signal for this habit, including the one just added."""
-    # Signals from two reviews at once must each see the other, whichever commits last.
+async def _lock_memory(conn: AsyncConnection[Any], editor: UUID | None) -> None:
+    """Order changes to one editor's habits until the transaction ends."""
     await conn.execute(
         "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (f"editor-memory:{editor}",)
     )
+
+
+async def _active_habits(conn: AsyncConnection[Any], editor: UUID | None) -> dict[Habit, int]:
     cursor = await conn.execute(
         """
-        SELECT action, created_at, review_id, version, finding_ref, quote, clock_timestamp()
-        FROM editor_signals
+        SELECT id, section, category, place, dismissed, total, reviews, active, fades_at
+        FROM editor_preferences
+        WHERE editor_account_id IS NOT DISTINCT FROM %s
+            AND active AND fades_at > clock_timestamp()
+        ORDER BY turned_on_at, id
+        """,
+        (editor,),
+    )
+    return {Habit(HabitKey(*row[1:4]), *row[4:]): row[0] for row in await cursor.fetchall()}
+
+
+async def _relearn(conn: AsyncConnection[Any], editor: UUID | None, key: HabitKey) -> None:
+    """Apply the learning rules to every signal for this habit, including the one just added."""
+    # Signals from two reviews at once must each see the other, whichever commits last.
+    await _lock_memory(conn, editor)
+    cursor = await conn.execute(
+        """
+        SELECT action, created_at, review_id, version, finding_ref, quote
+        FROM editor_signals s
         WHERE editor_account_id IS NOT DISTINCT FROM %s
             AND section = %s AND category = %s AND place = %s
+            AND NOT EXISTS (
+                SELECT 1 FROM editor_preferences p
+                WHERE p.editor_account_id IS NOT DISTINCT FROM s.editor_account_id
+                    AND p.section = s.section AND p.category = s.category AND p.place = s.place
+                    AND p.forgotten_at >= s.created_at
+            )
         ORDER BY created_at, id
         """,
         (editor, key.section, key.category, key.place),
     )
-    rows = await cursor.fetchall()
-    habit = evaluate_habit(key, [Signal(key, *row[:6]) for row in rows], rows[-1][6])
+    signals = [Signal(key, *row) for row in await cursor.fetchall()]
+    cursor = await conn.execute("SELECT clock_timestamp()")
+    now = await cursor.fetchone()
+    assert now is not None
+    habit = evaluate_habit(key, signals, now[0])
     values = (habit.dismissed, habit.total, habit.reviews, habit.active, habit.fades_at)
     owner = (editor, key.section, key.category, key.place)
     # A habit keeps its start date until it switches off or fades.
@@ -89,12 +144,25 @@ async def _relearn(conn: AsyncConnection[Any], editor: UUID | None, key: HabitKe
         UPDATE editor_preferences SET dismissed = %s, total = %s, reviews = %s,
             turned_on_at = CASE WHEN %s AND NOT (active AND fades_at > clock_timestamp())
                 THEN clock_timestamp() ELSE turned_on_at END,
+            announced_review_id = CASE WHEN %s AND NOT (active AND fades_at > clock_timestamp())
+                THEN NULL ELSE announced_review_id END,
             active = %s, fades_at = %s
         WHERE editor_account_id IS NOT DISTINCT FROM %s
             AND section = %s AND category = %s AND place = %s
         """,
-        (*values[:3], habit.active, *values[3:], *owner),
+        (*values[:3], habit.active, habit.active, *values[3:], *owner),
     )
+    if not habit.active:
+        await conn.execute(
+            """
+            DELETE FROM grouped_findings WHERE preference_id IN (
+                SELECT id FROM editor_preferences
+                WHERE editor_account_id IS NOT DISTINCT FROM %s
+                    AND section = %s AND category = %s AND place = %s
+            )
+            """,
+            owner,
+        )
     if updated.rowcount == 0 and habit.active:
         await conn.execute(
             """
@@ -149,17 +217,108 @@ class MemoryStore:
     async def habits(self, editor: UUID | None) -> list[Habit]:
         """The editor's active habits, oldest first. Faded ones are left out."""
         async with await AsyncConnection.connect(self._database_url, connect_timeout=5) as conn:
-            cursor = await conn.execute(
+            return list(await _active_habits(conn, editor))
+
+    async def group(
+        self,
+        review_id: UUID,
+        version: int,
+        findings: Collection[ReviewFinding],
+        *,
+        demo_mode: bool,
+    ) -> frozenset[str]:
+        """Group a draft version's findings by its owner's habits, and remember the result.
+
+        Running it again for the same version replaces the earlier result.
+        """
+        async with await AsyncConnection.connect(self._database_url, connect_timeout=5) as conn:
+            editor = None
+            if demo_mode:
+                cursor = await conn.execute(
+                    """
+                    SELECT w.editor_account_id FROM reviews r
+                    JOIN workspaces w ON w.id = r.workspace_id WHERE r.id = %s
+                    """,
+                    (review_id,),
+                )
+                owner = await cursor.fetchone()
+                if owner is None or owner[0] is None:
+                    return frozenset()  # Guests have no memory
+                editor = owner[0]
+            await _lock_memory(conn, editor)
+            habits = await _active_habits(conn, editor)
+            ids = {habit.key: preference for habit, preference in habits.items()}
+            matches = {ref: ids[key] for ref, key in match_habits(findings, habits).items()}
+            await conn.execute(
+                "DELETE FROM grouped_findings WHERE review_id = %s AND version = %s",
+                (review_id, version),
+            )
+            for ref, preference in matches.items():
+                await conn.execute(
+                    """
+                    INSERT INTO grouped_findings (review_id, version, finding_ref, preference_id)
+                    VALUES (%s, %s, %s, %s)
+                    """,
+                    (review_id, version, ref, preference),
+                )
+            await conn.execute(
                 """
-                SELECT section, category, place, dismissed, total, reviews, active, fades_at
-                FROM editor_preferences
-                WHERE editor_account_id IS NOT DISTINCT FROM %s
-                    AND active AND fades_at > clock_timestamp()
-                ORDER BY turned_on_at, id
+                UPDATE editor_preferences SET announced_review_id = %s, announced_version = %s
+                WHERE id = ANY(%s) AND announced_review_id IS NULL
+                """,
+                (review_id, version, list(matches.values())),
+            )
+            return frozenset(matches)
+
+    async def grouped_by(
+        self, review_id: UUID, version: int, editor: UUID | None
+    ) -> list[GroupedFinding]:
+        async with await AsyncConnection.connect(self._database_url, connect_timeout=5) as conn:
+            cursor = await conn.execute(
+                f"""
+                SELECT g.finding_ref, p.id, p.category, p.place, p.dismissed, p.total,
+                    (p.announced_review_id, p.announced_version)
+                        IS NOT DISTINCT FROM (g.review_id, g.version)
+                {_GROUPED} AND g.review_id = %s AND g.version = %s
+                    AND p.editor_account_id IS NOT DISTINCT FROM %s
+                ORDER BY g.finding_ref
+                """,
+                (review_id, version, editor),
+            )
+            return [GroupedFinding(*row) for row in await cursor.fetchall()]
+
+    async def grouped_refs(self, editor: UUID | None) -> dict[UUID, frozenset[str]]:
+        """Grouped findings in the current version of each of the editor's reviews."""
+        async with await AsyncConnection.connect(self._database_url, connect_timeout=5) as conn:
+            cursor = await conn.execute(
+                f"""
+                SELECT g.review_id, array_agg(g.finding_ref)
+                {_GROUPED} AND p.editor_account_id IS NOT DISTINCT FROM %s
+                    AND g.version = (SELECT current_version FROM reviews WHERE id = g.review_id)
+                GROUP BY g.review_id
                 """,
                 (editor,),
             )
-            return [Habit(HabitKey(*row[:3]), *row[3:]) for row in await cursor.fetchall()]
+            return {review: frozenset(refs) for review, refs in await cursor.fetchall()}
+
+    async def forget(self, preference_id: int, editor: UUID | None) -> bool:
+        """Switch a habit off and start its count from zero. Its findings are ungrouped."""
+        async with await AsyncConnection.connect(self._database_url, connect_timeout=5) as conn:
+            await _lock_memory(conn, editor)
+            updated = await conn.execute(
+                """
+                UPDATE editor_preferences SET active = false, dismissed = 0, total = 0,
+                    reviews = 0, forgotten_at = clock_timestamp()
+                WHERE id = %s AND editor_account_id IS NOT DISTINCT FROM %s
+                """,
+                (preference_id, editor),
+            )
+            if updated.rowcount == 0:
+                return False
+            await conn.execute(
+                "DELETE FROM grouped_findings WHERE preference_id = %s", (preference_id,)
+            )
+            return True
 
     async def dismissed_by(
         self, review_id: UUID, version: int, editor: UUID | None
@@ -170,11 +329,17 @@ class MemoryStore:
             (review_id, version, editor),
         )
 
-    async def dismissed(self, review_id: UUID, version: int) -> frozenset[str]:
-        """Dismissals by whoever owns the review, so a revision leaves those words alone."""
-        return await self._dismissed(
+    async def set_aside(self, review_id: UUID, version: int) -> frozenset[str]:
+        """Findings the review's owner dismissed or that are grouped. A revision skips both."""
+        dismissed = await self._dismissed(
             f"{_LATEST} ORDER BY finding_ref, id DESC", (review_id, version)
         )
+        async with await AsyncConnection.connect(self._database_url, connect_timeout=5) as conn:
+            cursor = await conn.execute(
+                f"SELECT g.finding_ref {_GROUPED} AND g.review_id = %s AND g.version = %s",
+                (review_id, version),
+            )
+            return dismissed | {row[0] for row in await cursor.fetchall()}
 
     async def _dismissed(self, query: LiteralString, values: tuple[object, ...]) -> frozenset[str]:
         async with await AsyncConnection.connect(self._database_url, connect_timeout=5) as conn:

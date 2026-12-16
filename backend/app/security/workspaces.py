@@ -34,6 +34,20 @@ def guest() -> bool:
     return scope is not None and not scope.admin and scope.editor_id is None
 
 
+class NoMemoryOwner(Exception):
+    """Guests and the demo admin have no editor memory."""
+
+
+def memory_owner(demo_mode: bool) -> UUID | None:
+    """The signed-in editor, or None for the single local user."""
+    if not demo_mode:
+        return None
+    scope = workspace_scope.get()
+    if scope is None or scope.admin or scope.editor_id is None:
+        raise NoMemoryOwner
+    return scope.editor_id
+
+
 def hash_token(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 

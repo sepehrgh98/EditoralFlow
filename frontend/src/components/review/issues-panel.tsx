@@ -4,15 +4,16 @@ import { ChevronDown, Copy, MessageSquare, MoreHorizontal, NotebookPen, Pencil, 
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
-import type { DismissReason, SavedResults, Verdict } from "@/app/(app)/reviews/reviews-api";
+import type { DismissReason, GroupedFinding, SavedResults, Verdict } from "@/app/(app)/reviews/reviews-api";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Textarea } from "@/components/ui/textarea";
-import type { Finding, Tone } from "@/lib/findings";
+import { habitName, type Finding, type Tone } from "@/lib/findings";
 import { paperHref } from "@/lib/library-api";
 import { cn } from "@/lib/utils";
 
 const NONE: ReadonlySet<string> = new Set();
+const NO_GROUPED: ReadonlyMap<string, GroupedFinding> = new Map();
 const DISMISS_REASONS: [DismissReason, string][] = [
   ["not_an_error", "Not an error"],
   ["house_exception", "House exception"],
@@ -60,6 +61,9 @@ export function IssuesPanel({
   dismissed = NONE,
   onDismiss,
   onUndoDismiss,
+  grouped = NO_GROUPED,
+  onRestore,
+  onForgetHabit,
   onAddToNotes,
   onAsk,
   message,
@@ -79,13 +83,21 @@ export function IssuesPanel({
   /** Present only while the editor can still decide. Claims cannot be dismissed. */
   onDismiss?: (finding: Finding, reason?: DismissReason) => void;
   onUndoDismiss?: (finding: Finding) => void;
+  /** Findings that match the editor's habits, by finding ID. */
+  grouped?: ReadonlyMap<string, GroupedFinding>;
+  onRestore?: (finding: Finding) => void;
+  /** Switch a habit off, from the note shown when it first takes effect. */
+  onForgetHabit?: (preferenceId: number) => void;
   onAddToNotes?: (text: string, finding?: Finding) => void;
   /** Open the assistant with a question about this finding. */
   onAsk?: (finding: Finding) => void;
 }) {
   const [showSupported, setShowSupported] = useState(false);
   const [showDismissed, setShowDismissed] = useState(false);
-  const open = findings.filter((finding) => finding.tone !== "supported" && !dismissed.has(finding.id));
+  const [showGrouped, setShowGrouped] = useState(false);
+  const open = findings.filter((finding) => finding.tone !== "supported" && !dismissed.has(finding.id) && !grouped.has(finding.id));
+  const groupedFindings = findings.filter((finding) => grouped.has(finding.id));
+  const newHabits = [...new Map([...grouped.values()].filter((item) => item.new).map((item) => [item.preference_id, item])).values()];
   const dismissedFindings = findings.filter((finding) => dismissed.has(finding.id));
   const supported = findings.filter((finding) => finding.tone === "supported");
 
@@ -101,6 +113,8 @@ export function IssuesPanel({
       dismissed={dismissed.has(finding.id)}
       onDismiss={finding.kind === "claim" ? undefined : onDismiss}
       onUndoDismiss={onUndoDismiss}
+      grouped={grouped.get(finding.id)}
+      onRestore={onRestore}
       onAddToNotes={onAddToNotes}
       onAsk={onAsk}
     />
@@ -131,9 +145,17 @@ export function IssuesPanel({
         </p>
       ))}
 
+      {newHabits.map((habit) => (
+        <div key={habit.preference_id} role="status" className="mx-1 mb-2 flex items-start gap-2 rounded-lg bg-muted px-3 py-2 text-[13px]">
+          <p className="flex-1">New: you usually dismiss {habitName(habit, findings)}. These are now grouped.</p>
+          {onForgetHabit && (
+            <button type="button" className="shrink-0 font-semibold underline" onClick={() => onForgetHabit(habit.preference_id)}>Undo</button>
+          )}
+        </div>
+      ))}
       {open.length === 0 && (
         <p className="px-1 py-3 text-sm text-muted-foreground">
-          {dismissedFindings.length > 0 ? "Nothing left to resolve." : "Nothing to resolve. Every check passed."}
+          {dismissedFindings.length + groupedFindings.length > 0 ? "Nothing left to resolve." : "Nothing to resolve. Every check passed."}
         </p>
       )}
       {open.map(row)}
@@ -154,6 +176,15 @@ export function IssuesPanel({
           onToggle={() => setShowSupported((value) => !value)}
         >
           {supported.map(row)}
+        </Group>
+      )}
+      {groupedFindings.length > 0 && (
+        <Group
+          label={`You usually dismiss these (${groupedFindings.length})`}
+          open={showGrouped || groupedFindings.some((finding) => finding.id === selected)}
+          onToggle={() => setShowGrouped((value) => !value)}
+        >
+          {groupedFindings.map(row)}
         </Group>
       )}
     </div>
@@ -210,6 +241,8 @@ function IssueRow({
   dismissed,
   onDismiss,
   onUndoDismiss,
+  grouped,
+  onRestore,
   onAddToNotes,
   onAsk,
 }: {
@@ -222,9 +255,12 @@ function IssueRow({
   dismissed: boolean;
   onDismiss?: (finding: Finding, reason?: DismissReason) => void;
   onUndoDismiss?: (finding: Finding) => void;
+  grouped?: GroupedFinding;
+  onRestore?: (finding: Finding) => void;
   onAddToNotes?: (text: string, finding?: Finding) => void;
   onAsk?: (finding: Finding) => void;
 }) {
+  const reason = grouped && `Based on your past decisions: dismissed ${grouped.dismissed} of ${grouped.total} times.`;
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (selected) ref.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
@@ -235,6 +271,7 @@ function IssueRow({
       <div ref={ref}>
         <button
           type="button"
+          title={reason}
           onClick={() => onSelect(finding.id)}
           className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-[13.5px] text-foreground/85 hover:bg-muted"
         >
@@ -263,7 +300,7 @@ function IssueRow({
           </span>
           {unlocated && <span className="ml-auto font-normal text-muted-foreground">Not located in the text</span>}
         </button>
-        {onDismiss && !dismissed && (
+        {onDismiss && !dismissed && !grouped && (
           <Button size="icon" variant="ghost" aria-label="Dismiss" title="Dismiss" className="-my-2 -mr-2 shrink-0" onClick={() => onDismiss(finding)}><X /></Button>
         )}
       </div>
@@ -276,6 +313,8 @@ function IssueRow({
         </p>
       )}
 
+      {reason && <p className="mt-3 rounded-lg bg-muted px-3 py-2 text-[13px]">{reason}</p>}
+
       <Actions
         finding={finding}
         override={override}
@@ -283,6 +322,8 @@ function IssueRow({
         dismissed={dismissed}
         onDismiss={onDismiss}
         onUndoDismiss={onUndoDismiss}
+        grouped={!!grouped}
+        onRestore={onRestore}
         onAddToNotes={onAddToNotes}
         onAsk={onAsk}
       />
@@ -349,6 +390,8 @@ function Actions({
   dismissed,
   onDismiss,
   onUndoDismiss,
+  grouped,
+  onRestore,
   onAddToNotes,
   onAsk,
 }: {
@@ -358,6 +401,8 @@ function Actions({
   dismissed: boolean;
   onDismiss?: (finding: Finding, reason?: DismissReason) => void;
   onUndoDismiss?: (finding: Finding) => void;
+  grouped: boolean;
+  onRestore?: (finding: Finding) => void;
   onAddToNotes?: (text: string, finding?: Finding) => void;
   onAsk?: (finding: Finding) => void;
 }) {
@@ -389,6 +434,9 @@ function Actions({
           <Button size="sm" variant="ghost" onClick={() => onOverride!(finding.claim.claim.id, null)}><Undo2 />Undo</Button>
         </>
       )}
+      {grouped && onRestore && (
+        <Button size="sm" onClick={() => onRestore(finding)}><Undo2 />Restore</Button>
+      )}
       {dismissed && onUndoDismiss && (
         <Button size="sm" onClick={() => onUndoDismiss(finding)}><Undo2 />Undo dismiss</Button>
       )}
@@ -400,12 +448,12 @@ function Actions({
           <Button size="icon" variant="ghost" aria-label="More actions"><MoreHorizontal /></Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start">
-          {onDismiss && !dismissed && DISMISS_REASONS.map(([reason, label]) => (
+          {onDismiss && !dismissed && !grouped && DISMISS_REASONS.map(([reason, label]) => (
             <DropdownMenuItem key={reason} onSelect={() => onDismiss(finding, reason)}>
               <X />Dismiss: {label}
             </DropdownMenuItem>
           ))}
-          {onAddToNotes && !dismissed && (
+          {onAddToNotes && !dismissed && !grouped && (
             <DropdownMenuItem onSelect={() => onAddToNotes(noteFor(finding), finding)}>
               <NotebookPen />Add to send-back notes
             </DropdownMenuItem>

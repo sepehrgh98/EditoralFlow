@@ -12,6 +12,20 @@ const KINDS = [
  * and a hover title, so colour is never the only signal.
  */
 export function FindingDots({ findings }: { findings: Findings }) {
+  return (
+    <span className="flex items-center gap-3">
+      <Dots findings={findings} />
+      {!!findings.grouped && (
+        <span className="text-xs text-muted-foreground" title={`${findings.grouped} you usually dismiss`}>
+          +{findings.grouped}
+          <span className="sr-only"> you usually dismiss</span>
+        </span>
+      )}
+    </span>
+  );
+}
+
+function Dots({ findings }: { findings: Findings }) {
   const shown = KINDS.filter(({ key }) => findings[key] > 0);
   if (shown.length === 0) {
     if (findings.supported === 0) return <span className="text-sm text-muted-foreground">No issues</span>;

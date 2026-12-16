@@ -15,7 +15,7 @@ class EditorSummary(BaseModel):
 
 class EditorInChief(BaseAgent[EditorSummary]):
     name = "editor_in_chief"
-    prompt_version = "1"
+    prompt_version = "2"
     output_schema = EditorSummary
     slots = ("findings",)
 

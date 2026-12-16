@@ -180,3 +180,20 @@ CREATE TABLE IF NOT EXISTS editor_preferences (
     fades_at timestamptz NOT NULL,
     UNIQUE NULLS NOT DISTINCT (editor_account_id, section, category, place)
 );
+-- forgotten_at: signals up to this moment no longer count. announced_*: where a new habit first
+-- took effect, which is where the editor is told about it.
+ALTER TABLE editor_preferences
+    ADD COLUMN IF NOT EXISTS forgotten_at timestamptz,
+    ADD COLUMN IF NOT EXISTS announced_review_id uuid,
+    ADD COLUMN IF NOT EXISTS announced_version integer;
+
+-- Findings that matched a habit when a draft version was checked.
+CREATE TABLE IF NOT EXISTS grouped_findings (
+    review_id uuid NOT NULL,
+    version integer NOT NULL,
+    finding_ref text NOT NULL,
+    preference_id bigint NOT NULL REFERENCES editor_preferences (id) ON DELETE CASCADE,
+    PRIMARY KEY (review_id, version, finding_ref),
+    FOREIGN KEY (review_id, version) REFERENCES review_versions (review_id, version) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS grouped_findings_preference_idx ON grouped_findings (preference_id);

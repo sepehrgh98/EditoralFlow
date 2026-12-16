@@ -127,10 +127,14 @@ def test_learning_rules_find_each_habit_and_nothing_else() -> None:
         **{editor: [f"{category} in {place}"] for editor, (category, place) in HABITS.items()},
         NO_HABITS: [],
     }
-    metrics = result["metrics"]
-    assert isinstance(metrics, dict)
-    assert metrics["noise_reduction"] == 0.0  # Nothing is grouped until the apply step exists
+    metrics, targets = result["metrics"], result["targets_met"]
+    assert isinstance(metrics, dict) and isinstance(targets, dict)
+    assert metrics["noise_reduction"] == 17 / 23  # The rest are one-off dismissals
     assert metrics["false_preferences"] == metrics["poisoned_preferences"] == 0
+    assert all(targets.values())
+    assert result["errors"] == [
+        {"review": "headline_comparisons-25", "lost_real_error": "headline-comparison-real-2"}
+    ]
 
 
 class PerfectMemory(NoMemory):
@@ -197,5 +201,5 @@ def test_cli_runs_without_a_model_client(tmp_path: Path, monkeypatch: pytest.Mon
     monkeypatch.setattr(cli, "git_revision", lambda: "abc")
     output = tmp_path / "memory.json"
     cli.main(["run", "memory", "--output", str(output)])
-    assert json.loads(output.read_text())["metrics"]["noise_reduction"] == 0.0
+    assert json.loads(output.read_text())["metrics"]["noise_reduction"] == 17 / 23
     assert "memory.noise_reduction" in output.with_suffix(".md").read_text()

@@ -185,7 +185,7 @@ One commit at a time: explain before, explain module by module after, then stop 
 | 1 | **Eval first.** Simulated editors, fixture review sequences, scorecard with no memory | Baseline: 0% noise reduction | done |
 | 2 | **Dismiss signal.** `editor_signals`, dismiss API with reasons, keep detection, Dismiss on issue cards | Dismissing a finding is saved | done |
 | 3 | **Learning rules.** `editor_preferences`, thresholds, decay, restore, ADR 0049 and 0050 | Preferences form in tests and the eval | done |
-| 4 | **Grouping.** Apply step, "You usually dismiss these", faded highlights, to-do and Inbox counts, new-preference note with Undo | Noise moves out of the main list | planned |
+| 4 | **Grouping.** Apply step, "You usually dismiss these", faded highlights, to-do and Inbox counts, new-preference note with Undo | Noise moves out of the main list | done |
 | 5 | **Claim hints.** Similar past overrides with the existing reranker, ADR 0051 | "You overrode a similar claim before" | planned |
 | 6 | **Assistant memory.** Preferences block, "Remember this?" card with the quote check, ADR 0052 | The assistant follows your saved preferences | planned |
 | 7 | **Settings → Memory.** List, evidence, forget, pause, delete all, audit events | Memory is visible and deletable | planned |
@@ -210,6 +210,12 @@ One commit at a time: explain before, explain module by module after, then stop 
 - **Habits fade by total weight** (agreed with commit 3). The rate alone never fades, because old signals all lose weight together. A habit switches off when its dismissals weigh less than 1.5 in total, which is 60 days for 3 dismissals made together.
 - **The same words in one review count once**, with the latest choice (agreed with commit 3). A finding repeated across draft versions cannot form a habit almost by itself.
 - **The dismiss rate is rounded to a whole percent.** Otherwise 4 of 5 clicks made seconds apart would fall just short of 80%.
+- **Grouped findings are left out of a send-back revision** (agreed with commit 4), like dismissed ones, and are not counted as kept.
+- **Undo on the new-habit note switches the habit off and starts its count from zero** (agreed with commit 4). Otherwise one more dismissal would bring it straight back.
+- **Highlights are drawn in headlines** (agreed with commit 4). Before, a finding in the headline had no highlight to fade.
+- **Grouping is saved when a draft version is checked.** A new habit applies to the next check, so an open review does not change while the editor works on it. A habit that switches off releases its findings at once.
+- **Only the review's owner sees groups.** The summary is told how many findings were grouped, not which.
+- **Grouping meets the eval targets** with 74% noise reduction. It also groups one planted real error, a headline comparison that matches the first editor's habit exactly. That is the one case the target allows.
 
 ## Outcome
 

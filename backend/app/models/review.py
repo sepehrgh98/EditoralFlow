@@ -65,6 +65,8 @@ class EditorialCounts(BaseModel):
     contradicted_claims: int | None
     claims_needing_review: int | None
     style_violations: int | None
+    # Style and grammar findings the editor usually dismisses, left out of the items
+    grouped_findings: int = Field(default=0, exclude_if=lambda count: count == 0)
 
 
 class ClaimTask(BaseModel):

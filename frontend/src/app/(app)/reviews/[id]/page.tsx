@@ -18,17 +18,16 @@ import { StatusBadge } from "@/components/reviews/status-badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { collectFindings, locate, type Finding } from "@/lib/findings";
+import { collectFindings, locateDraft, type Finding } from "@/lib/findings";
 import { fullTime } from "@/lib/time";
-import { deriveTitle, splitHeadline } from "@/lib/title";
+import { deriveTitle } from "@/lib/title";
 
 import {
-  fetchWorkspaceSession, jsonPost, reviewRequest, type Action, type Dismissals, type DismissReason, type Override, type ReviewDetail,
+  apiRequest, fetchWorkspaceSession, jsonPost, reviewRequest, type Action, type DismissReason, type FindingMemory, type Override, type ReviewDetail,
   type WorkspaceSession,
 } from "../reviews-api";
 
 const reviewStages = ["grammar", "style", "fact_check"] as const;
-const NO_DISMISSALS: ReadonlySet<string> = new Set();
 const activeStatuses = new Set(["queued", "running", "revising"]);
 const TONE_PHRASE = { supported: "marked supported", contradicted: "marked contradicted", review: "flagged for review" };
 
@@ -61,8 +60,9 @@ export default function SavedReviewPage() {
     map: {},
   });
 
-  // Dismissals also belong to one draft version, and are saved as soon as they are made.
-  const [dismissState, setDismissState] = useState({ key: "", available: false, refs: new Set<string>() });
+  // What editor memory says about one draft version. Changes are saved as soon as they are made.
+  const [memoryState, setMemoryState] = useState<{ key: string; memory: FindingMemory } | null>(null);
+  const [memoryRefresh, setMemoryRefresh] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -94,7 +94,7 @@ export default function SavedReviewPage() {
   const findings = useMemo(() => collectFindings(job?.results), [job?.results]);
   const shownFindings = isCurrent ? findings : [];
   const unlocated = useMemo(
-    () => new Set(viewed ? locate(splitHeadline(viewed.text).body, findings).unlocated.map((finding) => finding.id) : []),
+    () => new Set(viewed ? locateDraft(viewed.text, findings).unlocated.map((finding) => finding.id) : []),
     [viewed, findings],
   );
   const overrides = job && overrideState.version === job.current_version ? overrideState.map : {};
@@ -109,42 +109,56 @@ export default function SavedReviewPage() {
   useEffect(() => {
     if (!notesKey || !hasResults) return;
     const controller = new AbortController();
-    reviewRequest<Dismissals>(`/${id}/findings/dismissed`, { signal: controller.signal })
-      .then((value) => {
-        if (controller.signal.aborted) return;
-        setDismissState({ key: notesKey, available: value.available, refs: new Set(value.dismissed) });
+    reviewRequest<FindingMemory>(`/${id}/findings/memory`, { signal: controller.signal })
+      .then((memory) => {
+        if (!controller.signal.aborted) setMemoryState({ key: notesKey, memory });
       })
-      // Without this list the review still works; only dismissing is unavailable.
+      // Without this the review still works; every finding stays in the main list.
       .catch(() => {});
     return () => controller.abort();
-  }, [id, notesKey, hasResults, refresh]);
-  const dismissalsLoaded = dismissState.key === notesKey && dismissState.available;
-  const dismissed = dismissalsLoaded ? dismissState.refs : NO_DISMISSALS;
-  const canDismiss = waiting && dismissalsLoaded;
+  }, [id, notesKey, hasResults, refresh, memoryRefresh]);
+  const memory = memoryState?.key === notesKey && memoryState.memory.available ? memoryState.memory : null;
+  const dismissed = useMemo(() => new Set(memory?.dismissed), [memory]);
+  const grouped = useMemo(() => new Map(memory?.grouped.map((item) => [item.ref, item])), [memory]);
+  const setAside = useMemo(() => new Set([...dismissed, ...grouped.keys()]), [dismissed, grouped]);
+  const canDismiss = waiting && !!memory;
+
+  /** Save one change to memory, then read the result back: it can affect other findings too. */
+  async function changeMemory(change: () => Promise<unknown>): Promise<boolean> {
+    try {
+      await change();
+    } catch (error) {
+      toast.error((error as Error).message);
+      setRefresh((n) => n + 1);
+      return false;
+    }
+    setMemoryRefresh((n) => n + 1);
+    return true;
+  }
 
   async function setDismissed(finding: Finding, value: boolean, reason?: DismissReason) {
     if (!job) return;
     const path = `/${job.id}/findings/${finding.id}/dismiss`;
-    try {
-      await reviewRequest(
+    const saved = await changeMemory(() =>
+      reviewRequest(
         value ? path : `${path}?version=${job.current_version}`,
         value ? jsonPost({ version: job.current_version, reason }) : { method: "DELETE" },
-      );
-    } catch (error) {
-      toast.error((error as Error).message);
-      setRefresh((n) => n + 1);
-      return;
-    }
-    setDismissState((current) => {
-      if (current.key !== notesKey) return current;
-      const refs = new Set(current.refs);
-      if (value) refs.add(finding.id);
-      else refs.delete(finding.id);
-      return { ...current, refs };
-    });
-    if (value) {
+      ),
+    );
+    if (saved && value) {
       setSelected(null);
       toast("Finding dismissed", { action: { label: "Undo", onClick: () => void setDismissed(finding, false) } });
+    }
+  }
+
+  function restore(finding: Finding) {
+    if (!job) return;
+    void changeMemory(() => reviewRequest(`/${job.id}/findings/${finding.id}/restore`, jsonPost({ version: job.current_version })));
+  }
+
+  async function forgetHabit(preferenceId: number) {
+    if (await changeMemory(() => apiRequest(`/memory/preferences/${preferenceId}`, { method: "DELETE" }))) {
+      toast("These findings are back in the main list");
     }
   }
   const canSendBack = waiting && !!job && job.current_version <= MAX_SEND_BACK_VERSION;
@@ -183,7 +197,7 @@ export default function SavedReviewPage() {
       const target = event.target as HTMLElement;
       if (event.metaKey || event.ctrlKey || event.altKey || target.closest("input, textarea, select, [contenteditable]")) return;
       if (event.key !== "j" && event.key !== "k") return;
-      const steps = shownFindings.filter((finding) => !dismissed.has(finding.id));
+      const steps = shownFindings.filter((finding) => !setAside.has(finding.id));
       if (steps.length === 0) return;
       event.preventDefault();
       const index = steps.findIndex((finding) => finding.id === selected);
@@ -278,7 +292,7 @@ export default function SavedReviewPage() {
             <ArticleView
               text={viewed.text}
               findings={shownFindings}
-              dismissed={dismissed}
+              faded={setAside}
               selected={selected}
               onSelect={select}
               note={
@@ -347,6 +361,9 @@ export default function SavedReviewPage() {
                   dismissed={dismissed}
                   onDismiss={canDismiss ? (finding, reason) => void setDismissed(finding, true, reason) : undefined}
                   onUndoDismiss={canDismiss ? (finding) => void setDismissed(finding, false) : undefined}
+                  grouped={grouped}
+                  onRestore={canDismiss ? restore : undefined}
+                  onForgetHabit={(preferenceId) => void forgetHabit(preferenceId)}
                   onAddToNotes={canSendBack ? addToNotes : undefined}
                   onAsk={ask}
                 />

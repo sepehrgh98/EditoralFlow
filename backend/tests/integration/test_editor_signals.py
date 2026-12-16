@@ -74,7 +74,11 @@ async def test_dismiss_undo_keep_and_send_back(database_url: str, tmp_path: Path
         dismiss = f"{base}/grammar:0/dismiss"
         await wait_for_editor(client, review_id, 1)
 
-        assert client.get(f"{base}/dismissed").json() == {"available": True, "dismissed": []}
+        assert client.get(f"{base}/memory").json() == {
+            "available": True,
+            "dismissed": [],
+            "grouped": [],
+        }
         assert client.post(dismiss, json={"version": 2}).status_code == 409
         assert client.post(dismiss, json={"version": 1, "reason": "x"}).status_code == 422
         assert client.post(dismiss, json={"version": 1, "quote": "x"}).status_code == 422
@@ -86,7 +90,7 @@ async def test_dismiss_undo_keep_and_send_back(database_url: str, tmp_path: Path
         for _ in range(2):  # A repeated click is saved once
             assert client.post(dismiss, json=body).status_code == 204
         assert client.delete(dismiss, params={"version": 1}).status_code == 204
-        assert client.get(f"{base}/dismissed").json()["dismissed"] == []
+        assert client.get(f"{base}/memory").json()["dismissed"] == []
 
         # With every finding dismissed there is nothing to revise.
         decision = f"/reviews/{review_id}/decision"
@@ -103,7 +107,7 @@ async def test_dismiss_undo_keep_and_send_back(database_url: str, tmp_path: Path
         detail = client.get(f"/reviews/{review_id}").json()
         assert detail["version"]["text"] == "The tests was late. The report was short."
         # Dismissals belong to one draft version.
-        assert client.get(f"{base}/dismissed").json()["dismissed"] == []
+        assert client.get(f"{base}/memory").json()["dismissed"] == []
         assert client.post(f"{base}/grammar:0/keep", json={"version": 2}).status_code == 204
         assert client.post(f"{base}/grammar:0/restore", json={"version": 2}).status_code == 204
 
@@ -141,19 +145,19 @@ async def test_demo_signals_belong_to_signed_in_editors_only(database_url: str) 
 
         sample = client.get("/reviews").json()[0]["id"]
         base = f"/reviews/{sample}/findings"
-        unavailable = {"available": False, "dismissed": []}
-        assert client.get(f"{base}/dismissed").json() == unavailable
+        unavailable = {"available": False, "dismissed": [], "grouped": []}
+        assert client.get(f"{base}/memory").json() == unavailable
         assert client.post(f"{base}/style:0/dismiss", json={"version": 1}).status_code == 403
 
         login = {"email": "first@example.test", "password": password}
         assert client.post("/editor/login", json=login).is_success
-        assert client.get(f"{base}/dismissed").status_code == 404  # Another workspace
+        assert client.get(f"{base}/memory").status_code == 404  # Another workspace
         assert client.post(f"{base}/style:0/dismiss", json={"version": 1}).status_code == 404
         created = client.post("/reviews", json={"article": DRAFT}).json()["id"]
-        assert client.get(f"/reviews/{created}/findings/dismissed").json()["available"] is True
+        assert client.get(f"/reviews/{created}/findings/memory").json()["available"] is True
 
         assert client.post("/workspace/admin", json={"password": "test administrator"}).is_success
-        assert client.get(f"/reviews/{created}/findings/dismissed").json() == unavailable
+        assert client.get(f"/reviews/{created}/findings/memory").json() == unavailable
         assert client.post(f"{base}/style:0/dismiss", json={"version": 1}).status_code == 403
     assert await signals(database_url) == []
 

@@ -1,5 +1,5 @@
 import asyncio
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from pathlib import Path
 from uuid import UUID, uuid4
 
@@ -235,8 +235,13 @@ async def test_restart_reuses_revision_saved_before_checkpoint(
     config: RunnableConfig = {"configurable": {"thread_id": str(job.id)}}
 
     class InterruptAfterSave:
-        async def dismissed_findings(self, review_id: UUID, version: int) -> frozenset[str]:
-            return await repository.dismissed_findings(review_id, version)
+        async def group_findings(
+            self, review_id: UUID, version: int, findings: Collection[ReviewFinding]
+        ) -> frozenset[str]:
+            return await repository.group_findings(review_id, version, findings)
+
+        async def set_aside_findings(self, review_id: UUID, version: int) -> frozenset[str]:
+            return await repository.set_aside_findings(review_id, version)
 
         async def save_revision(
             self,

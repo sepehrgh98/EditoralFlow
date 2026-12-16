@@ -120,13 +120,16 @@ def kept_by_revision(
     draft: str,
     revised: str,
     results: EditorialReviewResponse | ReviewResponse,
-    dismissed: Collection[str],
+    set_aside: Collection[str],
 ) -> list[ReviewFinding]:
-    """Findings the editor sent back and whose flagged words then changed."""
+    """Findings the editor sent back and whose flagged words then changed.
+
+    Dismissed and grouped findings are set aside: they were not sent back.
+    """
     return [
         finding
         for ref, finding in review_findings(draft, results).items()
-        if ref not in dismissed
+        if ref not in set_aside
         and finding.quote.strip()
         and revised.count(finding.quote) < draft.count(finding.quote)
     ]

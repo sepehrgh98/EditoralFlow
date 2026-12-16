@@ -1,5 +1,5 @@
 import asyncio
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import asdict
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
@@ -91,8 +91,16 @@ class JobRepository(MemoryRepository):
         self.decisions.setdefault(review_id, []).append(saved)
         return saved
 
-    async def dismissed_findings(self, review_id: UUID, version: int) -> frozenset[str]:
+    async def group_findings(
+        self, review_id: UUID, version: int, findings: Collection[ReviewFinding]
+    ) -> frozenset[str]:
         return frozenset()
+
+    async def set_aside_findings(self, review_id: UUID, version: int) -> frozenset[str]:
+        return frozenset()
+
+    async def grouped_refs(self) -> dict[UUID, frozenset[str]]:
+        return {}
 
     async def save_revision(
         self,

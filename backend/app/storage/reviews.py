@@ -1,6 +1,6 @@
 """Postgres storage for durable review jobs and draft versions."""
 
-from collections.abc import AsyncIterator, Callable, Sequence
+from collections.abc import AsyncIterator, Callable, Collection, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -22,7 +22,13 @@ from app.models.editor_decision import (
 )
 from app.models.progress import ReviewProgress
 from app.security.audit import AuditRepository, append_event
-from app.security.workspaces import restricted, workspace_id, workspace_scope
+from app.security.workspaces import (
+    NoMemoryOwner,
+    memory_owner,
+    restricted,
+    workspace_id,
+    workspace_scope,
+)
 from app.storage.memory import MemoryStore, append_signal
 
 _SCHEMA_PATHS = (
@@ -446,8 +452,20 @@ class ReviewRepository:
             )
             return await cursor.fetchall()
 
-    async def dismissed_findings(self, review_id: UUID, version: int) -> frozenset[str]:
-        return await self.memory.dismissed(review_id, version)
+    async def group_findings(
+        self, review_id: UUID, version: int, findings: Collection[ReviewFinding]
+    ) -> frozenset[str]:
+        return await self.memory.group(review_id, version, findings, demo_mode=self._demo_mode)
+
+    async def set_aside_findings(self, review_id: UUID, version: int) -> frozenset[str]:
+        return await self.memory.set_aside(review_id, version)
+
+    async def grouped_refs(self) -> dict[UUID, frozenset[str]]:
+        """What the current editor's habits grouped, by review. Nobody else sees it."""
+        try:
+            return await self.memory.grouped_refs(memory_owner(self._demo_mode))
+        except NoMemoryOwner:
+            return {}
 
     async def save_revision(
         self,

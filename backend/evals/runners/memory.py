@@ -4,6 +4,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Literal, Protocol
 
+from app.memory.apply import match_habits
 from app.memory.findings import review_findings
 from app.memory.learn import Signal as LearnedSignal
 from app.memory.learn import active_habits, habit_key
@@ -59,7 +60,7 @@ class NoMemory:
 
 
 class LearnedMemory(NoMemory):
-    """The app's own learning rules. Grouping is not built yet, so every item stays in place."""
+    """The app's own learning and grouping rules, without its database."""
 
     def __init__(self) -> None:
         self._signals: list[LearnedSignal] = []
@@ -78,6 +79,12 @@ class LearnedMemory(NoMemory):
             return []
         habits = active_habits(self._signals, self._signals[-1].at)
         return [Preference("learned", f"{h.key.category} in {h.key.place}") for h in habits]
+
+    def arrange(self, review: ReviewInput) -> Arrangement:
+        found = review_findings(review.draft, review.results)
+        habits = active_habits(self._signals, review.at)
+        grouped = frozenset(match_habits(found.values(), habits))
+        return Arrangement(main=item_keys(review) - grouped, grouped=grouped)
 
 
 def evaluate_memory(

@@ -10,8 +10,8 @@ from app.api.deps import get_editorial_graph, get_review_repository, get_setting
 from app.core.config import Settings
 from app.memory.findings import ReviewFinding, review_findings
 from app.memory.learn import SignalAction
-from app.security.workspaces import workspace_scope
-from app.storage.memory import DismissReason
+from app.security.workspaces import NoMemoryOwner, memory_owner
+from app.storage.memory import DismissReason, GroupedFinding
 from app.storage.reviews import ReviewRepository
 from app.workflows.review_graph import ReviewGraph
 
@@ -21,20 +21,6 @@ type Config = Annotated[Settings, Depends(get_settings_from_app)]
 type Repository = Annotated[ReviewRepository, Depends(get_review_repository)]
 type Graph = Annotated[ReviewGraph, Depends(get_editorial_graph)]
 type Ref = Annotated[str, Path(pattern=r"^(style|grammar):\d{1,4}$")]
-
-
-class NoMemoryOwner(Exception):
-    """Guests and the demo admin have no editor memory."""
-
-
-def memory_owner(settings: Settings) -> UUID | None:
-    """The signed-in editor, or None for the single local user."""
-    if not settings.demo_mode:
-        return None
-    scope = workspace_scope.get()
-    if scope is None or scope.admin or scope.editor_id is None:
-        raise NoMemoryOwner
-    return scope.editor_id
 
 
 class DismissRequest(BaseModel):
@@ -50,23 +36,27 @@ class VersionRequest(BaseModel):
     version: int = Field(gt=0)
 
 
-class Dismissals(BaseModel):
+class FindingMemory(BaseModel):
     available: bool  # False for guests and the demo admin
-    dismissed: list[str]
+    dismissed: list[str] = Field(default_factory=list)
+    grouped: list[GroupedFinding] = Field(default_factory=list)
 
 
-@router.get("/dismissed")
-async def list_dismissed(review_id: UUID, settings: Config, repository: Repository) -> Dismissals:
-    """The current editor's dismissed findings in the current draft version."""
+@router.get("/memory")
+async def finding_memory(
+    review_id: UUID, settings: Config, repository: Repository
+) -> FindingMemory:
+    """What the current editor dismissed, and what their habits grouped, in the current draft."""
     job = await repository.get_review(review_id)
     if job is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Review not found.")
     try:
-        editor = memory_owner(settings)
+        editor = memory_owner(settings.demo_mode)
     except NoMemoryOwner:
-        return Dismissals(available=False, dismissed=[])
-    refs = await repository.memory.dismissed_by(review_id, job.current_version, editor)
-    return Dismissals(available=True, dismissed=sorted(refs))
+        return FindingMemory(available=False)
+    dismissed = await repository.memory.dismissed_by(review_id, job.current_version, editor)
+    grouped = await repository.memory.grouped_by(review_id, job.current_version, editor)
+    return FindingMemory(available=True, dismissed=sorted(dismissed), grouped=grouped)
 
 
 @router.post("/{ref}/dismiss", status_code=status.HTTP_204_NO_CONTENT)
@@ -132,7 +122,7 @@ async def _record(
     reason: DismissReason | None = None,
 ) -> None:
     try:
-        editor = memory_owner(settings)
+        editor = memory_owner(settings.demo_mode)
     except NoMemoryOwner as exc:
         raise HTTPException(
             status.HTTP_403_FORBIDDEN, detail="Sign in as an editor to dismiss findings."

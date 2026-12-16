@@ -120,11 +120,11 @@ async def submit_editor_decision(
         response = snapshot.values.get("response")
         versions = await repository.list_versions(review_id)
         draft = next((item for item in versions if item.version == job.current_version), None)
-        dismissed = await repository.dismissed_findings(review_id, job.current_version)
+        set_aside = await repository.set_aside_findings(review_id, job.current_version)
         if (
             draft is None
             or response is None
-            or not revision_targets(draft.text, response, dismissed)
+            or not revision_targets(draft.text, response, set_aside)
         ):
             raise HTTPException(
                 status.HTTP_422_UNPROCESSABLE_CONTENT,

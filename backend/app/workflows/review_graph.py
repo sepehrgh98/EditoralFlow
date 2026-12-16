@@ -20,7 +20,7 @@ from app.agents.style_guide import StyleGuideAgent
 from app.core.tracing import graph_tracing
 from app.llm.base import LLMClient, Usage
 from app.llm.context import call_context, llm_call_context
-from app.memory.findings import kept_by_revision
+from app.memory.findings import kept_by_revision, review_findings
 from app.models.review import EditorialReviewResponse, ReviewResponse
 from app.security.audit import AuditRepository
 from app.security.injection_detector import InjectionDetector
@@ -154,6 +154,27 @@ def build_review_graph(
             result = await editor.summarize(brief, state["failed_sections"])
             return {"editorial_summary": result.content.summary, "usage": [result.usage]}
 
+        async def group_findings(state: ReviewState) -> ReviewUpdate:
+            """Set aside findings that match the owner's habits. No model is involved."""
+            review_id = llm_call_context.get().review_id
+            if revision_store is None or review_id is None:
+                return {"grouped_findings": []}
+            results = EditorialReviewResponse(
+                grammar_result=state.get("grammar_result"),
+                style_result=state.get("style_guide_result") or state.get("style_result"),
+            )
+            found = review_findings(state.get("original_draft", state["article"]), results)
+            try:
+                grouped = await revision_store.group_findings(
+                    review_id, state.get("review_version", 1), found.values()
+                )
+            except Exception:
+                # Memory is a convenience. Without it the editor sees every finding.
+                logger.exception("Could not apply editor memory to review %s", review_id)
+                grouped = ()
+            return {"grouped_findings": sorted(grouped)}
+
+        graph.add_node("group_findings", group_findings)
         graph.add_node("editorial_brief", build_editorial_brief)
         graph.add_node(
             "editor_in_chief",
@@ -196,7 +217,8 @@ def build_review_graph(
     for branch in branches:
         graph.add_edge("prepare_draft", branch)
     if editorial:
-        graph.add_edge(branches, "editorial_brief")
+        graph.add_edge(branches, "group_findings")
+        graph.add_edge("group_findings", "editorial_brief")
         graph.add_edge("editorial_brief", "editor_in_chief")
         graph.add_edge("editor_in_chief", "merge_results")
     else:
@@ -204,11 +226,11 @@ def build_review_graph(
     if editorial:
         reviser = ReviseAgent(llm)
 
-        async def dismissed_findings(state: ReviewState, config: RunnableConfig) -> Collection[str]:
+        async def set_aside_findings(state: ReviewState, config: RunnableConfig) -> Collection[str]:
             thread_id = config.get("configurable", {}).get("thread_id")
             if revision_store is None or not isinstance(thread_id, str):
                 return ()
-            return await revision_store.dismissed_findings(
+            return await revision_store.set_aside_findings(
                 UUID(thread_id), state.get("review_version", 1)
             )
 
@@ -216,7 +238,7 @@ def build_review_graph(
             draft = state.get("original_draft", state["article"])
             notes = state.get("revision_notes")
             targets = revision_targets(
-                draft, state["response"], await dismissed_findings(state, config)
+                draft, state["response"], await set_aside_findings(state, config)
             )
             if notes is None or not targets:
                 raise ValueError("Revision requires editor notes and flagged draft sentences.")
@@ -239,7 +261,7 @@ def build_review_graph(
                 state.get("original_draft", state["article"]),
                 text,
                 state["response"],
-                await dismissed_findings(state, config),
+                await set_aside_findings(state, config),
             )
             await revision_store.save_revision(review_id, version, text, kept)
             return {
@@ -252,6 +274,7 @@ def build_review_graph(
                 "fact_check_result": None,
                 "editorial_brief": None,
                 "editorial_summary": None,
+                "grouped_findings": [],
                 "decision_status": None,
                 "revision_notes": None,
                 "revised_draft": None,

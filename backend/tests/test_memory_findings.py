@@ -6,8 +6,18 @@ from app.memory.findings import (
     kept_by_revision,
     review_findings,
 )
-from app.models.review import AgentResult, EditorialReviewResponse, Issue
+from app.models.review import (
+    AgentResult,
+    EditorialReviewResponse,
+    Issue,
+    StyleGuideIssue,
+    StyleGuideResult,
+    StyleRuleCitation,
+    StyleTask,
+)
+from app.workflows.editorial_brief import build_editorial_brief
 from app.workflows.review_revisions import revision_targets
+from app.workflows.state import ReviewState
 from evals.memory_fixtures import load_memory_cases
 
 
@@ -64,3 +74,22 @@ def test_revision_skips_dismissed_findings_and_reports_changed_ones_as_kept() ->
     revised = draft.replace("report were", "report was")
     assert [item.ref for item in kept_by_revision(draft, revised, results, ())] == ["grammar:1"]
     assert kept_by_revision(draft, revised, results, {"grammar:1"}) == []
+
+
+def test_brief_leaves_out_grouped_findings_but_counts_them() -> None:
+    rule = StyleRuleCitation(rule_id="STYLE-002", title="Use percent", text="Write percent.")
+    issues = [
+        StyleGuideIssue(**issue(text, "percent", "style").model_dump(), rule=rule)
+        for text in ("25%", "40%")
+    ]
+    state: ReviewState = {
+        "article": "25% and 40%",
+        "style_guide_result": StyleGuideResult(score=80, issues=issues, summary="Two."),
+        "grouped_findings": ["grammar:0", "style:0"],
+    }  # type: ignore[typeddict-item]
+    brief = build_editorial_brief(state).get("editorial_brief")
+    assert brief is not None
+    assert brief.counts.style_violations == 1
+    assert brief.counts.grouped_findings == 2
+    [task] = brief.items
+    assert isinstance(task, StyleTask) and task.issue_index == 1
