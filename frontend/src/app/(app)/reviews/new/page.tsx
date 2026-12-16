@@ -2,7 +2,7 @@
 
 import { Sparkles } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useState, type FormEvent } from "react";
+import { Suspense, useRef, useState, type FormEvent } from "react";
 
 import { ErrorMessage } from "@/components/app-shell/error-message";
 import { Button } from "@/components/ui/button";
@@ -10,6 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { SAMPLE_DRAFT } from "@/lib/sample-draft";
 
 import { jsonPost, reviewRequest } from "../reviews-api";
+import { ConnectorImport } from "./connector-import";
 
 export default function NewReviewPage() {
   return (
@@ -28,24 +29,39 @@ function NewReview() {
   const [error, setError] = useState("");
   const words = article.trim().split(/\s+/).filter(Boolean).length;
 
+  const inFlight = useRef(false);
+
+  async function createReview(draft: string) {
+    if (!draft.trim() || inFlight.current) return;
+    inFlight.current = true;
+    setSubmitting(true);
+    try {
+      const job = await reviewRequest<{ id: string }>("", jsonPost({ article: draft }));
+      router.push(`/reviews/${job.id}`);
+    } catch (error) {
+      inFlight.current = false;
+      setSubmitting(false);
+      throw error;
+    }
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!article.trim() || submitting) return;
-    setSubmitting(true);
     setError("");
     try {
-      const job = await reviewRequest<{ id: string }>("", jsonPost({ article }));
-      router.push(`/reviews/${job.id}`);
-    } catch (err) {
-      setError((err as Error).message);
-      setSubmitting(false);
+      await createReview(article);
+    } catch (error) {
+      setError((error as Error).message);
     }
   }
 
   return (
     <main className="mx-auto w-full max-w-3xl px-10 py-10">
       <h1 className="text-2xl font-semibold tracking-tight">New review</h1>
-      <p className="mt-1.5 text-muted-foreground">Paste a draft. Its claims, grammar and house style are checked.</p>
+      <p className="mt-1.5 text-muted-foreground">Add a draft to check its claims, grammar, and house style.</p>
+      <div className="mt-4">
+        <ConnectorImport submitting={submitting} onConfirm={createReview} />
+      </div>
       <form onSubmit={submit} className="mt-6 flex flex-col gap-3">
         <label htmlFor="draft" className="sr-only">Draft</label>
         <Textarea

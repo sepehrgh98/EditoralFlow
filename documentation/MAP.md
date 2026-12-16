@@ -2,7 +2,7 @@
 title: Documentation map
 summary: Start here. Index of all EditoralFlow documentation for humans and AI agents, plus the rules for keeping it current.
 status: current
-updated: 2026-12-08
+updated: 2026-12-15
 ---
 
 # Documentation map
@@ -13,7 +13,7 @@ Start here. Every documentation file is listed below with what it answers. Files
 
 | File | Answers | Status |
 | --- | --- | --- |
-| [mcp-client-setup.md](mcp-client-setup.md) | How do I connect Claude Code or Claude Desktop and check a cited verdict? | guide |
+| [mcp-client-setup.md](mcp-client-setup.md) | How do I connect Claude Code or Claude Desktop, check a cited verdict, connect GitHub, or run the Phase 8 fixture? | guide |
 | [Project README](../README.md) | What does EditoralFlow do today, how do I run it, and what do the benchmarks show? | current |
 | [product/vision.md](product/vision.md) | What is EditoralFlow, who is it for, what are the principles? | agreed |
 | [product/roadmap.md](product/roadmap.md) | What gets built in which phase, and when is a phase done? Includes the answer-quality follow-ups from the Phase 6.5 live test the remaining phases: 8 Connectors (EditoralFlow as an MCP client), 9 Editor memory, 10 Measure, and 11 Write-up as the last. | agreed |
@@ -21,6 +21,8 @@ Start here. Every documentation file is listed below with what it answers. Files
 | [architecture/target-architecture.md](architecture/target-architecture.md) | What will the finished system look like, and with which stack? | agreed |
 | [architecture/current-state.md](architecture/current-state.md) | How do draft review, fact-checking, evaluation, and saved editorial review jobs work today? Includes the Inbox home screen, Quick check, the Library, Settings → Integrations, the shared tools and MCP transports, saved-review assistant citations, and the Postgres call ledger, metrics API and dashboard. | current |
 | [House style guide](../backend/app/data/house_style.json) | Which numbered writing rules does Style check in saved reviews? | current |
+| [Connected connector scorecard](../backend/evals/connectors_phase8.json) | How did the assistant score with connected fixture tools enabled? | current |
+| [Connector baseline scorecard](../backend/evals/connectors_baseline.json) | How did the saved-review assistant score before connected-app tools were available? | current |
 | [decisions/](decisions/) | Why was each significant choice made? (ADRs, numbered) | ongoing |
 | [phases/](phases/) | Detailed design and outcome of each phase | ongoing |
 
@@ -68,6 +70,11 @@ Start here. Every documentation file is listed below with what it answers. Files
 | [0038](decisions/0038-model-call-ledger-and-dashboard.md) | Record model usage in a Postgres ledger | accepted |
 | [0039](decisions/0039-exact-caches-and-verification-routing.md) | Use exact caches and keep routing opt-in | accepted |
 | [0043](decisions/0043-invite-only-editor-accounts.md) | Invite-only editor accounts | accepted |
+| [0044](decisions/0044-mcp-client-and-editor-owned-connections.md) | MCP client and editor-owned connections | accepted |
+| [0045](decisions/0045-outside-tool-classification-and-fingerprints.md) | Outside tools start off, switching on a lookup tool confirms read access, and changed tools switch off | accepted |
+| [0046](decisions/0046-editor-approved-connector-actions.md) | Editor-approved connector actions | accepted |
+| [0047](decisions/0047-outside-content-is-not-fact-check-evidence.md) | Outside content informs assistant answers separately from paper evidence | accepted |
+| [0048](decisions/0048-github-read-only-oauth.md) | Registered GitHub App, not an OAuth app, for public read-only lookups | accepted |
 
 ### Phases
 
@@ -84,6 +91,7 @@ Start here. Every documentation file is listed below with what it answers. Files
 | 6.5 Product UI and UX | [phase-6.5-product-ux.md](phases/phase-6.5-product-ux.md) | done on `phase-6.5` |
 | 6.6 Answer quality | [phase-6.6-answer-quality.md](phases/phase-6.6-answer-quality.md) | implemented on `phase-6.6`, SciFact dev-100 deferred, hosted eval blocked |
 | 7 Production hardening (7a service, 7b public) | [phase-7-production-hardening.md](phases/phase-7-production-hardening.md) | 7a merged, 7b draft-instruction protections, telemetry masking, audit log, demo workspaces, admin sign-in with Dashboard redirect, usage controls and invite-only editor accounts, private editor workspaces, and one sign-in page with My Dashboard on `phase-7b`; readable audit trail (E4) complete, admin editor activity and review ownership (E5) implemented, public deployment deferred |
+| 8 Connectors | [phase-8-connectors.md](phases/phase-8-connectors.md) | Connector workflows, Notion import formatting, live smoke test, and local scorecard recorded on `phase-8` |
 
 ## Status values
 

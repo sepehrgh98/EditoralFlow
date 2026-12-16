@@ -5,6 +5,7 @@ from datetime import datetime
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.llm.base import Usage
+from app.models.connector_actions import ProposalCard, ProposalDraft
 from app.models.fact_check import Citation
 
 
@@ -21,6 +22,16 @@ class AssistantQuestion(BaseModel):
         return question
 
 
+class OutsideSource(BaseModel):
+    app: str
+    title: str
+    url: str
+
+
+class OutsideReference(OutsideSource):
+    label: str
+
+
 class AssistantAnswer(BaseModel):
     answer: str
     citations: list[Citation]
@@ -28,6 +39,11 @@ class AssistantAnswer(BaseModel):
     tool_calls: int
     usage: list[Usage]
     removed_citations: int
+    outside_references: list[OutsideReference] = Field(default_factory=list)
+    outside_apps: list[str] = Field(default_factory=list)
+    outside_context: bool = False
+    outside_instruction_warnings: list[str] = Field(default_factory=list)
+    proposal_drafts: list[ProposalDraft] = Field(default_factory=list, exclude=True)
 
 
 class AssistantExchange(BaseModel):
@@ -35,3 +51,4 @@ class AssistantExchange(BaseModel):
     question: str
     response: AssistantAnswer
     created_at: datetime
+    proposals: list[ProposalCard] = Field(default_factory=list)

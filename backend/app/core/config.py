@@ -102,6 +102,14 @@ class Settings(BaseSettings):
     mcp_allow_write: bool = False
     mcp_token: SecretStr | None = None
 
+    # Encryption key for editor-owned MCP client credentials.
+    connector_token_key: SecretStr | None = None
+    connector_oauth_callback_url: str | None = None
+    connector_github_client_id: str | None = None
+    connector_github_client_secret: SecretStr | None = None
+    connector_allowed_hosts: list[str] = []
+    demo_connector_calls_per_minute: int = Field(default=12, gt=0)
+
     # Demo admission limits
     demo_max_draft_words: int = Field(default=1500, gt=0)
     demo_reviews_per_hour: int = Field(default=5, gt=0)

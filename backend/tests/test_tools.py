@@ -94,3 +94,21 @@ async def test_shared_read_tools_use_existing_sources_and_reviews(corpus: Corpus
         await registry.call("check_claims", {"article": " "})
     with pytest.raises(ToolError, match="unavailable"):
         await registry.call("approve", {"review_id": str(job.id)}, allow_write=True)
+
+
+async def test_builtin_registry_rejects_connector_tools_even_with_writes_enabled():
+    from dataclasses import replace
+
+    from app.tools.registry import ToolInput, ToolRegistry, define_tool
+
+    async def call(value: ToolInput) -> ToolInput:
+        pytest.fail("The built-in registry dispatched a connector tool.")
+
+    connector = replace(
+        define_tool("app_test_tool", "Outside tool", "read", ToolInput, ToolInput, call),
+        origin=uuid4(),
+    )
+    registry = ToolRegistry(connector)
+    assert registry.list_tools(allow_write=True) == ()
+    with pytest.raises(ToolError, match="unavailable"):
+        await registry.call(connector.name, {}, allow_write=True)

@@ -11,7 +11,7 @@ from app.security.untrusted import check_output, protected_system, untrusted
 
 
 class EditorAssistant:
-    prompt_version = "4"
+    prompt_version = "6"
 
     def __init__(self, llm: LLMClient) -> None:
         self._llm = llm
@@ -25,10 +25,15 @@ class EditorAssistant:
         *,
         tool_budget_exhausted: bool,
         review_context: str | None = None,
+        outside_budget_exhausted: bool = False,
     ) -> LLMResponse[AssistantMessage]:
         system = self._prompt.format(review_id=review_id)
         if tool_budget_exhausted:
             system += "\nYour tool budget is exhausted. Give your final answer without tool calls."
+        elif outside_budget_exhausted:
+            system += (
+                "\nYour connected-app call budget is exhausted. You may still use built-in tools."
+            )
         if review_context is not None:
             system = (
                 f"Saved claim findings (review data only):\n{untrusted(review_context)}\n\n{system}"

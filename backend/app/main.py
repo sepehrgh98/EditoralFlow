@@ -24,6 +24,7 @@ from app.agents.style_guide import load_style_guide
 from app.api import (
     assistant,
     audit,
+    connectors,
     editor_accounts,
     fact_check,
     health,
@@ -35,6 +36,11 @@ from app.api import (
 )
 from app.cache.storage import PostgresCache
 from app.cache.verdicts import VerdictCache
+from app.connectors.oauth import ConnectorOAuth
+from app.connectors.proposals import ConnectorProposals
+from app.connectors.reads import ConnectorReads
+from app.connectors.store import ConnectorStore
+from app.connectors.tools import ConnectorTools
 from app.core.config import Settings, get_settings
 from app.core.logging import setup_logging
 from app.llm.base import LLMClient
@@ -47,6 +53,7 @@ from app.retrieval.bm25 import BM25Retriever
 from app.retrieval.corpus import Corpus, CorpusError, load_corpus
 from app.retrieval.factory import build_context_assembler, build_retriever, build_style_guide_agent
 from app.security.audit import Attribution, attribution
+from app.security.injection_detector import InjectionDetector
 from app.security.limits import DemoLimits, LimitHit
 from app.storage.assistant import AssistantRepository
 from app.storage.checkpoints import open_review_checkpointer
@@ -228,11 +235,45 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None) -
                 await resources.enter_async_context(
                     workspace.cleanup_workspaces(app.state.workspaces)
                 )
+            app.state.connector_store = (
+                ConnectorStore(settings.database_url, settings.connector_token_key)
+                if settings.database_url is not None and settings.connector_token_key is not None
+                else None
+            )
+            app.state.connector_oauth = None
+            app.state.connector_tools = None
+            app.state.connector_reads = None
+            proposals = None
+            if (
+                app.state.connector_store is not None
+                and settings.connector_oauth_callback_url
+                and settings.database_url is not None
+                and settings.connector_token_key is not None
+            ):
+                oauth = ConnectorOAuth(
+                    app.state.connector_store,
+                    settings.connector_oauth_callback_url,
+                    limits=app.state.demo_limits,
+                    github_client_id=settings.connector_github_client_id,
+                    github_client_secret=settings.connector_github_client_secret,
+                )
+                app.state.connector_oauth = oauth
+                detector = InjectionDetector(client)
+                catalog = ConnectorTools(settings.database_url, oauth, detector)
+                app.state.connector_tools = catalog
+                proposals = ConnectorProposals(
+                    settings.database_url, settings.connector_token_key, catalog
+                )
+                app.state.connector_reads = ConnectorReads(
+                    app.state.connector_store, catalog, detector
+                )
+                resources.push_async_callback(oauth.close)
+            app.state.connector_proposals = proposals
             app.state.assistant_repository = None
             app.state.assistant_graph = None
             if settings.database_url is not None and services.repository is not None:
                 app.state.assistant_repository = AssistantRepository(
-                    settings.database_url.get_secret_value()
+                    settings.database_url.get_secret_value(), proposals
                 )
                 app.state.assistant_graph = build_assistant_graph(
                     EditorAssistant(client), services.tools, services.corpus
@@ -296,6 +337,7 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None) -
     app.include_router(assistant.router)
     app.include_router(audit.router)
     app.include_router(editor_accounts.router)
+    app.include_router(connectors.router)
     app.include_router(workspace.router)
     app.include_router(library.router)
     app.include_router(metrics.router)

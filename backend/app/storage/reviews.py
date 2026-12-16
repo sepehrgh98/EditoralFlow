@@ -23,7 +23,10 @@ from app.models.progress import ReviewProgress
 from app.security.audit import AuditRepository, append_event
 from app.security.workspaces import restricted, workspace_id, workspace_scope
 
-_SCHEMA_PATH = Path(__file__).with_name("review_schema.sql")
+_SCHEMA_PATHS = (
+    Path(__file__).with_name("review_schema.sql"),
+    Path(__file__).resolve().parents[1] / "connectors" / "connectors_schema.sql",
+)
 # Serialize schema initialization across app instances on the same database.
 _SCHEMA_LOCK = 46991
 _MAX_ATTEMPTS = 3
@@ -76,8 +79,9 @@ class ReviewRepository:
         async with await AsyncConnection.connect(self._database_url, connect_timeout=5) as conn:
             await conn.execute("SELECT pg_advisory_xact_lock(%s)", (_SCHEMA_LOCK,))
             # The schema is checked-in SQL, with no runtime inputs interpolated.
-            schema = cast(LiteralString, _SCHEMA_PATH.read_text(encoding="utf-8"))
-            await conn.execute(sql.SQL(schema))
+            for path in _SCHEMA_PATHS:
+                schema = cast(LiteralString, path.read_text(encoding="utf-8"))
+                await conn.execute(sql.SQL(schema))
 
     async def create_review(self, text: str) -> ReviewJob:
         if not text.strip():

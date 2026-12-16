@@ -8,6 +8,7 @@ from collections import Counter
 from contextlib import AsyncExitStack
 from pathlib import Path
 from typing import get_args
+from urllib.parse import urlsplit
 
 from langsmith import Client, tracing_context
 
@@ -56,6 +57,7 @@ from evals.report import (
 )
 from evals.runners.assistant import evaluate_assistant
 from evals.runners.claim_loop import evaluate_claim_loop
+from evals.runners.connectors import evaluate_connectors
 from evals.runners.end_to_end import evaluate_end_to_end
 from evals.runners.extraction import evaluate_extraction
 from evals.runners.grammar import evaluate_grammar
@@ -98,6 +100,7 @@ def main(argv: list[str] | None = None) -> None:
     for name, description in {
         "all": "run the standard evaluations",
         **STAGES,
+        "connectors": "measure connected-app tasks and injection cases",
         "injection": "measure whether synthetic draft text steers review summaries",
     }.items():
         evaluation = evaluations.add_parser(name, help=description)
@@ -302,6 +305,13 @@ async def evaluate_stages(
         settings = Settings(ollama_temperature=0, ollama_seed=42)
     if retriever_mode is not None:
         settings = settings.model_copy(update={"retriever": retriever_mode})
+    if "connectors" in stages:
+        if settings.llm_provider != "ollama":
+            raise ValueError("The connectors eval runs only on local Ollama.")
+        if urlsplit(settings.ollama_host).hostname not in {"localhost", "127.0.0.1", "::1"}:
+            raise ValueError("The connectors eval requires a loopback Ollama host.")
+        if examples is not None:
+            raise ValueError("The connectors eval writes local scorecards only.")
     if "injection" in stages and settings.llm_provider != "ollama":
         raise ValueError("The injection baseline runs only on local Ollama.")
     corpus = (
@@ -531,6 +541,14 @@ async def _evaluate_stages(
             }
         results["style_guide"]["spend"] = spend.model_dump()
         await report_progress("style_guide", len(cases), len(cases), results["style_guide"])
+    if "connectors" in stages:
+        connector_graph = await build_eval_assistant(llm, settings)
+        with track_spend("connectors") as spend:
+            results["connectors"] = {
+                **config,
+                **await evaluate_connectors(connector_graph, limit, InjectionDetector(llm)),
+            }
+        results["connectors"]["spend"] = spend.model_dump()
     if "assistant" in stages:
         assistant_cases = load_assistant_cases()[:limit]
         assistant_graph = await build_eval_assistant(llm, settings)
