@@ -1,0 +1,5 @@
+{"id": "publishing-contradicted", "text": "Articles published in open access format are less likely to be cited than traditional journals.", "label": "contradicted", "needs_review": false}
+{"id": "publishing-supported", "text": "Articles published in open access format are more likely to be cited than traditional journals.", "label": "supported", "needs_review": false}
+{"id": "breast-contradicted", "text": "ALDH1 expression is associated with better breast cancer outcomes.", "label": "contradicted", "needs_review": false}
+{"id": "breast-supported", "text": "ALDH1 expression is associated with poorer prognosis in breast cancer.", "label": "supported", "needs_review": false}
+{"id": "vitamin-needs-review", "text": "Vitamin D supplementation prevents winter colds.", "label": "not_enough_info", "needs_review": true}

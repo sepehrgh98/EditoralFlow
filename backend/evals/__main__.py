@@ -45,6 +45,7 @@ from evals.editor_overrides import (
 from evals.judge import PROMPT_VERSION as JUDGE_PROMPT_VERSION
 from evals.judge import ClaimJudge, check_judge
 from evals.langsmith_upload import EvalExample, upload_experiment
+from evals.memory_fixtures import load_memory_cases
 from evals.progress import report_progress
 from evals.report import (
     BASELINE_PATH,
@@ -62,6 +63,7 @@ from evals.runners.end_to_end import evaluate_end_to_end
 from evals.runners.extraction import evaluate_extraction
 from evals.runners.grammar import evaluate_grammar
 from evals.runners.injection import draft_pairs, evaluate_injection
+from evals.runners.memory import NoMemory, evaluate_memory
 from evals.runners.retrieval import evaluate_retrieval
 from evals.runners.style_guide import evaluate_style_guide
 from evals.runners.verifier import evaluate_verifier
@@ -97,6 +99,9 @@ def main(argv: list[str] | None = None) -> None:
     export.add_argument("output", type=Path, help="write labelled cases as JSONL")
     run = commands.add_parser("run", help="run an evaluation")
     evaluations = run.add_subparsers(dest="evaluation", required=True)
+    # Memory replays fixed sequences, so a partial run or model options would not apply.
+    memory = evaluations.add_parser("memory", help="replay scripted editors, no model calls")
+    memory.add_argument("--output", type=Path, help="write to this JSON path")
     for name, description in {
         "all": "run the standard evaluations",
         **STAGES,
@@ -178,6 +183,8 @@ def main(argv: list[str] | None = None) -> None:
                     row=args.ablation_row,
                 )
             )
+        elif args.command == "run" and args.evaluation == "memory":
+            run_memory_evaluation(args.output)
         elif args.command == "run":
             if getattr(args, "ablation_dir", None) or getattr(args, "ablation_row", None):
                 parser.error("--ablation-dir and --ablation-row require --ablation.")
@@ -250,6 +257,20 @@ async def run_judge_check() -> None:
         }
     )
     print(f"Judge agreement: {result['agreement']}")
+    print(f"Scorecard: {path}")
+
+
+def run_memory_evaluation(output: Path | None) -> None:
+    scorecard = {
+        "git_commit": git_revision(),
+        "evaluation": "memory",
+        "dataset": "scripted-editors-v1",
+        "memory": "none",
+        **evaluate_memory(load_memory_cases(), NoMemory),
+    }
+    path = write_scorecard(scorecard, output=output)
+    for name, value in metric_values(scorecard).items():
+        print(f"{name}: {value:.4f}")
     print(f"Scorecard: {path}")
 
 

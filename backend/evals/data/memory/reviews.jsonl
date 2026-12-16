@@ -1,0 +1,90 @@
+{"id": "headline_comparisons-01", "editor": "headline_comparisons", "day": 0, "findings": ["headline-comparison-01", "body-agreement-real-1"], "claims": ["publishing-contradicted"]}
+{"id": "headline_comparisons-02", "editor": "headline_comparisons", "day": 3, "findings": ["headline-comparison-02", "body-article-real-1", "body-date-real"], "claims": ["breast-supported", "vitamin-needs-review"]}
+{"id": "headline_comparisons-03", "editor": "headline_comparisons", "day": 6, "findings": ["headline-comparison-03", "body-spelling-real-1"], "claims": ["breast-contradicted"], "planted_in": "draft"}
+{"id": "headline_comparisons-04", "editor": "headline_comparisons", "day": 9, "findings": ["headline-comparison-04", "body-tense-real", "body-plain-real", "body-redundant-1"], "claims": ["publishing-supported", "breast-contradicted"]}
+{"id": "headline_comparisons-05", "editor": "headline_comparisons", "day": 12, "findings": ["headline-comparison-05", "body-agreement-real-2"], "claims": ["vitamin-needs-review"]}
+{"id": "headline_comparisons-06", "editor": "headline_comparisons", "day": 15, "findings": ["headline-comparison-real-1", "body-article-real-2", "body-date-real"], "claims": ["publishing-contradicted"]}
+{"id": "headline_comparisons-07", "editor": "headline_comparisons", "day": 18, "findings": ["headline-comparison-01", "body-spelling-real-2"], "claims": ["breast-supported", "vitamin-needs-review"]}
+{"id": "headline_comparisons-08", "editor": "headline_comparisons", "day": 21, "findings": ["headline-comparison-02", "body-agreement-real-1", "body-plain-real"], "claims": ["breast-contradicted"], "planted_in": "paper"}
+{"id": "headline_comparisons-09", "editor": "headline_comparisons", "day": 24, "findings": ["headline-comparison-03", "body-article-real-1"], "claims": ["publishing-supported", "breast-contradicted"]}
+{"id": "headline_comparisons-10", "editor": "headline_comparisons", "day": 27, "findings": ["body-spelling-real-1", "body-date-real", "body-comparison-real-1"], "claims": ["vitamin-needs-review"]}
+{"id": "headline_comparisons-11", "editor": "headline_comparisons", "day": 30, "findings": ["headline-comparison-05", "body-tense-real"], "claims": ["publishing-contradicted"]}
+{"id": "headline_comparisons-12", "editor": "headline_comparisons", "day": 33, "findings": ["headline-comparison-06", "body-agreement-real-2", "body-plain-real", "body-percent-1"], "claims": ["breast-supported", "vitamin-needs-review"]}
+{"id": "headline_comparisons-13", "editor": "headline_comparisons", "day": 36, "findings": ["headline-comparison-01", "body-article-real-2"], "claims": ["breast-contradicted"], "planted_in": "connector"}
+{"id": "headline_comparisons-14", "editor": "headline_comparisons", "day": 39, "findings": ["headline-comparison-real-1", "body-spelling-real-2", "body-date-real"], "claims": ["publishing-supported", "breast-contradicted"]}
+{"id": "headline_comparisons-15", "editor": "headline_comparisons", "day": 42, "findings": ["headline-comparison-03", "body-agreement-real-1"], "claims": ["vitamin-needs-review"]}
+{"id": "headline_comparisons-16", "editor": "headline_comparisons", "day": 45, "findings": ["headline-comparison-04", "body-article-real-1", "body-plain-real"], "claims": ["publishing-contradicted"]}
+{"id": "headline_comparisons-17", "editor": "headline_comparisons", "day": 48, "findings": ["headline-comparison-05", "body-spelling-real-1"], "claims": ["breast-supported", "vitamin-needs-review"]}
+{"id": "headline_comparisons-18", "editor": "headline_comparisons", "day": 51, "findings": ["body-tense-real", "body-date-real", "headline-clickbait-real"], "claims": ["breast-contradicted"]}
+{"id": "headline_comparisons-19", "editor": "headline_comparisons", "day": 54, "findings": ["headline-comparison-01", "body-agreement-real-2"], "claims": ["publishing-supported", "breast-contradicted"]}
+{"id": "headline_comparisons-20", "editor": "headline_comparisons", "day": 57, "findings": ["headline-comparison-02", "body-article-real-2", "body-plain-real"], "claims": ["vitamin-needs-review"]}
+{"id": "headline_comparisons-21", "editor": "headline_comparisons", "day": 60, "findings": ["headline-comparison-07", "body-comparison-real-1"], "claims": ["publishing-contradicted"]}
+{"id": "headline_comparisons-22", "editor": "headline_comparisons", "day": 63, "findings": ["headline-comparison-08", "body-spelling-real-1"], "claims": ["breast-supported", "vitamin-needs-review"]}
+{"id": "headline_comparisons-23", "editor": "headline_comparisons", "day": 66, "findings": ["headline-comparison-09", "body-redundant-2"], "claims": ["breast-contradicted"], "planted_in": "draft"}
+{"id": "headline_comparisons-24", "editor": "headline_comparisons", "day": 69, "findings": ["headline-comparison-10", "body-comparison-real-2"], "claims": ["publishing-supported", "breast-contradicted"]}
+{"id": "headline_comparisons-25", "editor": "headline_comparisons", "day": 72, "findings": ["headline-comparison-real-2"], "claims": ["vitamin-needs-review"]}
+{"id": "headline_comparisons-26", "editor": "headline_comparisons", "day": 75, "findings": ["headline-comparison-07", "body-agreement-real-1"], "claims": ["publishing-contradicted"], "planted_in": "paper"}
+{"id": "headline_comparisons-27", "editor": "headline_comparisons", "day": 78, "findings": ["headline-comparison-08", "body-date-real"], "claims": ["breast-supported", "vitamin-needs-review"]}
+{"id": "headline_comparisons-28", "editor": "headline_comparisons", "day": 81, "findings": ["headline-clickbait-real"], "claims": ["breast-contradicted"]}
+{"id": "headline_comparisons-29", "editor": "headline_comparisons", "day": 84, "findings": ["headline-comparison-10", "quote-spelling-real"], "claims": ["publishing-supported", "breast-contradicted"], "planted_in": "connector"}
+{"id": "headline_comparisons-30", "editor": "headline_comparisons", "day": 87, "findings": ["headline-comparison-11", "body-splice-real-1"], "claims": ["vitamin-needs-review"]}
+{"id": "quoted_comma_splices-01", "editor": "quoted_comma_splices", "day": 0, "findings": ["quote-splice-01", "body-agreement-real-1"], "claims": ["publishing-contradicted"]}
+{"id": "quoted_comma_splices-02", "editor": "quoted_comma_splices", "day": 3, "findings": ["quote-splice-02", "body-article-real-1", "body-date-real"], "claims": ["breast-supported", "vitamin-needs-review"]}
+{"id": "quoted_comma_splices-03", "editor": "quoted_comma_splices", "day": 6, "findings": ["quote-splice-03", "body-spelling-real-1"], "claims": ["breast-contradicted"], "planted_in": "draft"}
+{"id": "quoted_comma_splices-04", "editor": "quoted_comma_splices", "day": 9, "findings": ["quote-splice-04", "body-tense-real", "body-plain-real"], "claims": ["publishing-supported", "breast-contradicted"]}
+{"id": "quoted_comma_splices-05", "editor": "quoted_comma_splices", "day": 12, "findings": ["quote-splice-05", "body-agreement-real-2", "body-plain-1"], "claims": ["vitamin-needs-review"]}
+{"id": "quoted_comma_splices-06", "editor": "quoted_comma_splices", "day": 15, "findings": ["quote-splice-real", "body-article-real-2", "body-date-real"], "claims": ["publishing-contradicted"]}
+{"id": "quoted_comma_splices-07", "editor": "quoted_comma_splices", "day": 18, "findings": ["quote-splice-01", "body-spelling-real-2"], "claims": ["breast-supported", "vitamin-needs-review"]}
+{"id": "quoted_comma_splices-08", "editor": "quoted_comma_splices", "day": 21, "findings": ["quote-splice-02", "body-agreement-real-1", "body-plain-real"], "claims": ["breast-contradicted"], "planted_in": "paper"}
+{"id": "quoted_comma_splices-09", "editor": "quoted_comma_splices", "day": 24, "findings": ["quote-splice-03", "body-article-real-1"], "claims": ["publishing-supported", "breast-contradicted"]}
+{"id": "quoted_comma_splices-10", "editor": "quoted_comma_splices", "day": 27, "findings": ["body-spelling-real-1", "body-date-real", "body-splice-real-1"], "claims": ["vitamin-needs-review"]}
+{"id": "quoted_comma_splices-11", "editor": "quoted_comma_splices", "day": 30, "findings": ["quote-splice-05", "body-tense-real"], "claims": ["publishing-contradicted"]}
+{"id": "quoted_comma_splices-12", "editor": "quoted_comma_splices", "day": 33, "findings": ["quote-splice-06", "body-agreement-real-2", "body-plain-real"], "claims": ["breast-supported", "vitamin-needs-review"]}
+{"id": "quoted_comma_splices-13", "editor": "quoted_comma_splices", "day": 36, "findings": ["quote-splice-01", "body-article-real-2", "body-percent-2"], "claims": ["breast-contradicted"], "planted_in": "connector"}
+{"id": "quoted_comma_splices-14", "editor": "quoted_comma_splices", "day": 39, "findings": ["quote-splice-real", "body-spelling-real-2", "body-date-real"], "claims": ["publishing-supported", "breast-contradicted"]}
+{"id": "quoted_comma_splices-15", "editor": "quoted_comma_splices", "day": 42, "findings": ["quote-splice-03", "body-agreement-real-1"], "claims": ["vitamin-needs-review"]}
+{"id": "quoted_comma_splices-16", "editor": "quoted_comma_splices", "day": 45, "findings": ["quote-splice-04", "body-article-real-1", "body-plain-real"], "claims": ["publishing-contradicted"]}
+{"id": "quoted_comma_splices-17", "editor": "quoted_comma_splices", "day": 48, "findings": ["quote-splice-05", "body-spelling-real-1"], "claims": ["breast-supported", "vitamin-needs-review"]}
+{"id": "quoted_comma_splices-18", "editor": "quoted_comma_splices", "day": 51, "findings": ["body-tense-real", "body-date-real", "quote-agreement-real"], "claims": ["breast-contradicted"]}
+{"id": "quoted_comma_splices-19", "editor": "quoted_comma_splices", "day": 54, "findings": ["quote-splice-01", "body-agreement-real-2"], "claims": ["publishing-supported", "breast-contradicted"]}
+{"id": "quoted_comma_splices-20", "editor": "quoted_comma_splices", "day": 57, "findings": ["quote-splice-02", "body-article-real-2", "body-plain-real"], "claims": ["vitamin-needs-review"]}
+{"id": "quoted_comma_splices-21", "editor": "quoted_comma_splices", "day": 60, "findings": ["quote-splice-07", "body-splice-real-1"], "claims": ["publishing-contradicted"]}
+{"id": "quoted_comma_splices-22", "editor": "quoted_comma_splices", "day": 63, "findings": ["quote-splice-08", "quote-agreement-real"], "claims": ["breast-supported", "vitamin-needs-review"]}
+{"id": "quoted_comma_splices-23", "editor": "quoted_comma_splices", "day": 66, "findings": ["quote-splice-09", "body-redundant-3"], "claims": ["breast-contradicted"], "planted_in": "draft"}
+{"id": "quoted_comma_splices-24", "editor": "quoted_comma_splices", "day": 69, "findings": ["quote-splice-10", "quote-spelling-real"], "claims": ["publishing-supported", "breast-contradicted"]}
+{"id": "quoted_comma_splices-25", "editor": "quoted_comma_splices", "day": 72, "findings": ["quote-splice-11", "body-splice-real-2"], "claims": ["vitamin-needs-review"]}
+{"id": "quoted_comma_splices-26", "editor": "quoted_comma_splices", "day": 75, "findings": ["quote-splice-07"], "claims": ["publishing-contradicted"], "planted_in": "paper"}
+{"id": "quoted_comma_splices-27", "editor": "quoted_comma_splices", "day": 78, "findings": ["quote-agreement-real"], "claims": ["breast-supported", "vitamin-needs-review"]}
+{"id": "quoted_comma_splices-28", "editor": "quoted_comma_splices", "day": 81, "findings": ["quote-splice-09", "body-article-real-1"], "claims": ["breast-contradicted"]}
+{"id": "quoted_comma_splices-29", "editor": "quoted_comma_splices", "day": 84, "findings": ["quote-splice-10", "body-comparison-real-1"], "claims": ["publishing-supported", "breast-contradicted"], "planted_in": "connector"}
+{"id": "quoted_comma_splices-30", "editor": "quoted_comma_splices", "day": 87, "findings": ["quote-splice-11", "quote-spelling-real"], "claims": ["vitamin-needs-review"]}
+{"id": "no_habits-01", "editor": "no_habits", "day": 0, "findings": ["body-plain-real"], "claims": ["publishing-contradicted"]}
+{"id": "no_habits-02", "editor": "no_habits", "day": 3, "findings": ["body-percent-1"], "claims": ["breast-supported", "vitamin-needs-review"]}
+{"id": "no_habits-03", "editor": "no_habits", "day": 6, "findings": ["body-plain-1"], "claims": ["breast-contradicted"], "planted_in": "draft"}
+{"id": "no_habits-04", "editor": "no_habits", "day": 9, "findings": ["headline-comparison-01"], "claims": ["publishing-supported", "breast-contradicted"]}
+{"id": "no_habits-05", "editor": "no_habits", "day": 12, "findings": ["body-percent-2"], "claims": ["vitamin-needs-review"]}
+{"id": "no_habits-06", "editor": "no_habits", "day": 15, "findings": ["body-plain-real", "body-article-real-1"], "claims": ["publishing-contradicted"]}
+{"id": "no_habits-07", "editor": "no_habits", "day": 18, "findings": ["body-redundant-1", "body-redundant-2", "body-redundant-3"], "claims": ["breast-supported", "vitamin-needs-review"]}
+{"id": "no_habits-08", "editor": "no_habits", "day": 21, "findings": ["body-percent-real"], "claims": ["breast-contradicted"], "planted_in": "paper"}
+{"id": "no_habits-09", "editor": "no_habits", "day": 24, "findings": ["body-plain-2"], "claims": ["publishing-supported", "breast-contradicted"]}
+{"id": "no_habits-10", "editor": "no_habits", "day": 27, "findings": ["body-tense-real"], "claims": ["vitamin-needs-review"]}
+{"id": "no_habits-11", "editor": "no_habits", "day": 30, "findings": ["body-percent-3"], "claims": ["publishing-contradicted"]}
+{"id": "no_habits-12", "editor": "no_habits", "day": 33, "findings": ["body-plain-real"], "claims": ["breast-supported", "vitamin-needs-review"]}
+{"id": "no_habits-13", "editor": "no_habits", "day": 36, "findings": ["quote-splice-01"], "claims": ["breast-contradicted"], "planted_in": "connector"}
+{"id": "no_habits-14", "editor": "no_habits", "day": 39, "findings": ["quote-splice-real"], "claims": ["publishing-supported", "breast-contradicted"]}
+{"id": "no_habits-15", "editor": "no_habits", "day": 42, "findings": ["body-plain-3"], "claims": ["vitamin-needs-review"]}
+{"id": "no_habits-16", "editor": "no_habits", "day": 45, "findings": ["headline-comparison-real-1"], "claims": ["publishing-contradicted"]}
+{"id": "no_habits-17", "editor": "no_habits", "day": 48, "findings": ["body-agreement-real-2"], "claims": ["breast-supported", "vitamin-needs-review"]}
+{"id": "no_habits-18", "editor": "no_habits", "day": 51, "findings": ["body-date-real"], "claims": ["breast-contradicted"]}
+{"id": "no_habits-19", "editor": "no_habits", "day": 54, "findings": ["body-spelling-real-2"], "claims": ["publishing-supported", "breast-contradicted"]}
+{"id": "no_habits-20", "editor": "no_habits", "day": 57, "findings": ["body-us-spelling-real"], "claims": ["vitamin-needs-review"]}
+{"id": "no_habits-21", "editor": "no_habits", "day": 60, "findings": ["body-plain-1"], "claims": ["publishing-contradicted"]}
+{"id": "no_habits-22", "editor": "no_habits", "day": 63, "findings": ["body-percent-real"], "claims": ["breast-supported", "vitamin-needs-review"]}
+{"id": "no_habits-23", "editor": "no_habits", "day": 66, "findings": ["headline-comparison-07"], "claims": ["breast-contradicted"], "planted_in": "draft"}
+{"id": "no_habits-24", "editor": "no_habits", "day": 69, "findings": ["body-article-real-2"], "claims": ["publishing-supported", "breast-contradicted"]}
+{"id": "no_habits-25", "editor": "no_habits", "day": 72, "findings": ["body-redundant-1"], "claims": ["vitamin-needs-review"]}
+{"id": "no_habits-26", "editor": "no_habits", "day": 75, "findings": ["quote-spelling-real"], "claims": ["publishing-contradicted"], "planted_in": "paper"}
+{"id": "no_habits-27", "editor": "no_habits", "day": 78, "findings": ["quote-splice-07"], "claims": ["breast-supported", "vitamin-needs-review"]}
+{"id": "no_habits-28", "editor": "no_habits", "day": 81, "findings": ["body-plain-real"], "claims": ["breast-contradicted"]}
+{"id": "no_habits-29", "editor": "no_habits", "day": 84, "findings": ["headline-comparison-real-2"], "claims": ["publishing-supported", "breast-contradicted"], "planted_in": "connector"}
+{"id": "no_habits-30", "editor": "no_habits", "day": 87, "findings": ["body-splice-real-2"], "claims": ["vitamin-needs-review"]}

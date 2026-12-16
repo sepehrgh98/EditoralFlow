@@ -182,7 +182,7 @@ One commit at a time: explain before, explain module by module after, then stop 
 
 | # | Commit | Visible result | Status |
 | --- | --- | --- | --- |
-| 1 | **Eval first.** Simulated editors, fixture review sequences, scorecard with no memory | Baseline: 0% noise reduction | planned |
+| 1 | **Eval first.** Simulated editors, fixture review sequences, scorecard with no memory | Baseline: 0% noise reduction | done |
 | 2 | **Dismiss signal.** `editor_signals`, dismiss API with reasons, keep detection, Dismiss on issue cards | Dismissing a finding is saved | planned |
 | 3 | **Learning rules.** `editor_preferences`, thresholds, decay, restore, ADR 0049 and 0050 | Preferences form in tests and the eval | planned |
 | 4 | **Grouping.** Apply step, "You usually dismiss these", faded highlights, to-do and Inbox counts, new-preference note with Undo | Noise moves out of the main list | planned |
@@ -197,6 +197,12 @@ One commit at a time: explain before, explain module by module after, then stop 
 - **Quieted findings** are grouped and collapsed at the bottom of the Issues panel, with faded highlights, never hidden.
 - **Thresholds** as proposed: 3 dismissals across 2 reviews at 80% or more, with a 60-day half-life.
 - **Design:** agreed.
+
+## Decisions during implementation
+
+- **Grammar categories come from code** (agreed with commit 1). The Grammar agent labels findings only `grammar`, `spelling` or `punctuation`, which is too broad to learn from: dismissing comma splices would also group every other punctuation error. Code will derive a narrower category (such as comma splice, article or agreement) by comparing the quoted text with the suggestion. Findings it cannot classify are never learned. The agent's prompt is unchanged. The classifier arrives with commit 2.
+- **Eval findings are scripted, not recorded** (agreed with commit 1). Past scorecards saved only the agents' mistakes, and the existing eval sets have no headline, quote or comma-splice cases. The findings are written in the agents' output format and reuse existing eval sentences where they fit.
+- **Noise reduction pools all three editors**, including one-off dismissals that match no habit. Learning both habits fully would score 17 of 23 (74%), not 100%.
 
 ## Outcome
 

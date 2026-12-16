@@ -185,6 +185,7 @@ Run the standalone assistant evaluation from `backend/` with `LLM_PROVIDER=ollam
 ```sh
 make eval-retrieval          # Full SciFact dev retrieval, no model needed
 make eval-ablation           # All six retrieval configurations (local, no LLM)
+make eval-memory             # Editor memory on scripted editors, no model needed
 make eval                    # All evaluation stages
 make eval ARGS="--limit 2"   # Smoke-test the model-based stages
 make eval-compare            # Compare the latest scorecard with the saved baseline

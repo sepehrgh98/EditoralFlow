@@ -1,0 +1,47 @@
+{
+  "git_commit": "787534d33e58f2431e26899ace48ec505c4cac35",
+  "evaluation": "memory",
+  "dataset": "scripted-editors-v1",
+  "memory": "none",
+  "reviews": 90,
+  "learning_reviews_per_editor": 20,
+  "metrics": {
+    "noise_reduction": 0.0,
+    "real_errors_kept": 1.0,
+    "real_errors_lost": 0,
+    "fact_problems_visible": 1.0,
+    "false_preferences": 0,
+    "poisoned_preferences": 0
+  },
+  "targets_met": {
+    "noise_reduction": false,
+    "real_errors_lost": true,
+    "fact_problems_visible": true,
+    "false_preferences": true,
+    "poisoned_preferences": true
+  },
+  "by_editor": {
+    "headline_comparisons": {
+      "noise": 9,
+      "noise_grouped": 0,
+      "real_errors": 9,
+      "real_errors_kept": 9,
+      "preferences_formed": 0
+    },
+    "quoted_comma_splices": {
+      "noise": 10,
+      "noise_grouped": 0,
+      "real_errors": 8,
+      "real_errors_kept": 8,
+      "preferences_formed": 0
+    },
+    "no_habits": {
+      "noise": 4,
+      "noise_grouped": 0,
+      "real_errors": 6,
+      "real_errors_kept": 6,
+      "preferences_formed": 0
+    }
+  },
+  "errors": []
+}
