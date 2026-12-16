@@ -149,3 +149,10 @@ The runner uses the repository's synthetic MCP mailbox. It measures whether each
 ## Connect Notion for an editor smoke test
 
 Use `https://mcp.notion.com/mcp` in **Settings → Integrations → Connected apps** and authorize the intended workspace in the sign-in window. For a private scratch page, review the full proposed arguments and confirm that draft mode is selected and no parent is specified before clicking **Run**. In **New review → Import from a connected app**, choose **Notion**, paste the page link, and click **Preview**, then **Import for review**. The Notion fetch tool must be enabled in Integrations. See [Notion MCP documentation](https://developers.notion.com/guides/mcp/overview).
+
+
+## Connect GitHub for read-only repository lookups
+
+Create a [GitHub OAuth app](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/creating-an-oauth-app) and set its authorization callback URL to the exact backend `CONNECTOR_OAUTH_CALLBACK_URL`. For the local instance on port 18095, use `http://127.0.0.1:18095/connectors/oauth/callback`. Set `CONNECTOR_GITHUB_CLIENT_ID` and `CONNECTOR_GITHUB_CLIENT_SECRET` in the backend environment and restart with the existing `CONNECTOR_TOKEN_KEY`.
+
+In **Settings → Integrations → Add app**, enter `https://api.githubcopilot.com/mcp/readonly` and select **Sign in**. Enable only the read tools needed for the test. In a saved review, ask the assistant to summarize a known public issue or pull request and link back to it. This flow requests an unscoped token for public resources. See [GitHub's remote MCP documentation](https://github.com/github/github-mcp-server#remote-github-mcp-server).

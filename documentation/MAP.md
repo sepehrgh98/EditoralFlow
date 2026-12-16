@@ -13,7 +13,7 @@ Start here. Every documentation file is listed below with what it answers. Files
 
 | File | Answers | Status |
 | --- | --- | --- |
-| [mcp-client-setup.md](mcp-client-setup.md) | How do I connect Claude Code or Claude Desktop, check a cited verdict, or run the Phase 8 fixture? | guide |
+| [mcp-client-setup.md](mcp-client-setup.md) | How do I connect Claude Code or Claude Desktop, check a cited verdict, connect GitHub, or run the Phase 8 fixture? | guide |
 | [Project README](../README.md) | What does EditoralFlow do today, how do I run it, and what do the benchmarks show? | current |
 | [product/vision.md](product/vision.md) | What is EditoralFlow, who is it for, what are the principles? | agreed |
 | [product/roadmap.md](product/roadmap.md) | What gets built in which phase, and when is a phase done? Includes the answer-quality follow-ups from the Phase 6.5 live test the remaining phases: 8 Connectors (EditoralFlow as an MCP client), 9 Editor memory, 10 Measure, and 11 Write-up as the last. | agreed |
@@ -74,6 +74,7 @@ Start here. Every documentation file is listed below with what it answers. Files
 | [0045](decisions/0045-outside-tool-classification-and-fingerprints.md) | Outside tool classification and fingerprints | accepted |
 | [0046](decisions/0046-editor-approved-connector-actions.md) | Editor-approved connector actions | accepted |
 | [0047](decisions/0047-outside-content-is-not-fact-check-evidence.md) | Outside content informs assistant answers separately from paper evidence | accepted |
+| [0048](decisions/0048-github-read-only-oauth.md) | Pre-registered GitHub OAuth client for public read-only lookups | accepted |
 
 ### Phases
 

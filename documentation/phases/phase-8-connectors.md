@@ -200,3 +200,8 @@ On December 15, 2026, an editor authorized EditoralFlow in Notion, reviewed the 
 The fixture integration tests also ran the existing review worker and verified that a confirmed import went through draft instruction screening.
 
 A second manual test with a newly created private page returned fetch errors and no search match. The cause is unverified. The Notion import dialog now takes a page link directly, previews the body, and lets the editor submit it for review.
+
+
+### Follow-up GitHub read-only sign-in
+
+The official GitHub read-only endpoint requires a pre-registered OAuth app. EditoralFlow now accepts operator-provided client settings for this endpoint. The sign-in path is covered with synthetic OAuth responses. Live sign-in requires a registered GitHub OAuth app. See [ADR 0048](../decisions/0048-github-read-only-oauth.md).

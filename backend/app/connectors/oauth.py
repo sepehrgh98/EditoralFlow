@@ -13,7 +13,7 @@ from langsmith import tracing_context
 from mcp import ClientSession
 from mcp.client.auth import OAuthClientProvider
 from mcp.shared.auth import OAuthClientInformationFull, OAuthClientMetadata, OAuthToken
-from pydantic import AnyUrl
+from pydantic import AnyUrl, SecretStr
 
 from app.security.limits import DemoLimits
 from app.security.workspaces import hash_token
@@ -23,10 +23,30 @@ from .network import DemoDestinations
 from .store import Connection, ConnectorStore, OAuthRegistration
 
 SIGN_IN_TIMEOUT = 300
+GITHUB_MCP_URL = httpx.URL("https://api.githubcopilot.com/mcp/readonly")
+GITHUB_ISSUER = "https://github.com/login/oauth"
+GITHUB_AUTHORIZE_URL = httpx.URL(f"{GITHUB_ISSUER}/authorize")
+GITHUB_TOKEN_URL = httpx.URL(f"{GITHUB_ISSUER}/access_token")
 
 
 class ConnectorOAuthError(Exception):
     """A public error with no upstream details."""
+
+
+async def _github_oauth_request(request: httpx.Request) -> None:
+    if request.headers.get("content-type") == "application/x-www-form-urlencoded":
+        if request.url != GITHUB_TOKEN_URL or request.method != "POST":
+            raise ConnectorOAuthError("GitHub OAuth requested an unexpected token destination.")
+        request.headers["Accept"] = "application/json"
+    elif request.url != GITHUB_MCP_URL and not (
+        request.method == "GET"
+        and request.url.scheme == "https"
+        and request.url.port is None
+        and request.url.host in {GITHUB_MCP_URL.host, GITHUB_TOKEN_URL.host}
+        and request.url.path.startswith("/.well-known/")
+        and "authorization" not in request.headers
+    ):
+        raise ConnectorOAuthError("GitHub OAuth requested an unexpected destination.")
 
 
 class _Storage:
@@ -37,12 +57,13 @@ class _Storage:
         connection: Connection,
         callback_url: str,
         saved: tuple[OAuthToken, OAuthRegistration] | None = None,
+        client: OAuthClientInformationFull | None = None,
     ) -> None:
         self.store = store
         self.owner = owner
         self.connection = connection
         self.tokens, registration = saved if saved is not None else (None, None)
-        self.client = registration.client if registration is not None else None
+        self.client = registration.client if registration is not None else client
         self.provider = OAuthClientProvider(
             server_url=connection.endpoint,
             client_metadata=OAuthClientMetadata(
@@ -50,7 +71,9 @@ class _Storage:
                 redirect_uris=[AnyUrl(callback_url)],
                 grant_types=["authorization_code", "refresh_token"],
                 response_types=["code"],
-                token_endpoint_auth_method="none",
+                token_endpoint_auth_method=(
+                    self.client.token_endpoint_auth_method if self.client is not None else "none"
+                ),
             ),
             storage=self,
         )
@@ -102,11 +125,26 @@ class ConnectorOAuth:
         callback_url: str,
         *,
         limits: DemoLimits | None = None,
+        github_client_id: str | None = None,
+        github_client_secret: SecretStr | None = None,
     ) -> None:
         validate_oauth_url(callback_url)
         self.store = store
         self.callback_url = callback_url
         self.limits = limits
+        self.github_client = (
+            OAuthClientInformationFull(
+                client_id=github_client_id,
+                client_secret=github_client_secret.get_secret_value(),
+                redirect_uris=[AnyUrl(callback_url)],
+                grant_types=["authorization_code", "refresh_token"],
+                response_types=["code"],
+                token_endpoint_auth_method="client_secret_post",
+                issuer=GITHUB_ISSUER,
+            )
+            if github_client_id and github_client_secret
+            else None
+        )
         self.destinations = (
             DemoDestinations(limits.settings.connector_allowed_hosts) if limits else None
         )
@@ -121,6 +159,8 @@ class ConnectorOAuth:
 
     async def start(self, owner: UUID | None, endpoint: str) -> tuple[UUID, str]:
         validate_oauth_url(endpoint)
+        if httpx.URL(endpoint) == GITHUB_MCP_URL and self.github_client is None:
+            raise ValueError("GitHub sign-in needs an OAuth app configured on the backend.")
         if self.destinations is not None:
             self.destinations.require_url(httpx.URL(endpoint))
         await self.reserve(owner)
@@ -149,12 +189,19 @@ class ConnectorOAuth:
     async def _authorize(self, pending: _Pending) -> bool:
         state_key = None
         completed = False
+        github = httpx.URL(pending.connection.endpoint) == GITHUB_MCP_URL
 
         async def redirect(url: str) -> None:
             nonlocal state_key
             if pending.url.done():
                 raise ConnectorOAuthError("The server unexpectedly requested sign-in again.")
             validate_oauth_url(url)
+            if github:
+                target = httpx.URL(url)
+                if target.copy_with(query=None) != GITHUB_AUTHORIZE_URL:
+                    raise ConnectorOAuthError("GitHub OAuth requested an unexpected sign-in page.")
+                # Public repository reads use an unscoped GitHub OAuth token.
+                url = str(target.copy_remove_param("scope"))
             if self.destinations is not None:
                 target = httpx.URL(url)
                 self.destinations.require_url(target)
@@ -171,7 +218,13 @@ class ConnectorOAuth:
             return await pending.code
 
         try:
-            storage = _Storage(self.store, pending.owner, pending.connection, self.callback_url)
+            storage = _Storage(
+                self.store,
+                pending.owner,
+                pending.connection,
+                self.callback_url,
+                client=self.github_client if github else None,
+            )
             storage.provider.context.redirect_handler = redirect
             storage.provider.context.callback_handler = get_code
             with tracing_context(enabled=False):
@@ -182,6 +235,7 @@ class ConnectorOAuth:
                         auth=storage.provider,
                         initialize_timeout=SIGN_IN_TIMEOUT,
                         destinations=self.destinations,
+                        oauth_request_hook=_github_oauth_request if github else None,
                     ),
                 ):
                     completed = storage.tokens is not None
@@ -249,6 +303,13 @@ class ConnectorOAuth:
             )
             with tracing_context(enabled=False):
                 async with open_http_session(
-                    connection.endpoint, auth=storage.provider, destinations=self.destinations
+                    connection.endpoint,
+                    auth=storage.provider,
+                    destinations=self.destinations,
+                    oauth_request_hook=(
+                        _github_oauth_request
+                        if httpx.URL(connection.endpoint) == GITHUB_MCP_URL
+                        else None
+                    ),
                 ) as session:
                     yield session

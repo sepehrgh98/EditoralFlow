@@ -254,6 +254,8 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None) -
                     app.state.connector_store,
                     settings.connector_oauth_callback_url,
                     limits=app.state.demo_limits,
+                    github_client_id=settings.connector_github_client_id,
+                    github_client_secret=settings.connector_github_client_secret,
                 )
                 app.state.connector_oauth = oauth
                 detector = InjectionDetector(client)

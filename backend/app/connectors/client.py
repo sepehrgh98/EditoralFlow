@@ -1,6 +1,6 @@
 """Internal, short-lived MCP client sessions. No tools are exposed to the model here."""
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from datetime import timedelta
 from ipaddress import ip_address
@@ -58,15 +58,20 @@ async def open_http_session(
     auth: httpx.Auth | None = None,
     initialize_timeout: int = REQUEST_TIMEOUT,
     destinations: DemoDestinations | None = None,
+    oauth_request_hook: Callable[[httpx.Request], Awaitable[None]] | None = None,
 ) -> AsyncIterator[ClientSession]:
     validate_http_endpoint(url)
-    hooks = {"request": [_validate_oauth_request]} if auth is not None else None
+    request_hooks: list[Callable[[httpx.Request], Awaitable[None]]] = (
+        [_validate_oauth_request] if auth is not None else []
+    )
+    if oauth_request_hook is not None:
+        request_hooks.append(oauth_request_hook)
     async with (
         httpx.AsyncClient(
             auth=auth,
             timeout=REQUEST_TIMEOUT,
             trust_env=False,
-            event_hooks=hooks,
+            event_hooks={"request": request_hooks},
             transport=DemoConnectorTransport(destinations) if destinations is not None else None,
         ) as http,
         streamable_http_client(url, http_client=http) as (reader, writer, _),
