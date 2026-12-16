@@ -2,7 +2,7 @@
 title: Outside tool classification and fingerprints
 summary: Treat outside descriptions as untrusted, require the editor to confirm read access, and disable changed tools.
 status: accepted
-updated: 2026-12-07
+updated: 2026-12-15
 ---
 
 # ADR 0045: Outside tool classification and fingerprints
@@ -22,6 +22,8 @@ Each MCP server supplies its own tool descriptions, input schemas, and read-only
 ## Decision
 
 Classify an outside tool as read only once both the server supplies `readOnlyHint=true` and the editor confirms that tool. Unconfirmed tools count as capable of changes and start disabled. The editor can enable or disable the pinned tool. Enabling a tool that can change something makes it eligible to be proposed once proposed actions are implemented.
+
+In Settings, switching on a tool that carries the hint is the editor's confirmation. The screen says so above those tools and lists tools without the hint separately. One action replaces a separate confirm button that duplicated the switch. The API still receives the confirmation explicitly.
 
 Hash the original tool name, description, and canonical JSON input schema. On discovery, a changed hash or changed read-only hint clears confirmation and disables the tool until reviewed again. A settings update includes the fingerprint and hint the editor reviewed. An update for an obsolete definition is rejected.
 

@@ -71,7 +71,7 @@ Start here. Every documentation file is listed below with what it answers. Files
 | [0039](decisions/0039-exact-caches-and-verification-routing.md) | Use exact caches and keep routing opt-in | accepted |
 | [0043](decisions/0043-invite-only-editor-accounts.md) | Invite-only editor accounts | accepted |
 | [0044](decisions/0044-mcp-client-and-editor-owned-connections.md) | MCP client and editor-owned connections | accepted |
-| [0045](decisions/0045-outside-tool-classification-and-fingerprints.md) | Outside tool classification and fingerprints | accepted |
+| [0045](decisions/0045-outside-tool-classification-and-fingerprints.md) | Outside tools start off, switching on a lookup tool confirms read access, and changed tools switch off | accepted |
 | [0046](decisions/0046-editor-approved-connector-actions.md) | Editor-approved connector actions | accepted |
 | [0047](decisions/0047-outside-content-is-not-fact-check-evidence.md) | Outside content informs assistant answers separately from paper evidence | accepted |
 | [0048](decisions/0048-github-read-only-oauth.md) | Registered GitHub App, not an OAuth app, for public read-only lookups | accepted |

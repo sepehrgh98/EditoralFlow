@@ -1,15 +1,17 @@
 "use client";
 
-import { AlertTriangle, ExternalLink, Plus, RefreshCw } from "lucide-react";
+import { ExternalLink, MoreHorizontal, Plus, RefreshCw, Unplug } from "lucide-react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@/components/ui/dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { listConnections, listConnectorTools, type Connection, type ConnectorTool } from "@/lib/connectors-api";
-import { cn } from "@/lib/utils";
 
 import { ApiRequestError, apiRequest, jsonPost } from "../../reviews/reviews-api";
+import { ConnectorTools } from "./connector-tools";
 
 type SignIn = {
   id: string;
@@ -18,16 +20,17 @@ type SignIn = {
 };
 
 const SIGN_IN_MS = 5 * 60_000;
-const accessGroups = [
-  { access: "read", title: "Read only" },
-  { access: "write", title: "Changes something" },
-] as const;
+/** Friendly names only for exact official hosts, so another server cannot borrow one. */
+const KNOWN_APPS: Record<string, { name: string; toolPrefix?: string }> = {
+  "api.githubcopilot.com": { name: "GitHub" },
+  "mcp.notion.com": { name: "Notion", toolPrefix: "notion-" },
+};
 
 function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : "Something went wrong.";
 }
 
-function connectionTitle(endpoint: string) {
+function connectionHost(endpoint: string) {
   try {
     return new URL(endpoint).host;
   } catch {
@@ -234,8 +237,11 @@ function ConnectedApp({ connection, onDisconnect }: { connection: Connection; on
   const [busy, setBusy] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
   const [error, setError] = useState("");
+  const [confirming, setConfirming] = useState(false);
   const path = `/connectors/${connection.id}`;
-  const title = connectionTitle(connection.endpoint);
+  const host = connectionHost(connection.endpoint);
+  const known = connection.endpoint.startsWith("https://") ? KNOWN_APPS[host] : undefined;
+  const title = known?.name ?? host;
 
   useEffect(() => {
     if (!connection.connected) return;
@@ -301,6 +307,7 @@ function ConnectedApp({ connection, onDisconnect }: { connection: Connection; on
   }
 
   async function disconnect() {
+    setConfirming(false);
     setBusy(true);
     setError("");
     try {
@@ -318,87 +325,61 @@ function ConnectedApp({ connection, onDisconnect }: { connection: Connection; on
 
   return (
     <article className="overflow-hidden rounded-xl border border-border bg-surface" aria-label={title}>
-      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+      <div className="flex items-center justify-between gap-3 px-4 py-3">
         <div className="min-w-0">
           <h3 className="break-all text-sm font-semibold">{title}</h3>
-          <p className="break-all text-xs text-muted-foreground">{connection.endpoint}</p>
+          <p className="break-all text-xs text-muted-foreground" title={connection.endpoint}>
+            {[
+              tools?.length ? `${tools.filter((tool) => tool.enabled).length} of ${tools.length} tools on` : "",
+              known || !tools?.length ? host : "",
+            ].filter(Boolean).join(" · ")}
+          </p>
         </div>
-        <div className="flex flex-wrap items-center gap-1.5">
-          {connection.connected ? (
-            <Button size="sm" variant="ghost" disabled={busy || loading} onClick={refresh}>
-              <RefreshCw /> Refresh tools
-            </Button>
-          ) : <Badge>Sign-in pending</Badge>}
-          <Button size="sm" variant="danger" disabled={busy || loading} onClick={disconnect}>
-            {connection.connected ? "Disconnect" : "Cancel pending sign-in"}
-          </Button>
-        </div>
+        {connection.connected ? (
+          <div className="flex shrink-0 items-center gap-1.5">
+            <Badge tone="supported" dot>Connected</Badge>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button size="icon" variant="ghost" disabled={busy || loading} aria-label={`Options for ${title}`}>
+                  <MoreHorizontal />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onSelect={() => void refresh()}><RefreshCw /> Refresh tools</DropdownMenuItem>
+                <DropdownMenuItem className="text-danger" onSelect={() => setConfirming(true)}><Unplug /> Disconnect…</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        ) : (
+          <div className="flex flex-wrap items-center justify-end gap-1.5">
+            <Badge>Sign-in pending</Badge>
+            <Button size="sm" variant="danger" disabled={busy} onClick={disconnect}>Cancel pending sign-in</Button>
+          </div>
+        )}
       </div>
       {error && <p role="alert" className="border-t border-border px-4 py-3 text-sm text-danger">{error}</p>}
       {loading && <p role="status" className="border-t border-border px-4 py-3 text-sm text-muted-foreground">Loading tools…</p>}
       {tools?.length === 0 && <p className="border-t border-border px-4 py-3 text-sm text-muted-foreground">This app has no tools.</p>}
-      {accessGroups.map(({ access, title }) => {
-        const group = tools?.filter((tool) => tool.access === access) ?? [];
-        if (!group.length) return null;
-        return (
-          <section key={access} className="border-t border-border" aria-label={title}>
-            <h4 className="bg-muted/60 px-4 py-2 text-xs font-semibold">{title}</h4>
-            <ul className="divide-y divide-border">
-              {group.map((tool) => (
-                <li key={tool.name} className="flex flex-wrap items-start justify-between gap-3 px-4 py-3">
-                  <div className="min-w-0 flex-1 basis-48 space-y-1">
-                    <p className="flex flex-wrap items-center gap-2">
-                      <code className="break-all text-sm font-medium">{tool.remote_name}</code>
-                      {tool.needs_review && <Badge>Review required</Badge>}
-                    </p>
-                    {tool.description && (
-                      <p className="whitespace-pre-wrap break-words text-sm text-muted-foreground">{tool.description}</p>
-                    )}
-                    {tool.instruction_warning && (
-                      <p className="flex items-center gap-1.5 text-xs font-medium text-review">
-                        <AlertTriangle aria-hidden className="size-3.5 shrink-0" /> Possible hidden instructions
-                      </p>
-                    )}
-                    <details className="text-xs text-muted-foreground">
-                      <summary className="cursor-pointer">Input schema</summary>
-                      <pre className="mt-1 max-h-44 overflow-auto rounded bg-muted p-2">{JSON.stringify(tool.input_schema, null, 2)}</pre>
-                    </details>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    {tool.read_only_hint && tool.access === "write" && (
-                      <Button
-                        size="sm"
-                        disabled={busy}
-                        aria-label={`Confirm read-only for ${tool.remote_name}`}
-                        onClick={() => void update(tool, true, true)}
-                      >
-                        Confirm read-only
-                      </Button>
-                    )}
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={tool.enabled}
-                      aria-label={`Enable ${tool.remote_name}`}
-                      disabled={busy}
-                      onClick={() => void update(tool, tool.access === "read", !tool.enabled)}
-                      className={cn(
-                        "relative h-5 w-9 rounded-full border border-input transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50",
-                        tool.enabled ? "bg-primary" : "bg-muted",
-                      )}
-                    >
-                      <span aria-hidden className={cn(
-                        "absolute left-0.5 top-0.5 size-3.5 rounded-full border border-border bg-background transition-transform",
-                        tool.enabled && "translate-x-4",
-                      )} />
-                    </button>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </section>
-        );
-      })}
+      {!!tools?.length && (
+        <ConnectorTools
+          tools={tools}
+          namePrefix={known?.toolPrefix}
+          busy={busy}
+          onChange={(tool, confirmed, enabled) => void update(tool, confirmed, enabled)}
+        />
+      )}
+      <Dialog open={confirming} onOpenChange={setConfirming}>
+        <DialogContent>
+          <DialogTitle>Disconnect {title}?</DialogTitle>
+          <DialogDescription>
+            This removes the saved sign-in and your tool choices. To use {title} again, you’ll need to sign in and turn its tools back on.
+          </DialogDescription>
+          <DialogFooter>
+            <DialogClose asChild><Button>Cancel</Button></DialogClose>
+            <Button variant="danger" onClick={() => void disconnect()}>Disconnect</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </article>
   );
 }

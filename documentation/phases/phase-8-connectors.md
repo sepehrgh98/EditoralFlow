@@ -209,3 +209,7 @@ The official GitHub read-only endpoint requires a registered client. EditoralFlo
 On December 15, 2026, the first live test used a GitHub OAuth app without scopes. Sign-in and tool listing worked, but the assistant could not read the latest release of a public repository. After switching to a GitHub App, the assistant answered the same question with the version and release link. Token renewal is covered by a scripted test and has not been observed live. See [ADR 0048](../decisions/0048-github-read-only-oauth.md).
 
 The test also led to three fixes: the assistant names a missing permission, removes copied boundary tags from answers, and shows web links as clickable addresses.
+
+### Follow-up Connected apps screen
+
+The first version listed every tool at once, placed unconfirmed lookup tools under **Changes something**, and gave each one both a confirm button and a switch. The owner found it messy. The screen now shows the tools that are on, keeps the rest behind **Add more tools** with search, and uses one switch per tool. Disconnecting asks first. See [ADR 0045](../decisions/0045-outside-tool-classification-and-fingerprints.md).

@@ -96,7 +96,7 @@ With Postgres configured, set `CONNECTOR_TOKEN_KEY` to a base64-encoded 32-byte 
 
 Set `CONNECTOR_OAUTH_CALLBACK_URL=http://127.0.0.1:8000/connectors/oauth/callback` and use Postgres with the connector key configured. Start the fixture with `--oauth` and use one backend process on loopback. If the backend uses another port, set the callback URL to match.
 
-In **Settings → Integrations → Connected apps**, choose **Add app**, enter `http://127.0.0.1:8765/mcp`, and choose **Sign in**. Complete sign-in in the pop-up. If your browser blocks the pop-up, use **Open sign-in** in Settings. When you return, the app shows its tools by access kind. Confirm read-only access where appropriate, use the switches to enable or disable tools, and choose **Disconnect** to remove the app.
+In **Settings → Integrations → Connected apps**, choose **Add app**, enter `http://127.0.0.1:8765/mcp`, and choose **Sign in**. Complete sign-in in the pop-up. If your browser blocks the pop-up, use **Open sign-in** in Settings. When you return, all tools start off. Open **Add more tools** and switch on the ones you need. Switching on a tool under **Looks things up** also confirms that it only reads. To refresh the tool list or remove the app, use its **⋯** menu.
 
 To test the API directly, start sign-in from a terminal:
 
@@ -128,7 +128,7 @@ In the fixture's tool catalog, enable `send_message` under **Changes something**
 
 ## Import a fixture document as a review
 
-Confirm read-only access for `search_documents` and `get_document` in the fixture's tool catalog. In **New review**, choose **Import from a connected app** and select the fixture server. Use `search_documents` to find “Methods memo.” Select the result, then choose `get_document` to preview its text. Choose **Import and submit for review** to save the preview as version 1. Cancelling the picker creates no review.
+Under **Add more tools** for the fixture app, switch on **Search documents** and **Get document**. In **New review**, choose **Import from a connected app** and select the fixture server. Use `search_documents` to find “Methods memo.” Select the result, then choose `get_document` to preview its text. Choose **Import and submit for review** to save the preview as version 1. Cancelling the picker creates no review.
 
 
 ## Demo configuration
@@ -148,7 +148,7 @@ The runner uses the repository's synthetic MCP mailbox. It measures whether each
 
 ## Connect Notion for an editor smoke test
 
-Use `https://mcp.notion.com/mcp` in **Settings → Integrations → Connected apps** and authorize the intended workspace in the sign-in window. For a private scratch page, review the full proposed arguments and confirm that draft mode is selected and no parent is specified before clicking **Run**. In **New review → Import from a connected app**, choose **Notion**, paste the page link, and click **Preview**, then **Import for review**. The Notion fetch tool must be enabled in Integrations. See [Notion MCP documentation](https://developers.notion.com/guides/mcp/overview).
+Use `https://mcp.notion.com/mcp` in **Settings → Integrations → Connected apps** and authorize the intended workspace in the sign-in window. For a private scratch page, review the full proposed arguments and confirm that draft mode is selected and no parent is specified before clicking **Run**. In **New review → Import from a connected app**, choose **Notion**, paste the page link, and click **Preview**, then **Import for review**. Notion's **Fetch** tool must be switched on in Integrations. See [Notion MCP documentation](https://developers.notion.com/guides/mcp/overview).
 
 
 ## Connect GitHub for read-only repository lookups
