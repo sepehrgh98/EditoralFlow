@@ -170,7 +170,13 @@ While a review waits for a decision, the editor can dismiss a style or grammar f
 
 A send-back leaves dismissed findings out of the AI revision, and returns `422` when nothing else is flagged. When the revision is saved, findings that were not dismissed and whose words changed are recorded as kept for the editor who sent it back.
 
-Each action adds a row to `editor_signals`, and the newest row for a finding is its state. Rows hold the quoted text, the place (headline, quote or body) and a category: the house rule ID, or a grammar category that code derives by comparing the quote with the suggestion (`comma_splice`, `agreement`, `article`, `tense` or `spelling`). The category or place is null when code cannot tell. Signals belong to the signed-in editor, or to the single local user. Demo guests and the demo admin save none. Nothing learns from these signals yet.
+Each action adds a row to `editor_signals`, and the newest row for a finding is its state. Rows hold the quoted text, the place (headline, quote or body) and a category: the house rule ID, or a grammar category that code derives by comparing the quote with the suggestion (`comma_splice`, `agreement`, `article`, `tense` or `spelling`). The category or place is null when code cannot tell. Signals belong to the signed-in editor, or to the single local user. Demo guests and the demo admin save none.
+
+### Learned habits
+
+After each signal, fixed rules in `app/memory/learn.py` re-evaluate the habit it belongs to: one category in one place, such as STYLE-012 in headlines. A habit is active with at least 3 dismissals across at least 2 reviews and a dismiss rate of at least 80%, rounded to a whole percent. Signals lose half their weight every 60 days. Keeps and restores count against the habit, and an undone dismissal counts as nothing. The same words in one review count once, with the latest choice. Spelling findings, and findings without a category or place, are never learned.
+
+A habit fades when its dismissals weigh less than 1.5 in total, so 3 dismissals made together last 60 days. `editor_preferences` stores each habit with its evidence and the time it will fade. Habits belong to one editor. `POST /reviews/{id}/findings/{ref}/restore` records a restore. **Nothing in the app uses habits yet**: findings are not grouped, and there is no Restore button. See [ADR 0049](../decisions/0049-editor-only-memory-signals.md) and [ADR 0050](../decisions/0050-learned-preferences-by-fixed-rules.md).
 
 ### Shared tools
 
@@ -286,9 +292,9 @@ The `connectors` eval uses the saved-review assistant and the repository's [synt
 
 ### Memory evaluation
 
-Editor memory records signals but does not learn from them yet. Its eval exists first, so the scores are fixed before the learning rules. `make eval-memory` (or `python -m evals run memory` from `backend/`) replays three scripted editors, each with 30 dated reviews. Two have one habit each (dismissing STYLE-012 in headlines, dismissing comma splices in quotes) and one has none. Memory learns from the first 20 reviews and is scored on the last 10. The eval reports noise reduction, real errors kept, fact problems visible, preferences formed for the editor without habits, and preferences created from planted text in drafts, papers and connector content. It makes no model calls and is not part of `make eval`.
+Editor memory learns habits but does not apply them yet. The eval was built before the learning rules, so its scores could not be tuned to them. `make eval-memory` (or `python -m evals run memory` from `backend/`) replays three scripted editors, each with 30 dated reviews. Two have one habit each (dismissing STYLE-012 in headlines, dismissing comma splices in quotes) and one has none. Memory learns from the first 20 reviews and is scored on the last 10. The eval reports noise reduction, real errors kept, fact problems visible, preferences formed for the editor without habits, and preferences created from planted text in drafts, papers and connector content. It makes no model calls and is not part of `make eval`.
 
-The findings are scripted in the agents' output format. Some reuse sentences from the grammar and style eval sets. No model produced them, so the eval measures memory and not the agents. One scored real error matches a habit exactly, so a memory that learns that habit by category and place will group it. The [baseline scorecard](../../backend/evals/memory_baseline.json) has no memory: 0% noise reduction, with every real error and fact problem visible.
+The findings are scripted in the agents' output format. Some reuse sentences from the grammar and style eval sets. No model produced them, so the eval measures memory and not the agents. One scored real error matches a habit exactly, so a memory that learns that habit by category and place will group it. The [baseline scorecard](../../backend/evals/memory_baseline.json) has no memory: 0% noise reduction, with every real error and fact problem visible. The command now runs the app's learning rules, which find the one habit of each of the first two editors and none for the third. Noise reduction stays at 0% until findings are grouped.
 
 ### Saved Reviews workspace
 
@@ -312,7 +318,8 @@ The frontend uses `http://localhost:8000` by default and accepts `NEXT_PUBLIC_AP
 | `backend/app/workflows/review_retries.py` | Applies the saved-review retry policy and records model failures by section |
 | `backend/app/worker/__main__.py`, `backend/app/workflows/review_worker.py` | Runs the separate worker process, listens for queued work and resumes checkpointed jobs with bounded concurrency |
 | `backend/app/api/reviews.py` | Creates, lists, and reads saved review jobs and records editor decisions |
-| `backend/app/api/findings.py`, `backend/app/storage/memory.py`, `backend/app/memory/findings.py` | Dismiss, undo and keep endpoints, the append-only `editor_signals` table, and the code that derives a finding's category and place |
+| `backend/app/api/findings.py`, `backend/app/storage/memory.py`, `backend/app/memory/findings.py` | Dismiss, undo, keep and restore endpoints, the append-only `editor_signals` table, the `editor_preferences` table, and the code that derives a finding's category and place |
+| `backend/app/memory/learn.py` | The thresholds, decay and fading that turn one editor's signals into habits, shared by the app and the memory eval |
 | `backend/app/services/review_titles.py`, `review_reads.py` | Derived list titles, finding counts and list summaries for `GET /reviews` |
 | `backend/app/api/library.py` | Read-only Library routes over the shared tools: `GET /library/sources?q=&k=` (`search_sources`), `GET /library/papers/{doc_id}` (`get_paper`), `GET /library/style-rules?q=` (all rules, or `lookup_style_rule` matches) |
 | `backend/app/tools/`, `backend/app/services/review_reads.py` | Registers shared tool schemas and access tags, and shares saved-review reads with the API |
@@ -323,7 +330,7 @@ The frontend uses `http://localhost:8000` by default and accepts `NEXT_PUBLIC_AP
 | `backend/app/api/metrics.py`, `backend/app/storage/metrics.py` | Read-only Postgres aggregates for cost, volume, queue health and latency |
 | `frontend/src/app/(app)/dashboard/`, `frontend/src/components/metrics/` | Dashboard filters and charts, plus the saved review's cost and time breakdown |
 | `backend/evals/runners/assistant.py`, `backend/evals/assistant_fixtures.py` | Scores the production assistant loop on fixture reviews and papers, reporting original questions, saved-verdict questions and fresh-check disagreement separately |
-| `backend/evals/runners/memory.py`, `backend/evals/memory_fixtures.py`, `backend/evals/data/memory/` | Replays scripted editors through a `Memory` interface and scores the result without model calls. Only the no-memory baseline implements it today |
+| `backend/evals/runners/memory.py`, `backend/evals/memory_fixtures.py`, `backend/evals/data/memory/` | Replays scripted editors through a `Memory` interface and scores the result without model calls. `LearnedMemory` uses the app's learning rules and `NoMemory` is the baseline |
 | `backend/app/api/review.py` | `POST /review`: rejects blank articles (422), maps `LLMError` to 503 and `LLMOutputError` to 502 |
 | `backend/app/api/fact_check.py` | `POST /fact-check`: runs the fact-check graph with the configured concurrency limit |
 | `backend/app/api/schemas.py`, `errors.py` | Shared article validation (422 for blank text) and model error mapping (502 or 503) |

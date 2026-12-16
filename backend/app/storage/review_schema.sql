@@ -148,7 +148,7 @@ CREATE TABLE IF NOT EXISTS editor_signals (
     review_id uuid NOT NULL,
     version integer NOT NULL,
     finding_ref text NOT NULL,
-    action text NOT NULL CHECK (action IN ('dismissed', 'undone', 'kept')),
+    action text NOT NULL CHECK (action IN ('dismissed', 'undone', 'kept', 'restored')),
     section text NOT NULL CHECK (section IN ('grammar', 'style')),
     category text,
     place text CHECK (place IN ('headline', 'quote', 'body')),
@@ -160,3 +160,23 @@ CREATE TABLE IF NOT EXISTS editor_signals (
 CREATE INDEX IF NOT EXISTS editor_signals_review_idx
     ON editor_signals (review_id, version, finding_ref, id DESC);
 CREATE INDEX IF NOT EXISTS editor_signals_editor_idx ON editor_signals (editor_account_id, id);
+-- Tables created before "restored" was added carry the shorter list.
+ALTER TABLE editor_signals DROP CONSTRAINT IF EXISTS editor_signals_action_check;
+ALTER TABLE editor_signals ADD CONSTRAINT editor_signals_action_check
+    CHECK (action IN ('dismissed', 'undone', 'kept', 'restored'));
+
+-- Habits learned from editor_signals by fixed rules. Active means active and not yet faded.
+CREATE TABLE IF NOT EXISTS editor_preferences (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    editor_account_id uuid REFERENCES editor_accounts (id) ON DELETE CASCADE,
+    section text NOT NULL CHECK (section IN ('grammar', 'style')),
+    category text NOT NULL,
+    place text NOT NULL CHECK (place IN ('headline', 'quote', 'body')),
+    dismissed integer NOT NULL,
+    total integer NOT NULL,
+    reviews integer NOT NULL,
+    active boolean NOT NULL,
+    turned_on_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+    fades_at timestamptz NOT NULL,
+    UNIQUE NULLS NOT DISTINCT (editor_account_id, section, category, place)
+);

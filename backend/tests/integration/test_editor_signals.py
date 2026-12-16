@@ -10,6 +10,7 @@ from pydantic import SecretStr
 from app.agents.revise import RevisionAnswer
 from app.main import create_app
 from app.memory.findings import ReviewFinding
+from app.memory.learn import SignalAction
 from app.models.editor_decision import SendBackDecision
 from app.security.workspaces import hash_password
 from app.storage.editor_accounts import EditorAccounts
@@ -104,6 +105,7 @@ async def test_dismiss_undo_keep_and_send_back(database_url: str, tmp_path: Path
         # Dismissals belong to one draft version.
         assert client.get(f"{base}/dismissed").json()["dismissed"] == []
         assert client.post(f"{base}/grammar:0/keep", json={"version": 2}).status_code == 204
+        assert client.post(f"{base}/grammar:0/restore", json={"version": 2}).status_code == 204
 
     [prompt] = revision_prompts
     assert "report were" in prompt and "tests was" not in prompt
@@ -116,6 +118,7 @@ async def test_dismiss_undo_keep_and_send_back(database_url: str, tmp_path: Path
         ("grammar:1", "undone", "agreement", "body", "report were", None, 1),
         ("grammar:1", "kept", "agreement", "body", "report were", None, 1),
         ("grammar:0", "kept", "agreement", "body", "tests was", None, 2),
+        ("grammar:0", "restored", "agreement", "body", "tests was", None, 2),
     ]
 
 
@@ -197,3 +200,54 @@ async def test_editors_do_not_see_each_other_and_deletion_clears_signals(
     async with await AsyncConnection.connect(database_url) as conn:
         await conn.execute("DELETE FROM editor_accounts WHERE id = %s", (editor,))
     assert await signals(database_url) == []
+
+
+async def test_habit_turns_on_off_and_fades_for_one_editor(database_url: str) -> None:
+    repository = ReviewRepository(database_url)
+    await repository.initialize()
+    await repository.initialize()  # The schema, including the changed check, can run again
+    finding = ReviewFinding("style:0", "style", "STYLE-012", "headline", "higher trust")
+    editor = uuid4()
+    async with await AsyncConnection.connect(database_url) as conn:
+        await conn.execute(
+            "INSERT INTO editor_accounts (id, email) VALUES (%s, 'one@example.test')", (editor,)
+        )
+
+    async def signal(action: SignalAction, owner: UUID | None = None) -> None:
+        job = await repository.create_review(DRAFT)
+        assert await repository.transition(job.id, expected="queued", status="waiting_for_editor")
+        assert await repository.memory.record(
+            action, finding, review_id=job.id, version=1, editor=owner
+        )
+
+    # Three reviews at once: whichever saves last must count all three.
+    await asyncio.gather(*(signal("dismissed") for _ in range(3)))
+    [habit] = await repository.memory.habits(None)
+    assert (habit.key.category, habit.key.place) == ("STYLE-012", "headline")
+    assert (habit.dismissed, habit.total, habit.reviews) == (3, 3, 3)
+    assert await repository.memory.habits(editor) == []
+    await signal("dismissed", editor)
+    assert await repository.memory.habits(editor) == []
+
+    async def started() -> object:
+        async with await AsyncConnection.connect(database_url) as conn:
+            cursor = await conn.execute("SELECT turned_on_at FROM editor_preferences")
+            [row] = await cursor.fetchall()
+            return row[0]
+
+    first_start = await started()
+    await signal("dismissed")
+    assert await started() == first_start
+    await signal("restored")
+    assert len(await repository.memory.habits(None)) == 1  # 4 of 5
+    await signal("kept")
+    assert await repository.memory.habits(None) == []  # 4 of 6
+
+    for _ in range(4):
+        await signal("dismissed")
+    assert len(await repository.memory.habits(None)) == 1  # 8 of 10
+    assert await started() != first_start
+
+    async with await AsyncConnection.connect(database_url) as conn:
+        await conn.execute("UPDATE editor_preferences SET fades_at = now() - interval '1 second'")
+    assert await repository.memory.habits(None) == []

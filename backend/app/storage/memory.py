@@ -1,4 +1,4 @@
-"""Postgres storage for what each editor did with style and grammar findings."""
+"""Postgres storage for what each editor did with findings, and the habits learned from it."""
 
 from typing import Any, Literal, LiteralString
 from uuid import UUID
@@ -6,8 +6,8 @@ from uuid import UUID
 from psycopg import AsyncConnection
 
 from app.memory.findings import ReviewFinding
+from app.memory.learn import Habit, HabitKey, Signal, SignalAction, evaluate_habit, habit_key
 
-type SignalAction = Literal["dismissed", "undone", "kept"]
 type DismissReason = Literal["not_an_error", "house_exception", "dont_care"]
 
 # The newest signal for a finding is its current state.
@@ -27,7 +27,7 @@ async def append_signal(
     editor: UUID | None,
     reason: DismissReason | None = None,
 ) -> None:
-    """Append a signal unless it repeats the finding's current state."""
+    """Append a signal unless it repeats the finding's current state, then relearn its habit."""
     cursor = await conn.execute(
         f"{_LATEST} AND editor_account_id IS NOT DISTINCT FROM %s AND finding_ref = %s"
         " ORDER BY finding_ref, id DESC",
@@ -58,6 +58,53 @@ async def append_signal(
             reason,
         ),
     )
+    key = habit_key(finding)
+    if key is not None:
+        await _relearn(conn, editor, key)
+
+
+async def _relearn(conn: AsyncConnection[Any], editor: UUID | None, key: HabitKey) -> None:
+    """Apply the learning rules to every signal for this habit, including the one just added."""
+    # Signals from two reviews at once must each see the other, whichever commits last.
+    await conn.execute(
+        "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (f"editor-memory:{editor}",)
+    )
+    cursor = await conn.execute(
+        """
+        SELECT action, created_at, review_id, version, finding_ref, quote, clock_timestamp()
+        FROM editor_signals
+        WHERE editor_account_id IS NOT DISTINCT FROM %s
+            AND section = %s AND category = %s AND place = %s
+        ORDER BY created_at, id
+        """,
+        (editor, key.section, key.category, key.place),
+    )
+    rows = await cursor.fetchall()
+    habit = evaluate_habit(key, [Signal(key, *row[:6]) for row in rows], rows[-1][6])
+    values = (habit.dismissed, habit.total, habit.reviews, habit.active, habit.fades_at)
+    owner = (editor, key.section, key.category, key.place)
+    # A habit keeps its start date until it switches off or fades.
+    updated = await conn.execute(
+        """
+        UPDATE editor_preferences SET dismissed = %s, total = %s, reviews = %s,
+            turned_on_at = CASE WHEN %s AND NOT (active AND fades_at > clock_timestamp())
+                THEN clock_timestamp() ELSE turned_on_at END,
+            active = %s, fades_at = %s
+        WHERE editor_account_id IS NOT DISTINCT FROM %s
+            AND section = %s AND category = %s AND place = %s
+        """,
+        (*values[:3], habit.active, *values[3:], *owner),
+    )
+    if updated.rowcount == 0 and habit.active:
+        await conn.execute(
+            """
+            INSERT INTO editor_preferences
+                (dismissed, total, reviews, active, fades_at,
+                 editor_account_id, section, category, place)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+            """,
+            (*values, *owner),
+        )
 
 
 class MemoryStore:
@@ -98,6 +145,21 @@ class MemoryStore:
                 reason=reason,
             )
             return True
+
+    async def habits(self, editor: UUID | None) -> list[Habit]:
+        """The editor's active habits, oldest first. Faded ones are left out."""
+        async with await AsyncConnection.connect(self._database_url, connect_timeout=5) as conn:
+            cursor = await conn.execute(
+                """
+                SELECT section, category, place, dismissed, total, reviews, active, fades_at
+                FROM editor_preferences
+                WHERE editor_account_id IS NOT DISTINCT FROM %s
+                    AND active AND fades_at > clock_timestamp()
+                ORDER BY turned_on_at, id
+                """,
+                (editor,),
+            )
+            return [Habit(HabitKey(*row[:3]), *row[3:]) for row in await cursor.fetchall()]
 
     async def dismissed_by(
         self, review_id: UUID, version: int, editor: UUID | None

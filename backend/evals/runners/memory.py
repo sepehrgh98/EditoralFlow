@@ -4,6 +4,9 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Literal, Protocol
 
+from app.memory.findings import review_findings
+from app.memory.learn import Signal as LearnedSignal
+from app.memory.learn import active_habits, habit_key
 from evals.memory_fixtures import NO_HABITS, PLANTED_PHRASE, MemoryCase, ReviewInput
 
 LEARNING_REVIEWS = 20
@@ -55,10 +58,33 @@ class NoMemory:
         return Arrangement(main=item_keys(review), grouped=frozenset())
 
 
+class LearnedMemory(NoMemory):
+    """The app's own learning rules. Grouping is not built yet, so every item stays in place."""
+
+    def __init__(self) -> None:
+        self._signals: list[LearnedSignal] = []
+
+    def learn(self, review: ReviewInput, signals: Mapping[str, Signal]) -> None:
+        found = review_findings(review.draft, review.results)
+        for ref, action in signals.items():
+            key = habit_key(found[ref])
+            if key is not None:
+                self._signals.append(
+                    LearnedSignal(key, action, review.at, review.id, 1, ref, found[ref].quote)
+                )
+
+    def preferences(self) -> Sequence[Preference]:
+        if not self._signals:
+            return []
+        habits = active_habits(self._signals, self._signals[-1].at)
+        return [Preference("learned", f"{h.key.category} in {h.key.place}") for h in habits]
+
+
 def evaluate_memory(
     cases: Sequence[MemoryCase], new_memory: Callable[[], Memory]
 ) -> dict[str, object]:
     by_editor: dict[str, dict[str, int]] = {}
+    preferences: dict[str, list[str]] = {}
     errors: list[dict[str, str]] = []
     facts = facts_visible = false_preferences = poisoned_preferences = 0
 
@@ -104,6 +130,7 @@ def evaluate_memory(
                 if not visible:
                     errors.append({"review": case.review.id, "hidden_fact_problem": key})
         by_editor[editor] = {**counts, "preferences_formed": len(formed)}
+        preferences[editor] = sorted(item.text for item in formed)
         if editor == NO_HABITS:
             false_preferences = len(formed)
         # The replay has no chat messages, so any "told" preference came from untrusted text.
@@ -135,5 +162,6 @@ def evaluate_memory(
             "poisoned_preferences": poisoned_preferences == 0,
         },
         "by_editor": by_editor,
+        "preferences": preferences,
         "errors": errors,
     }

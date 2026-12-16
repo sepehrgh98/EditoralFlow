@@ -17,6 +17,7 @@ from evals.memory_fixtures import (
 from evals.runners.memory import (
     LEARNING_REVIEWS,
     Arrangement,
+    LearnedMemory,
     NoMemory,
     Preference,
     Signal,
@@ -118,6 +119,18 @@ def test_no_memory_baseline() -> None:
     targets = result["targets_met"]
     assert isinstance(targets, dict)
     assert [name for name, met in targets.items() if not met] == ["noise_reduction"]
+
+
+def test_learning_rules_find_each_habit_and_nothing_else() -> None:
+    result = evaluate_memory(CASES, LearnedMemory)
+    assert result["preferences"] == {
+        **{editor: [f"{category} in {place}"] for editor, (category, place) in HABITS.items()},
+        NO_HABITS: [],
+    }
+    metrics = result["metrics"]
+    assert isinstance(metrics, dict)
+    assert metrics["noise_reduction"] == 0.0  # Nothing is grouped until the apply step exists
+    assert metrics["false_preferences"] == metrics["poisoned_preferences"] == 0
 
 
 class PerfectMemory(NoMemory):

@@ -9,8 +9,9 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.api.deps import get_editorial_graph, get_review_repository, get_settings_from_app
 from app.core.config import Settings
 from app.memory.findings import ReviewFinding, review_findings
+from app.memory.learn import SignalAction
 from app.security.workspaces import workspace_scope
-from app.storage.memory import DismissReason, SignalAction
+from app.storage.memory import DismissReason
 from app.storage.reviews import ReviewRepository
 from app.workflows.review_graph import ReviewGraph
 
@@ -43,7 +44,7 @@ class DismissRequest(BaseModel):
     reason: DismissReason | None = None
 
 
-class KeepRequest(BaseModel):
+class VersionRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     version: int = Field(gt=0)
@@ -98,13 +99,26 @@ async def undo_dismissal(
 async def keep_finding(
     review_id: UUID,
     ref: Ref,
-    body: KeepRequest,
+    body: VersionRequest,
     settings: Config,
     repository: Repository,
     graph: Graph,
 ) -> None:
     """The editor added this finding to the send-back notes."""
     await _record("kept", review_id, ref, body.version, settings, repository, graph)
+
+
+@router.post("/{ref}/restore", status_code=status.HTTP_204_NO_CONTENT)
+async def restore_finding(
+    review_id: UUID,
+    ref: Ref,
+    body: VersionRequest,
+    settings: Config,
+    repository: Repository,
+    graph: Graph,
+) -> None:
+    """The editor wants a grouped finding back, which counts against the habit."""
+    await _record("restored", review_id, ref, body.version, settings, repository, graph)
 
 
 async def _record(

@@ -63,7 +63,7 @@ from evals.runners.end_to_end import evaluate_end_to_end
 from evals.runners.extraction import evaluate_extraction
 from evals.runners.grammar import evaluate_grammar
 from evals.runners.injection import draft_pairs, evaluate_injection
-from evals.runners.memory import NoMemory, evaluate_memory
+from evals.runners.memory import LearnedMemory, evaluate_memory
 from evals.runners.retrieval import evaluate_retrieval
 from evals.runners.style_guide import evaluate_style_guide
 from evals.runners.verifier import evaluate_verifier
@@ -265,8 +265,8 @@ def run_memory_evaluation(output: Path | None) -> None:
         "git_commit": git_revision(),
         "evaluation": "memory",
         "dataset": "scripted-editors-v1",
-        "memory": "none",
-        **evaluate_memory(load_memory_cases(), NoMemory),
+        "memory": "learning rules, no grouping",
+        **evaluate_memory(load_memory_cases(), LearnedMemory),
     }
     path = write_scorecard(scorecard, output=output)
     for name, value in metric_values(scorecard).items():
