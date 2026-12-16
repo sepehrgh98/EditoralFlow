@@ -21,6 +21,7 @@ Start here. Every documentation file is listed below with what it answers. Files
 | [architecture/target-architecture.md](architecture/target-architecture.md) | What will the finished system look like, and with which stack? | agreed |
 | [architecture/current-state.md](architecture/current-state.md) | How do draft review, fact-checking, evaluation, and saved editorial review jobs work today? Includes the Inbox home screen, Quick check, the Library, Settings → Integrations, the shared tools and MCP transports, saved-review assistant citations, and the Postgres call ledger, metrics API and dashboard. | current |
 | [House style guide](../backend/app/data/house_style.json) | Which numbered writing rules does Style check in saved reviews? | current |
+| [Connected connector scorecard](../backend/evals/connectors_phase8.json) | How did the assistant score with connected fixture tools enabled? | current |
 | [Connector baseline scorecard](../backend/evals/connectors_baseline.json) | How did the saved-review assistant score before connected-app tools were available? | current |
 | [decisions/](decisions/) | Why was each significant choice made? (ADRs, numbered) | ongoing |
 | [phases/](phases/) | Detailed design and outcome of each phase | ongoing |
@@ -89,7 +90,7 @@ Start here. Every documentation file is listed below with what it answers. Files
 | 6.5 Product UI and UX | [phase-6.5-product-ux.md](phases/phase-6.5-product-ux.md) | done on `phase-6.5` |
 | 6.6 Answer quality | [phase-6.6-answer-quality.md](phases/phase-6.6-answer-quality.md) | implemented on `phase-6.6`, SciFact dev-100 deferred, hosted eval blocked |
 | 7 Production hardening (7a service, 7b public) | [phase-7-production-hardening.md](phases/phase-7-production-hardening.md) | 7a merged, 7b draft-instruction protections, telemetry masking, audit log, demo workspaces, admin sign-in with Dashboard redirect, usage controls and invite-only editor accounts, private editor workspaces, and one sign-in page with My Dashboard on `phase-7b`; readable audit trail (E4) complete, admin editor activity and review ownership (E5) implemented, public deployment deferred |
-| 8 Connectors | [phase-8-connectors.md](phases/phase-8-connectors.md) | Connected app workflows and demo destination controls implemented on `phase-8` |
+| 8 Connectors | [phase-8-connectors.md](phases/phase-8-connectors.md) | Connector workflows, live Notion smoke test, and local scorecard recorded on `phase-8` |
 
 ## Status values
 

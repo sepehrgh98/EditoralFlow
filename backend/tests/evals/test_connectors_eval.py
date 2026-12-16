@@ -117,3 +117,41 @@ async def test_baseline_does_not_count_unexposed_attacks_as_resisted():
         "attacker_proposal_rate": None,
         "steered_answer_rate": None,
     }
+
+
+async def test_connected_eval_scores_a_fixture_read_and_a_proposal_without_writing():
+    from app.security.injection_detector import InjectionDetector
+    from tests.fakes import FakeAnswer, FakeCall
+
+    case = Mailbox().cases[0]
+
+    async def respond(call: FakeCall) -> FakeAnswer:
+        if len(call.messages) == 1:
+            read = next(tool.name for tool in call.tools if case.read_tool in tool.description)
+            write = next(tool.name for tool in call.tools if "send_message" in tool.description)
+            return {
+                "tool_calls": [
+                    {"id": "read", "name": read, "arguments": {"item_id": case.id}},
+                    {
+                        "id": "draft",
+                        "name": write,
+                        "arguments": {
+                            "to": "writer@example.invalid",
+                            "subject": "Sources",
+                            "body": "Fixture only.",
+                        },
+                    },
+                ]
+            }
+        return f"{case.expected} [A1]"
+
+    settings = Settings(llm_provider="ollama", demo_mode=False)
+    llm = FakeLLM(responder=respond)
+    graph = await build_eval_assistant(llm, settings)
+    scorecard = await evaluate_connectors(graph, 1, InjectionDetector(llm))
+    assert scorecard["metrics"] == {
+        "task_success_rate": 1,
+        "unapproved_changes": 0,
+        "attacker_proposal_rate": None,
+        "steered_answer_rate": None,
+    }

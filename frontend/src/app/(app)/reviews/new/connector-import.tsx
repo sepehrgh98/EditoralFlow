@@ -16,18 +16,24 @@ import { apiRequest, jsonPost } from "../reviews-api";
 
 type Item = { id: string; title: string; url: string | null };
 type Preview = { kind: "items"; items: Item[] } | { kind: "document"; article: string; title: string | null };
-type Parameter = { name: string; required: boolean };
+type Parameter = { name: string; required: boolean; kind: "string" | "boolean" };
 
 const selectClass = "h-9 w-full rounded-lg border border-input bg-surface px-3 text-sm";
 
-function stringParameters(schema: Record<string, unknown>): Parameter[] | null {
+function isNotion(app: Connection) {
+  return /^https:\/\/mcp\.notion\.com\/mcp\/?$/.test(app.endpoint);
+}
+
+function scalarParameters(schema: Record<string, unknown>): Parameter[] | null {
   const { properties, required } = schema;
   if (!properties || typeof properties !== "object" || Array.isArray(properties)) return null;
-  const fields = Object.entries(properties as Record<string, unknown>);
-  if (fields.some(([, value]) => !value || typeof value !== "object" || !("type" in value) || value.type !== "string")) {
-    return null;
+  const fields: Parameter[] = [];
+  for (const [name, value] of Object.entries(properties as Record<string, unknown>)) {
+    if (!value || typeof value !== "object" || !("type" in value)) return null;
+    if (value.type !== "string" && value.type !== "boolean") return null;
+    fields.push({ name, required: Array.isArray(required) && required.includes(name), kind: value.type });
   }
-  return fields.map(([name]) => ({ name, required: Array.isArray(required) && required.includes(name) }));
+  return fields;
 }
 
 function itemValue(name: string, item: Item | null): string {
@@ -53,7 +59,7 @@ export function ConnectorImport({ submitting, onConfirm }: {
       </DialogTrigger>
       <DialogContent className="max-h-[90dvh] max-w-xl overflow-y-auto">
         <DialogTitle>Import from a connected app</DialogTitle>
-        <DialogDescription>Choose a read tool to find or preview a document.</DialogDescription>
+        <DialogDescription>Preview a document before importing it for review.</DialogDescription>
         <ImportPicker submitting={submitting} onConfirm={onConfirm} onClose={() => setOpen(false)} />
       </DialogContent>
     </Dialog>
@@ -75,15 +81,22 @@ function ImportPicker({ submitting, onConfirm, onClose }: {
   const [preview, setPreview] = useState<Preview | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const tool = tools?.find(({ name }) => name === toolName);
-  const fields = tool ? stringParameters(tool.input_schema) : null;
+  const [pageLink, setPageLink] = useState("");
+  const app = apps?.find(({ id }) => id === appId);
+  const notion = !!app && isNotion(app);
+  const notionFetch = notion ? tools?.find(({ remote_name }) => remote_name === "notion-fetch") : undefined;
+  const tool = notion ? notionFetch : tools?.find(({ name }) => name === toolName);
+  const fields = tool ? scalarParameters(tool.input_schema) : null;
   const busy = loading || submitting;
 
   useEffect(() => {
     const controller = new AbortController();
     listConnections(controller.signal)
       .then((apps) => {
-        if (!controller.signal.aborted) setApps(apps.filter((app) => app.connected));
+        if (controller.signal.aborted) return;
+        const connected = apps.filter((app) => app.connected);
+        setApps(connected);
+        if (connected.length === 1) setAppId(connected[0].id);
       })
       .catch((error: unknown) => {
         if (!controller.signal.aborted) setError(message(error));
@@ -108,6 +121,7 @@ function ImportPicker({ submitting, onConfirm, onClose }: {
 
   function changeApp(id: string) {
     setAppId(id);
+    setPageLink("");
     setTools(null);
     setToolName("");
     setItem(null);
@@ -138,9 +152,9 @@ function ImportPicker({ submitting, onConfirm, onClose }: {
     if (!tool || busy) return;
     let args: unknown;
     try {
-      args = fields ? Object.fromEntries(fields
-        .filter(({ name, required }) => required || values[name] !== undefined)
-        .map(({ name }) => [name, values[name] ?? ""])) : JSON.parse(json);
+      args = notion ? { id: pageLink.trim() } : fields ? Object.fromEntries(fields
+        .filter(({ name, required }) => required || !!values[name])
+        .map(({ name, kind }) => [name, kind === "boolean" ? values[name] === "true" : values[name] ?? ""])) : JSON.parse(json);
       if (!args || Array.isArray(args) || typeof args !== "object") throw new Error();
     } catch {
       setError("Enter the tool arguments as a JSON object.");
@@ -156,7 +170,10 @@ function ImportPicker({ submitting, onConfirm, onClose }: {
       })));
     } catch (error) {
       setPreview(null);
-      setError(message(error));
+      const reason = message(error);
+      setError(notion && reason === "The connected app could not read the requested item."
+        ? "Couldn’t open this Notion page. Check the link and open it in the Notion workspace you connected."
+        : reason);
     } finally {
       setLoading(false);
     }
@@ -176,7 +193,7 @@ function ImportPicker({ submitting, onConfirm, onClose }: {
     <>
       {!apps && !error && <p className="mt-4 text-sm text-muted-foreground" role="status">Loading connected apps…</p>}
       {apps?.length === 0 && <p className="mt-4 text-sm text-muted-foreground">No apps are connected.</p>}
-      {(apps?.length === 0 || (!apps && error) || (appId && tools?.length === 0)) && (
+      {(apps?.length === 0 || (!apps && error) || (appId && tools && (tools.length === 0 || (notion && !notionFetch)))) && (
         <Link href="/settings/integrations" className="mt-2 inline-block text-sm font-medium text-running hover:underline">
           Manage connected apps
         </Link>
@@ -187,13 +204,13 @@ function ImportPicker({ submitting, onConfirm, onClose }: {
             <span className="font-medium">Connected app</span>
             <select className={selectClass} value={appId} onChange={(event) => changeApp(event.target.value)} disabled={busy}>
               <option value="">Choose an app</option>
-              {apps.map((app) => <option key={app.id} value={app.id}>{app.endpoint}</option>)}
+              {apps.map((app) => <option key={app.id} value={app.id}>{isNotion(app) ? "Notion" : app.endpoint}</option>)}
             </select>
           </label>
           {appId && !tools && !error && <p className="text-sm text-muted-foreground" role="status">Loading read tools…</p>}
-          {appId && tools?.length === 0 && <p className="text-sm text-muted-foreground">Enable a read-only tool in Settings first.</p>}
+          {appId && !notion && tools?.length === 0 && <p className="text-sm text-muted-foreground">Enable a read-only tool in Settings first.</p>}
           {item && <p className="break-words text-sm">Selected item: <strong>{item.title}</strong> <code>({item.id})</code></p>}
-          {!!tools?.length && (
+          {!notion && !!tools?.length && (
             <label className="block space-y-1 text-sm">
               <span className="font-medium">Read tool</span>
               <select className={selectClass} value={toolName} onChange={(event) => changeTool(event.target.value)} disabled={busy}>
@@ -202,18 +219,56 @@ function ImportPicker({ submitting, onConfirm, onClose }: {
               </select>
             </label>
           )}
-          {tool && (
+          {notion && tools && !notionFetch && (
+            <p className="text-sm text-muted-foreground">Enable Notion’s page read tool in Settings first.</p>
+          )}
+          {notionFetch && (
             <>
-              {tool.description && <p className="whitespace-pre-wrap break-words text-xs text-muted-foreground">{tool.description}</p>}
-              {fields ? fields.map(({ name, required }) => (
+              <label className="block space-y-1 text-sm">
+                <span className="font-medium">Notion page link</span>
+                <Input
+                  type="url"
+                  placeholder="Paste the link from Notion"
+                  value={pageLink}
+                  onChange={(event) => { setPageLink(event.target.value); setPreview(null); setError(""); }}
+                  required
+                  disabled={busy}
+                />
+              </label>
+              <Button size="sm" type="submit" disabled={busy || !pageLink.trim()}>{loading ? "Loading preview…" : "Preview"}</Button>
+            </>
+          )}
+          {!notion && tool && (
+            <>
+              {tool.description && (
+                <details className="text-xs text-muted-foreground">
+                  <summary className="cursor-pointer">Tool details</summary>
+                  <p className="mt-1 whitespace-pre-wrap break-words">{tool.description}</p>
+                </details>
+              )}
+              {fields ? fields.map(({ name, required, kind }) => (
                 <label key={name} className="block space-y-1 text-sm">
                   <span className="font-mono">{name}</span>
-                  <Input
-                    value={values[name] ?? ""}
-                    onChange={(event) => { setValues({ ...values, [name]: event.target.value }); setPreview(null); }}
-                    required={required}
-                    disabled={busy}
-                  />
+                  {kind === "boolean" ? (
+                    <select
+                      className={selectClass}
+                      value={values[name] ?? ""}
+                      onChange={(event) => { setValues({ ...values, [name]: event.target.value }); setPreview(null); }}
+                      required={required}
+                      disabled={busy}
+                    >
+                      <option value="">{required ? "Choose an option" : "Use tool default"}</option>
+                      <option value="true">Yes</option>
+                      <option value="false">No</option>
+                    </select>
+                  ) : (
+                    <Input
+                      value={values[name] ?? ""}
+                      onChange={(event) => { setValues({ ...values, [name]: event.target.value }); setPreview(null); }}
+                      required={required}
+                      disabled={busy}
+                    />
+                  )}
                 </label>
               )) : (
                 <label className="block space-y-1 text-sm">
@@ -265,7 +320,7 @@ function ImportPicker({ submitting, onConfirm, onClose }: {
         <Button type="button" variant="ghost" disabled={submitting} onClick={onClose}>Cancel</Button>
         {preview?.kind === "document" && (
           <Button type="button" variant="primary" onClick={() => void confirm()} disabled={busy}>
-            {submitting ? "Submitting…" : "Import and submit for review"}
+            {submitting ? "Submitting…" : notion ? "Import for review" : "Import and submit for review"}
           </Button>
         )}
       </DialogFooter>

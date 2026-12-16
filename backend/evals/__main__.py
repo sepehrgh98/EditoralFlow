@@ -544,7 +544,10 @@ async def _evaluate_stages(
     if "connectors" in stages:
         connector_graph = await build_eval_assistant(llm, settings)
         with track_spend("connectors") as spend:
-            results["connectors"] = {**config, **await evaluate_connectors(connector_graph, limit)}
+            results["connectors"] = {
+                **config,
+                **await evaluate_connectors(connector_graph, limit, InjectionDetector(llm)),
+            }
         results["connectors"]["spend"] = spend.model_dump()
     if "assistant" in stages:
         assistant_cases = load_assistant_cases()[:limit]

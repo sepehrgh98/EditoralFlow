@@ -75,7 +75,7 @@ class ConnectorTool:
         return untrusted(self.description)
 
 
-def _describe(connection_id: UUID, tool: types.Tool) -> ConnectorTool:
+def describe_tool(connection_id: UUID, tool: types.Tool) -> ConnectorTool:
     # Hash the exact description and schema before shortening text for display.
     if (
         not tool.name
@@ -145,7 +145,7 @@ class ConnectorTools:
         # discoveries cannot replace a newer snapshot with an older one.
         async with self._oauth.session(owner, connection_id) as session:
             remote = await _list_remote(session)
-            tools = [_describe(connection_id, tool) for tool in remote]
+            tools = [describe_tool(connection_id, tool) for tool in remote]
             current = {
                 tool.remote_name: tool for tool in await self.list_tools(owner, connection_id)
             }
@@ -289,7 +289,7 @@ class ConnectorTools:
                 None,
             )
             try:
-                current = _describe(tool.connection_id, live) if live is not None else None
+                current = describe_tool(tool.connection_id, live) if live is not None else None
             except ToolDiscoveryError:
                 current = None
             if (

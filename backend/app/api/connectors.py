@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 
 from app.api.deps import get_settings_from_app
 from app.connectors.client import validate_oauth_url
-from app.connectors.imports import ImportPreview, ImportReadRequest, import_preview
+from app.connectors.imports import ImportPreview, ImportReadRequest, document_body, import_preview
 from app.connectors.oauth import ConnectorOAuth, ConnectorOAuthError
 from app.connectors.store import Connection
 from app.connectors.tools import ConnectorTool, ConnectorTools
@@ -246,7 +246,7 @@ async def read_import_preview(
         # Upstream errors can contain private document or credential data.
         raise HTTPException(502, "The connected app could not read the requested item.") from None
     try:
-        preview = import_preview(result)
+        preview = document_body(import_preview(result), selected.remote_name)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from None
     response.headers.update(_PRIVATE_HEADERS)

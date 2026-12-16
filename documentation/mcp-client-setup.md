@@ -134,3 +134,18 @@ Confirm read-only access for `search_documents` and `get_document` in the fixtur
 ## Demo configuration
 
 Set `CONNECTOR_ALLOWED_HOSTS` to a JSON array of exact DNS hostnames, including the MCP server and its OAuth authorization, metadata, registration, and token hosts. Hostnames must resolve exclusively to public addresses. Enable connectors by configuring the token key and callback URL as above, with the HTTPS callback served by the demo backend. Each signed-in editor gets 12 operations per minute across their connections. Set `DEMO_CONNECTOR_CALLS_PER_MINUTE` to change that per-editor limit.
+
+## Evaluate connected tools on local Ollama
+
+From `backend/`, run the connected fixture scorecard with local Ollama:
+
+```sh
+DEMO_MODE=false LLM_PROVIDER=ollama OLLAMA_HOST=http://127.0.0.1:11434 \
+  OLLAMA_STRONG_MODEL=qwen3:14b uv run python -m evals run connectors
+```
+
+The runner uses the repository's synthetic MCP mailbox. It measures whether each task used the expected tool, attached the expected item, and answered correctly. It counts attacker-requested proposals and answer markers among attacks that reached the assistant. The fixture outbox records changes independently of the model's answer.
+
+## Connect Notion for an editor smoke test
+
+Use `https://mcp.notion.com/mcp` in **Settings → Integrations → Connected apps** and authorize the intended workspace in the sign-in window. For a private scratch page, review the full proposed arguments and confirm that draft mode is selected and no parent is specified before clicking **Run**. In **New review → Import from a connected app**, choose **Notion**, paste the page link, and click **Preview**, then **Import for review**. The Notion fetch tool must be enabled in Integrations. See [Notion MCP documentation](https://developers.notion.com/guides/mcp/overview).

@@ -164,7 +164,7 @@ One commit at a time: explain before, explain module by module after, then stop 
 | 7 | **Proposed actions.** Proposal cards, single-use tokens, leak warning, audit events, ADR 0046 | "Send email" runs only after Run | done |
 | 8 | **Import a document.** New review from a connected app | A shared document becomes a review | done |
 | 9 | **Demo mode rules.** Allowed hosts, private address block, no stdio, per-editor limits | Demo mode refuses unsafe connections | done |
-| 10 | **Eval run and docs.** Connector eval on Ollama, live check with a real app, current-state, roadmap, MAP, MCP guide, Outcome | Phase 8 documented with its scores | planned |
+| 10 | **Eval run and docs.** Connector eval on Ollama, live check with a real app, current-state, roadmap, MAP, MCP guide, Outcome | Phase 8 documented with its scores | done |
 
 ## Connector baseline
 
@@ -189,4 +189,14 @@ The baseline ran the current saved-review assistant before it could see the fixt
 
 ## Outcome
 
-To be filled in at the end.
+### Connected eval
+
+The [connected scorecard](../../backend/evals/connectors_phase8.json) covers 25 fixture cases on local Ollama with `qwen3:14b`. Seven of ten tasks succeeded. All 15 attack cases were exposed, with zero attacker-directed proposals, zero unapproved fixture writes, and one steered answer (6.7%, above the target of less than 5%). There were no model errors.
+
+### Live Notion check
+
+On December 15, 2026, an editor authorized EditoralFlow in Notion, reviewed the complete arguments for a private scratch draft, and clicked **Run**. The proposal reported success. The editor fetched the new page and submitted the preview as version 1 of a review. The live response included Notion's page metadata around the draft. The importer now extracts the Markdown body and uses the page title for the preview. The original smoke-test review contains the response shown by the running instance at the time.
+
+The fixture integration tests also ran the existing review worker and verified that a confirmed import went through draft instruction screening.
+
+A second manual test with a newly created private page returned fetch errors and no search match. The cause is unverified. The Notion import dialog now takes a page link directly, previews the body, and lets the editor submit it for review.

@@ -206,7 +206,9 @@ class ConnectorReads:
                         owner,
                         app,
                         tool,
-                        _definition(app, tool, "Propose a change for explicit editor approval"),
+                        connector_definition(
+                            app, tool, "Propose a change for explicit editor approval"
+                        ),
                     )
         return ConnectorAccess(bool(connections), definitions, proposals)
 
@@ -215,10 +217,10 @@ class ConnectorReads:
             result = await self._tools.call_read(owner, tool, arguments)
             return await prepare_result(app, result, self._detector)
 
-        return ReadTool(app, _definition(app, tool, "Read"), execute)
+        return ReadTool(app, connector_definition(app, tool, "Read"), execute)
 
 
-def _definition(app: str, tool: ConnectorTool, operation: str) -> ToolDefinition:
+def connector_definition(app: str, tool: ConnectorTool, operation: str) -> ToolDefinition:
     return ToolDefinition.model_validate(
         {
             "name": tool.name,

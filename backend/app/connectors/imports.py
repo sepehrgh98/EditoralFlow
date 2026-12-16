@@ -120,3 +120,26 @@ def import_preview(result: types.CallToolResult) -> ImportPreview:
     if text.strip():
         return _document(text)
     raise ValueError("This tool did not return a document or an item list.")
+
+
+def document_body(preview: ImportPreview, tool_name: str) -> ImportPreview:
+    """Unwrap Notion's page envelope, preserving the Markdown inside it."""
+    if tool_name != "notion-fetch" or not isinstance(preview, ImportDocument):
+        return preview
+    article = preview.article
+    if not article.startswith('Here is the result of "fetch" for the Page with URL '):
+        return preview
+    header, opening, content = article.partition("\n<content>\n")
+    body, closing, tail = content.rpartition("\n</content>")
+    if not opening or not closing or tail.strip() != "</page>" or not body.strip():
+        return preview
+    title = preview.title
+    _, properties, remainder = header.partition("\n<properties>\n")
+    if properties:
+        try:
+            metadata = json.loads(remainder.partition("\n</properties>")[0])
+        except (json.JSONDecodeError, RecursionError):
+            metadata = None
+        if isinstance(metadata, dict):
+            title = _first_text(metadata, "title") or title
+    return _document(body, title)

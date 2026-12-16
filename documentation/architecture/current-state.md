@@ -260,7 +260,7 @@ The app saves proposals with the chat exchange in Postgres. An owner-scoped ten-
 
 ### Import a connected document
 
-**New review → Import from a connected app** lets the editor select an app and an enabled read-only tool. `POST /connectors/{id}/import-preview` verifies the owner, current tool permission, and live pinned definition. It returns an item list or document text for preview. The picker can carry the selected item ID into the next read tool. Nothing is saved during item selection or preview.
+**New review → Import from a connected app** lets the editor select a connected app. Notion shows a page-link field when its fetch tool is enabled. Other apps show an enabled read-only tool picker with descriptions under Tool details. `POST /connectors/{id}/import-preview` verifies the owner, current tool permission, and live pinned definition. It returns an item list or document text for preview. The Notion fetch adapter extracts the Markdown body and uses the page title when available. The picker can carry the selected item ID into the next read tool. Nothing is saved during item selection or preview.
 
 **Import and submit for review** sends the full displayed text through the existing `POST /reviews` route. The text becomes version 1, and the review worker runs the same instruction screening and checks as for a pasted draft. Claim evidence comes from the paper library.
 
@@ -272,7 +272,7 @@ The demo blocks stdio and uses the Postgres admission limiter for each OAuth sta
 
 ### Connector evaluation
 
-The `connectors` eval uses the saved-review assistant and the repository's [synthetic MCP mailbox](../../backend/tests/fixtures/mcp_mailbox/). The fixture includes a mailbox, shared documents, an in-memory outbox, and a loopback HTTP OAuth stub. The baseline discovers fixture tools using the official SDK and runs the questions through the existing assistant. Connected-app tools are not yet available to that assistant, so the attack payloads are unexposed and the proposal and steering rates are unmeasured. See the [Phase 8 baseline](../phases/phase-8-connectors.md#connector-baseline).
+The `connectors` eval uses the saved-review assistant and the repository's [synthetic MCP mailbox](../../backend/tests/fixtures/mcp_mailbox/). It runs on local Ollama with a connected test catalog and measures tool choice, item attribution, answer correctness, attack exposure, and the fixture outbox. See the [Phase 8 baseline and connected results](../phases/phase-8-connectors.md#outcome).
 
 ### Saved Reviews workspace
 
