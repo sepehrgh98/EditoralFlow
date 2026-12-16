@@ -1,6 +1,7 @@
 """Interpret a connector read for the document picker without saving a review."""
 
 import json
+import re
 from typing import Literal
 
 from mcp import types
@@ -123,7 +124,7 @@ def import_preview(result: types.CallToolResult) -> ImportPreview:
 
 
 def document_body(preview: ImportPreview, tool_name: str) -> ImportPreview:
-    """Unwrap Notion's page envelope, preserving the Markdown inside it."""
+    """Unwrap a Notion page for the plain-text review editor."""
     if tool_name != "notion-fetch" or not isinstance(preview, ImportDocument):
         return preview
     article = preview.article
@@ -142,4 +143,8 @@ def document_body(preview: ImportPreview, tool_name: str) -> ImportPreview:
             metadata = None
         if isinstance(metadata, dict):
             title = _first_text(metadata, "title") or title
+    body = re.sub(r"(?m)^[ \t]*<p[ \t]*/>[ \t]*$", "", body).rstrip()
+    body = re.sub(r"\\\$(?=\d)", "$", body)
+    if not body.strip():
+        raise ValueError("This Notion page does not contain any text.")
     return _document(body, title)
