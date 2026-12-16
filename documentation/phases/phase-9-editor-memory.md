@@ -1,7 +1,7 @@
 ---
 title: Phase 9 design - Editor memory
 summary: Proposed design for per-editor memory. EditoralFlow learns from each editor's dismissals and overrides, quiets the style and grammar findings they always dismiss, shows similar past verdict overrides, and gives the assistant the editor's saved preferences. Memory never decides, never hides a fact problem, and can be seen and deleted.
-status: proposed
+status: agreed
 updated: 2026-12-16
 ---
 
@@ -191,11 +191,12 @@ One commit at a time: explain before, explain module by module after, then stop 
 | 7 | **Settings → Memory.** List, evidence, forget, pause, delete all, audit events | Memory is visible and deletable | planned |
 | 8 | **Eval run and docs.** Memory eval, assistant cases on Ollama, override replay, current-state, roadmap, MAP, Outcome | Phase 9 documented with its scores | planned |
 
-## Questions for the owner
+## Owner's answers (2026-12-16)
 
-1. **Learned preferences: automatic or confirmed?** Recommended: turn on automatically with the visible note and Undo. The alternative is a "Start grouping these?" card each time, which is safer but adds clicks.
-2. **Quieted findings: grouped or hidden?** Recommended: grouped and collapsed at the bottom, with faded highlights. Fully hiding them saves space but risks an editor never seeing a real error.
-3. **Thresholds:** 3 dismissals across 2 reviews at 80% or more, fading over 60 days. Fine, or stricter?
+- **Learned preferences** turn on automatically, with the visible note and Undo.
+- **Quieted findings** are grouped and collapsed at the bottom of the Issues panel, with faded highlights, never hidden.
+- **Thresholds** as proposed: 3 dismissals across 2 reviews at 80% or more, with a 60-day half-life.
+- **Design:** agreed.
 
 ## Outcome
 

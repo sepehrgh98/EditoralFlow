@@ -124,8 +124,8 @@ Found in the second Phase 6.5 live test on local Ollama models. These change age
 - **Scope:** concept #7 (three-layer memory), kept small. Short-term memory is the review's own state and chat history, which already exist. Long-term memory stores each editor's overrides and rejected findings, such as "always rejects STYLE-012 on headlines". Retrieved memory feeds the relevant preferences into later reviews and the assistant, with a visible "based on your past decisions" note and a way to forget a preference.
 - **Measured by:** the override export from Phase 5. On held-out reviews, the share of findings the editor overrides or dismisses should drop, while planted real errors are still found.
 - **Rules:** memory never makes a decision. It only changes what is shown and how it is ranked, and the editor can see and delete what is remembered.
-- **Design:** [phases/phase-9-editor-memory.md](../phases/phase-9-editor-memory.md) (proposed). Includes memory in the assistant chat.
-- **Status:** design under review.
+- **Design:** [phases/phase-9-editor-memory.md](../phases/phase-9-editor-memory.md) (agreed 2026-12-16). Includes memory in the assistant chat.
+- **Status:** design agreed; implementation on `phase-9`.
 
 ## Phase 10: Measure
 
