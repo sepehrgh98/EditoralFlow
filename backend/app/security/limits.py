@@ -61,6 +61,17 @@ class DemoLimits:
         if login:
             await self._reserve(f"login:{key}", ((60, self.settings.admin_logins_per_minute),))
 
+    async def connector(self, editor_id: UUID) -> None:
+        try:
+            await self._reserve(
+                f"connector:{editor_id}", ((60, self.settings.demo_connector_calls_per_minute),)
+            )
+        except LimitHit as hit:
+            limit = LimitHit(
+                "connector_rate", "Connector call limit reached. Try again later.", hit.retry_after
+            )
+            raise limit from None
+
     async def budget(self) -> None:
         async with await AsyncConnection.connect(self._url, connect_timeout=5) as conn:
             cursor = await conn.execute(

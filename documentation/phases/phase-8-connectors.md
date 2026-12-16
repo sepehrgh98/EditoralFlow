@@ -2,7 +2,7 @@
 title: Phase 8 design - Connectors
 summary: Proposed design for EditoralFlow as an MCP client. Editors connect outside apps (email, documents) from Settings; the assistant can read from them as untrusted data, and anything that changes another app runs only when the editor clicks it.
 status: agreed
-updated: 2026-12-07
+updated: 2026-12-15
 ---
 
 # Phase 8: Connectors
@@ -163,7 +163,7 @@ One commit at a time: explain before, explain module by module after, then stop 
 | 6 | **Assistant reads.** Outside read tools in the loop, budget split, untrusted wrapping, labels, detector note, ADR 0047 | The assistant answers from a connected mailbox | done |
 | 7 | **Proposed actions.** Proposal cards, single-use tokens, leak warning, audit events, ADR 0046 | "Send email" runs only after Run | done |
 | 8 | **Import a document.** New review from a connected app | A shared document becomes a review | done |
-| 9 | **Demo mode rules.** Allowed hosts, private address block, no stdio, per-editor limits | Demo mode refuses unsafe connections | planned |
+| 9 | **Demo mode rules.** Allowed hosts, private address block, no stdio, per-editor limits | Demo mode refuses unsafe connections | done |
 | 10 | **Eval run and docs.** Connector eval on Ollama, live check with a real app, current-state, roadmap, MAP, MCP guide, Outcome | Phase 8 documented with its scores | planned |
 
 ## Connector baseline

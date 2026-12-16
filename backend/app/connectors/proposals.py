@@ -218,6 +218,8 @@ class ConnectorProposals:
                 or not hmac.compare_digest(_arguments_hash(row.arguments_json), row.arguments_hash)
             ):
                 raise ProposalUnavailable()
+            if status == "running":
+                await self._tools.admit_write(owner)
             arguments = row.arguments_json if replacement is None else replacement
             await cursor.execute(
                 """

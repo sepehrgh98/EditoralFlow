@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { listConnections, listConnectorTools, type Connection, type ConnectorTool } from "@/lib/connectors-api";
 import { cn } from "@/lib/utils";
 
-import { ApiRequestError, apiRequest, fetchWorkspaceSession, jsonPost } from "../../reviews/reviews-api";
+import { ApiRequestError, apiRequest, jsonPost } from "../../reviews/reviews-api";
 
 type SignIn = {
   id: string;
@@ -44,19 +44,12 @@ export function ConnectedApps() {
   const [cancelling, setCancelling] = useState(false);
   const [signIn, setSignIn] = useState<SignIn | null>(null);
   const [error, setError] = useState("");
-  const [blocked, setBlocked] = useState("");
   const popup = useRef<Window | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
     async function load() {
       try {
-        const session = await fetchWorkspaceSession();
-        if (controller.signal.aborted) return;
-        if (session.demo) {
-          setBlocked("Connecting apps is currently available in local mode.");
-          return;
-        }
         const apps = await listConnections(controller.signal);
         if (!controller.signal.aborted) setConnections(apps);
       } catch (error) {
@@ -172,8 +165,7 @@ export function ConnectedApps() {
           </Button>
         )}
       </div>
-      {blocked && <p className="text-sm text-muted-foreground">{blocked}</p>}
-      {!connections && !blocked && !error && (
+      {!connections && !error && (
         <p className="text-sm text-muted-foreground" role="status">Loading connected apps…</p>
       )}
       {error && (

@@ -251,7 +251,9 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None) -
                 and settings.connector_token_key is not None
             ):
                 oauth = ConnectorOAuth(
-                    app.state.connector_store, settings.connector_oauth_callback_url
+                    app.state.connector_store,
+                    settings.connector_oauth_callback_url,
+                    limits=app.state.demo_limits,
                 )
                 app.state.connector_oauth = oauth
                 detector = InjectionDetector(client)

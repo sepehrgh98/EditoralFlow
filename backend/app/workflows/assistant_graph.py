@@ -28,6 +28,7 @@ from app.models.assistant import AssistantAnswer, AssistantExchange, OutsideRefe
 from app.models.connector_actions import ProposalDraft, canonical_arguments
 from app.models.fact_check import Citation, ClaimResult, FactCheckResponse
 from app.retrieval.corpus import Corpus
+from app.security.limits import LimitHit
 from app.security.untrusted import untrusted
 from app.tools.papers import GetPaperOutput
 from app.tools.registry import ToolError, ToolRegistry
@@ -323,6 +324,16 @@ def build_assistant_graph(
             assert tool is not None
             try:
                 result = await tool.call(call.arguments)
+            except LimitHit as hit:
+                results.append(
+                    ToolResultMessage(
+                        call_id=call.id,
+                        name=call.name,
+                        text=hit.message,
+                        is_error=True,
+                    )
+                )
+                continue
             except Exception:
                 # Outside SDK failures may include response text or credential material.
                 results.append(

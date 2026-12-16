@@ -2,7 +2,7 @@
 title: Current state
 summary: What the code does today, file by file, and its known weaknesses. Update after every phase.
 status: current
-updated: 2026-12-07
+updated: 2026-12-15
 ---
 
 # Current state
@@ -234,7 +234,7 @@ The internal connector client uses the official MCP Python SDK for Streamable HT
 
 When `DATABASE_URL` and `CONNECTOR_TOKEN_KEY` are configured, the HTTP app creates the connector store. Postgres initializes `connector_connections` with the review schema. Each row belongs to an editor account or to the single local user. Store queries require that owner, and account deletion removes its connections. AES-256-GCM encrypts OAuth tokens before the database write and authenticates the connection ID and owner with the ciphertext. The app suppresses raw MCP client protocol logs. See [ADR 0044](../decisions/0044-mcp-client-and-editor-owned-connections.md).
 
-Configure `CONNECTOR_OAUTH_CALLBACK_URL` to enable the sign-in route. The SDK discovers authorization metadata, registers a client, and handles the PKCE code exchange. The callback consumes owner-bound state once, within five minutes. Pending browser flows live in the initiating backend process. Token expiry and encrypted OAuth registration survive restart. Authenticated SDK sessions reload credentials under a per-connection Postgres lock so concurrent workers serialize refresh. Disconnect deletes the connection row. An in-flight refresh only updates that existing row and cannot recreate it. OAuth uses HTTPS except for loopback and new demo connections stay disabled until demo destination checks land.
+Configure `CONNECTOR_OAUTH_CALLBACK_URL` to enable the sign-in route. The SDK discovers authorization metadata, registers a client, and handles the PKCE code exchange. The callback consumes owner-bound state once, within five minutes. Pending browser flows live in the initiating backend process. Token expiry and encrypted OAuth registration survive restart. Authenticated SDK sessions reload credentials under a per-connection Postgres lock so concurrent workers serialize refresh. Disconnect deletes the connection row. An in-flight refresh only updates that existing row and cannot recreate it. OAuth uses HTTPS except for loopback and demo connections require the configured host allowlist.
 
 ### Outside tool catalog
 
@@ -244,7 +244,7 @@ A discovered tool starts disabled and counts as capable of changes. To classify 
 
 ### Connected apps settings
 
-In local mode, **Settings → Integrations → Connected apps** lists saved connections from the owner-scoped `GET /connectors` endpoint. The response contains the ID, endpoint, creation time, and sign-in status. **Add app** opens the connector's OAuth page in a pop-up. After sign-in, the screen loads the tools and groups them by access kind. It displays descriptions as text, offers input schemas for review, and shows instruction warnings and tools that need review. An editor can confirm read-only tools, toggle tools, refresh the catalog, and disconnect. A settings conflict reloads the stored catalog. Demo connector sign-in is still gated until demo destination checks land.
+In local mode, **Settings → Integrations → Connected apps** lists saved connections from the owner-scoped `GET /connectors` endpoint. The response contains the ID, endpoint, creation time, and sign-in status. **Add app** opens the connector's OAuth page in a pop-up. After sign-in, the screen loads the tools and groups them by access kind. It displays descriptions as text, offers input schemas for review, and shows instruction warnings and tools that need review. An editor can confirm read-only tools, toggle tools, refresh the catalog, and disconnect. A settings conflict reloads the stored catalog. Signed-in demo editors can use connectors with configured public HTTPS destinations.
 
 ### Connected-app answers
 
@@ -256,13 +256,19 @@ Saved chat retains the final answer, outside references and warnings. Raw outsid
 
 Enabled tools that can change a connected app appear to the assistant as proposal-only tools. The graph supplies neither a write dispatcher nor approval tokens to the model. The saved-review chat shows the complete JSON arguments, a leak warning when private source text may be sent externally, and **Run**, **Edit**, and **Dismiss** controls.
 
-The app saves proposals with the chat exchange in Postgres. An owner-scoped ten-minute approval binds the action to the hash of the displayed arguments. Saving an edit replaces the token. The Run endpoint atomically claims the approval, then checks the live fingerprint, hint, and enabled state before dispatch. Dismissed and expired cards stay in chat. If the app cannot confirm the remote outcome, it preserves the consumed approval and shows that uncertainty. The audit records proposal, run, and result metadata without argument text or tokens. Outside writes are available only in local mode while demo destination checks are pending. See [ADR 0046](../decisions/0046-editor-approved-connector-actions.md).
+The app saves proposals with the chat exchange in Postgres. An owner-scoped ten-minute approval binds the action to the hash of the displayed arguments. Saving an edit replaces the token. The Run endpoint atomically claims the approval, then checks the live fingerprint, hint, and enabled state before dispatch. Dismissed and expired cards stay in chat. If the app cannot confirm the remote outcome, it preserves the consumed approval and shows that uncertainty. The audit records proposal, run, and result metadata without argument text or tokens. Demo writes use the same editor approval path and consume a connector operation quota. See [ADR 0046](../decisions/0046-editor-approved-connector-actions.md).
 
 ### Import a connected document
 
-**New review → Import from a connected app** lets the local editor select an app and an enabled read-only tool. `POST /connectors/{id}/import-preview` verifies the owner, current tool permission, and live pinned definition. It returns an item list or document text for preview. The picker can carry the selected item ID into the next read tool. Nothing is saved during item selection or preview.
+**New review → Import from a connected app** lets the editor select an app and an enabled read-only tool. `POST /connectors/{id}/import-preview` verifies the owner, current tool permission, and live pinned definition. It returns an item list or document text for preview. The picker can carry the selected item ID into the next read tool. Nothing is saved during item selection or preview.
 
 **Import and submit for review** sends the full displayed text through the existing `POST /reviews` route. The text becomes version 1, and the review worker runs the same instruction screening and checks as for a pasted draft. Claim evidence comes from the paper library.
+
+### Demo connector destinations and limits
+
+Demo connector operations require a signed-in editor. Set `CONNECTOR_ALLOWED_HOSTS` to exact DNS hostnames for MCP servers and their OAuth endpoints. The outbound transport requires HTTPS for every request, checks all resolved addresses before connecting, and dials a validated public IP while preserving the original hostname for TLS. The backend checks the initial OAuth browser destination before presenting it. Browser navigation after that point is handled by the browser.
+
+The demo blocks stdio and uses the Postgres admission limiter for each OAuth start, catalog refresh, read or import preview, and approved write. The default is 12 operations per editor per minute, set by `DEMO_CONNECTOR_CALLS_PER_MINUTE`. An approval remains pending if its Run request hits the quota.
 
 ### Connector evaluation
 

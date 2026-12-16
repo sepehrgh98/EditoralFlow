@@ -250,6 +250,9 @@ class ConnectorTools:
             raise ToolDiscoveryError("This connector tool is unavailable.")
         return await self._call_pinned(owner, tool, arguments, read=True)
 
+    async def admit_write(self, owner: UUID | None) -> None:
+        await self._oauth.reserve(owner)
+
     async def run_approved_write(
         self,
         owner: UUID | None,
@@ -279,7 +282,7 @@ class ConnectorTools:
     ) -> types.CallToolResult:
         async with (
             timeout(REQUEST_TIMEOUT),
-            self._oauth.session(owner, tool.connection_id) as session,
+            self._oauth.session(owner, tool.connection_id, admitted=not read) as session,
         ):
             live = next(
                 (entry for entry in await _list_remote(session) if entry.name == tool.remote_name),

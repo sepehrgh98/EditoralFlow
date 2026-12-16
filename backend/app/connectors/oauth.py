@@ -8,15 +8,18 @@ from time import time
 from urllib.parse import parse_qs, urlsplit
 from uuid import UUID
 
+import httpx
 from langsmith import tracing_context
 from mcp import ClientSession
 from mcp.client.auth import OAuthClientProvider
 from mcp.shared.auth import OAuthClientInformationFull, OAuthClientMetadata, OAuthToken
 from pydantic import AnyUrl
 
+from app.security.limits import DemoLimits
 from app.security.workspaces import hash_token
 
 from .client import open_http_session, validate_oauth_url
+from .network import DemoDestinations
 from .store import Connection, ConnectorStore, OAuthRegistration
 
 SIGN_IN_TIMEOUT = 300
@@ -93,14 +96,34 @@ class _Pending:
 
 
 class ConnectorOAuth:
-    def __init__(self, store: ConnectorStore, callback_url: str) -> None:
+    def __init__(
+        self,
+        store: ConnectorStore,
+        callback_url: str,
+        *,
+        limits: DemoLimits | None = None,
+    ) -> None:
         validate_oauth_url(callback_url)
         self.store = store
         self.callback_url = callback_url
+        self.limits = limits
+        self.destinations = (
+            DemoDestinations(limits.settings.connector_allowed_hosts) if limits else None
+        )
         self._pending: dict[str, _Pending] = {}
         self._tasks: set[asyncio.Task[bool]] = set()
 
+    async def reserve(self, owner: UUID | None) -> None:
+        if self.limits is not None:
+            if owner is None:
+                raise ConnectorOAuthError("Sign in as an editor to use connectors.")
+            await self.limits.connector(owner)
+
     async def start(self, owner: UUID | None, endpoint: str) -> tuple[UUID, str]:
+        validate_oauth_url(endpoint)
+        if self.destinations is not None:
+            self.destinations.require_url(httpx.URL(endpoint))
+        await self.reserve(owner)
         loop = asyncio.get_running_loop()
         connection = await self.store.create(owner, endpoint)
         pending = _Pending(
@@ -132,6 +155,13 @@ class ConnectorOAuth:
             if pending.url.done():
                 raise ConnectorOAuthError("The server unexpectedly requested sign-in again.")
             validate_oauth_url(url)
+            if self.destinations is not None:
+                target = httpx.URL(url)
+                self.destinations.require_url(target)
+                async with asyncio.timeout(15):
+                    await self.destinations.resolve(
+                        target.raw_host.decode("ascii"), target.port or 443
+                    )
             state = parse_qs(urlsplit(url).query)["state"][0]
             state_key = hash_token(state)
             self._pending[state_key] = pending
@@ -151,6 +181,7 @@ class ConnectorOAuth:
                         pending.connection.endpoint,
                         auth=storage.provider,
                         initialize_timeout=SIGN_IN_TIMEOUT,
+                        destinations=self.destinations,
                     ),
                 ):
                     completed = storage.tokens is not None
@@ -203,8 +234,10 @@ class ConnectorOAuth:
 
     @asynccontextmanager
     async def session(
-        self, owner: UUID | None, connection_id: UUID
+        self, owner: UUID | None, connection_id: UUID, *, admitted: bool = False
     ) -> AsyncIterator[ClientSession]:
+        if not admitted:
+            await self.reserve(owner)
         # Reload the latest tokens under a database lock, including across worker processes.
         async with self.store.oauth_lock(connection_id):
             saved = await self.store.load_oauth(owner, connection_id)
@@ -215,5 +248,7 @@ class ConnectorOAuth:
                 self.store, owner, connection, self.callback_url, (tokens, registration)
             )
             with tracing_context(enabled=False):
-                async with open_http_session(connection.endpoint, auth=storage.provider) as session:
+                async with open_http_session(
+                    connection.endpoint, auth=storage.provider, destinations=self.destinations
+                ) as session:
                     yield session

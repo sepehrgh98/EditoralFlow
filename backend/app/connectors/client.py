@@ -12,6 +12,8 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 from mcp.client.streamable_http import streamable_http_client
 
+from .network import DemoConnectorTransport, DemoDestinations
+
 REQUEST_TIMEOUT = 15
 
 
@@ -51,13 +53,21 @@ async def _validate_oauth_request(request: httpx.Request) -> None:
 
 @asynccontextmanager
 async def open_http_session(
-    url: str, *, auth: httpx.Auth | None = None, initialize_timeout: int = REQUEST_TIMEOUT
+    url: str,
+    *,
+    auth: httpx.Auth | None = None,
+    initialize_timeout: int = REQUEST_TIMEOUT,
+    destinations: DemoDestinations | None = None,
 ) -> AsyncIterator[ClientSession]:
     validate_http_endpoint(url)
     hooks = {"request": [_validate_oauth_request]} if auth is not None else None
     async with (
         httpx.AsyncClient(
-            auth=auth, timeout=REQUEST_TIMEOUT, trust_env=False, event_hooks=hooks
+            auth=auth,
+            timeout=REQUEST_TIMEOUT,
+            trust_env=False,
+            event_hooks=hooks,
+            transport=DemoConnectorTransport(destinations) if destinations is not None else None,
         ) as http,
         streamable_http_client(url, http_client=http) as (reader, writer, _),
         ClientSession(

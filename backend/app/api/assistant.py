@@ -41,7 +41,7 @@ async def get_connector_access(
     request: Request, settings: Annotated[Settings, Depends(get_settings_from_app)]
 ) -> ConnectorAccess | None:
     reads: ConnectorReads | None = getattr(request.app.state, "connector_reads", None)
-    if reads is None or settings.demo_mode:
+    if reads is None:
         return None
     try:
         owner = connector_owner(request, settings)
@@ -171,8 +171,6 @@ async def run_proposal(
     settings: Config,
 ) -> ProposalCard:
     owner = connector_owner(request, settings)
-    if settings.demo_mode:
-        raise HTTPException(403, "Running connector actions is currently available in local mode.")
     response.headers["Cache-Control"] = "no-store"
     try:
         return await proposals.run(owner, review_id, proposal_id, body.token)

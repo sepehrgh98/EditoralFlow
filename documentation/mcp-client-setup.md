@@ -2,7 +2,7 @@
 title: Connect Claude Code and Claude Desktop to EditoralFlow
 summary: Set up the local MCP server, verify a cited verdict, or run the synthetic Phase 8 mailbox fixture.
 status: guide
-updated: 2026-12-07
+updated: 2026-12-15
 ---
 
 # Connect a Claude client to EditoralFlow
@@ -106,7 +106,7 @@ curl --json '{"endpoint":"http://127.0.0.1:8765/mcp"}' http://127.0.0.1:8000/con
 
 Open the returned `authorization_url` in a browser. List saved connections with `GET /connectors`. The fixture authorizes the synthetic account and returns through the callback. Sign-in expires after five minutes. A pending sign-in must return to the backend process that started it. Completed credentials survive backend restarts with the same key. The SDK refreshes expired credentials when opening an authenticated session.
 
-To disconnect, send `DELETE /connectors/<id>` using the ID from the start response. This removes the connection and stored credentials. Outbound connector sign-in is available in local mode while demo destination checks are pending.
+To disconnect, send `DELETE /connectors/<id>` using the ID from the start response. This removes the connection and stored credentials. The loopback fixture is for local mode. Demo deployments require public HTTPS connector destinations.
 
 
 ## Discover and review fixture tools
@@ -129,3 +129,8 @@ In the fixture's tool catalog, enable `send_message` under **Changes something**
 ## Import a fixture document as a review
 
 Confirm read-only access for `search_documents` and `get_document` in the fixture's tool catalog. In **New review**, choose **Import from a connected app** and select the fixture server. Use `search_documents` to find “Methods memo.” Select the result, then choose `get_document` to preview its text. Choose **Import and submit for review** to save the preview as version 1. Cancelling the picker creates no review.
+
+
+## Demo configuration
+
+Set `CONNECTOR_ALLOWED_HOSTS` to a JSON array of exact DNS hostnames, including the MCP server and its OAuth authorization, metadata, registration, and token hosts. Hostnames must resolve exclusively to public addresses. Enable connectors by configuring the token key and callback URL as above, with the HTTPS callback served by the demo backend. Each signed-in editor gets 12 operations per minute across their connections. Set `DEMO_CONNECTOR_CALLS_PER_MINUTE` to change that per-editor limit.

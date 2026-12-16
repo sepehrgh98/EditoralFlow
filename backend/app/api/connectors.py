@@ -16,6 +16,7 @@ from app.connectors.store import Connection
 from app.connectors.tools import ConnectorTool, ConnectorTools
 from app.core.config import Settings
 from app.models.connector_actions import canonical_arguments
+from app.security.limits import LimitHit
 from app.security.workspaces import workspace_scope
 
 router = APIRouter(prefix="/connectors", tags=["connectors"])
@@ -68,15 +69,14 @@ async def start(
     body: AddConnection, request: Request, response: Response, settings: Config
 ) -> dict[str, str]:
     editor_id = owner(request, settings)
-    # Enable outbound demo connections only after the demo destination checks land.
-    if settings.demo_mode:
-        raise HTTPException(403, "Connector sign-in is currently available in local mode.")
     try:
         validate_oauth_url(body.endpoint)
     except ValueError:
         raise HTTPException(422, "Enter a valid MCP HTTP endpoint.") from None
     try:
         connection_id, url = await oauth_service(request).start(editor_id, body.endpoint)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from None
     except ConnectorOAuthError:
         raise HTTPException(502, "The MCP server could not start OAuth sign-in.") from None
     response.headers.update(_PRIVATE_HEADERS)
@@ -168,11 +168,13 @@ async def refresh_tools(
     connection_id: UUID, request: Request, response: Response, settings: Config
 ) -> list[ToolDetails]:
     editor_id = owner(request, settings)
-    if settings.demo_mode:
-        raise HTTPException(403, "Connector discovery is currently available in local mode.")
     service = tool_service(request)
+    if limits := getattr(request.app.state, "demo_limits", None):
+        await limits.budget()
     try:
         tools = await service.refresh(editor_id, connection_id)
+    except LimitHit:
+        raise
     except Exception:
         # MCP errors may include complete outside response bodies.
         raise HTTPException(502, "Connector tools could not be discovered.") from None
@@ -216,8 +218,6 @@ async def read_import_preview(
     settings: Config,
 ) -> ImportPreview:
     editor_id = owner(request, settings)
-    if settings.demo_mode:
-        raise HTTPException(403, "Connector import is currently available in local mode.")
     service = tool_service(request)
     try:
         canonical_arguments(body.arguments)
@@ -240,6 +240,8 @@ async def read_import_preview(
         )
     try:
         result = await service.call_read(editor_id, selected, body.arguments)
+    except LimitHit:
+        raise
     except Exception:
         # Upstream errors can contain private document or credential data.
         raise HTTPException(502, "The connected app could not read the requested item.") from None
