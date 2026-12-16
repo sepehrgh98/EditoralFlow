@@ -2,7 +2,7 @@
 title: Roadmap
 summary: The phased plan from MVP to production, with goals, scope, gates and deferred items.
 status: agreed
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 # Roadmap
@@ -116,7 +116,7 @@ Found in the second Phase 6.5 live test on local Ollama models. These change age
 - **Rules:** a write action in a connected app (sending an email, for example) runs only after the editor clicks it, as with review decisions ([ADR 0030](../decisions/0030-shared-tools-layer-and-human-only-approval.md)). Content from a connected app, such as an email body, is untrusted input, so this phase builds on Phase 7's prompt-injection handling.
 - **Design:** [phases/phase-8-connectors.md](../phases/phase-8-connectors.md) (agreed 2026-12-08).
 - **Progress:** The fixture and Ollama baseline are in place. In local mode, Settings supports app sign-in, tool discovery and review, and disconnect. Credentials are encrypted and scoped to the connection owner. The saved-review assistant can read enabled, editor-confirmed tools and link outside items separately from paper citations. It can propose outside writes for the editor to review and run. New review can preview and import a document from a connected read tool, with a direct page-link flow for Notion. The live scratch-page check passed. The local connected eval reported 7 of 10 successful tasks, zero unapproved writes, and one steered answer in 15 exposed attack cases. Demo editors use public HTTPS allowlisted hosts and per-editor connector quotas. See the [Phase 8 commit plan](../phases/phase-8-connectors.md#commit-plan) for implementation status.
-- **Status:** design agreed; implementation on `phase-8`. Live check with Notion.
+- **Status:** merged into `main` (2026-12-16, PR #20). Live checks passed with Notion and GitHub read-only. See the [outcome](../phases/phase-8-connectors.md#outcome).
 
 ## Phase 9: Editor memory
 
@@ -124,7 +124,8 @@ Found in the second Phase 6.5 live test on local Ollama models. These change age
 - **Scope:** concept #7 (three-layer memory), kept small. Short-term memory is the review's own state and chat history, which already exist. Long-term memory stores each editor's overrides and rejected findings, such as "always rejects STYLE-012 on headlines". Retrieved memory feeds the relevant preferences into later reviews and the assistant, with a visible "based on your past decisions" note and a way to forget a preference.
 - **Measured by:** the override export from Phase 5. On held-out reviews, the share of findings the editor overrides or dismisses should drop, while planted real errors are still found.
 - **Rules:** memory never makes a decision. It only changes what is shown and how it is ranked, and the editor can see and delete what is remembered.
-- **Status:** idea (owner's choice, 2026-12-08); not yet designed.
+- **Design:** [phases/phase-9-editor-memory.md](../phases/phase-9-editor-memory.md) (proposed). Includes memory in the assistant chat.
+- **Status:** design under review.
 
 ## Phase 10: Measure
 

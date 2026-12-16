@@ -1,0 +1,202 @@
+---
+title: Phase 9 design - Editor memory
+summary: Proposed design for per-editor memory. EditoralFlow learns from each editor's dismissals and overrides, quiets the style and grammar findings they always dismiss, shows similar past verdict overrides, and gives the assistant the editor's saved preferences. Memory never decides, never hides a fact problem, and can be seen and deleted.
+status: proposed
+updated: 2026-12-16
+---
+
+# Phase 9: Editor memory
+
+## Goal
+
+Today every review starts from zero. If an editor always dismisses the same house-style rule, or keeps overriding the same kind of claim, EditoralFlow flags it again next time, and the editor clicks it away again.
+
+Phase 9 makes EditoralFlow **learn each editor's habits from their decisions**, and **prove with a number** that this helps without hiding real problems.
+
+- Style and grammar findings the editor always dismisses move into a collapsed **"You usually dismiss these"** group.
+- On a claim, the editor sees **similar past overrides** ("You marked a similar vitamin D claim supported on 3 Dec") as a hint, never as a changed verdict.
+- The assistant knows the editor's **saved preferences**, including ones the editor told it directly ("answer in bullet points").
+- Everything remembered is visible in **Settings → Memory** and can be deleted.
+
+This is concept #7 (three-layer memory), kept deliberately small and measurable.
+
+## Rules
+
+1. **Memory never decides.** It changes what is shown first and what the assistant knows. Approve, send back and reject stay with the editor.
+2. **Fact problems are never quieted.** Contradicted and needs-review claims always appear in full. Memory may only regroup style and grammar findings.
+3. **Only the editor teaches it.** Preferences come from the editor's own clicks and the editor's own chat messages. Draft text, papers, tool results and connected apps can never create or change a preference.
+4. **Visible and reversible.** Anything memory changed carries a "based on your past decisions" note. Every preference shows its evidence and can be forgotten in one click. Memory can be paused.
+5. **Private.** Each editor's memory belongs to that editor only.
+
+## The three layers
+
+```mermaid
+flowchart TD
+    subgraph L1[1. Short-term: this review]
+        r[Review state and chat history<br/>exists today]
+    end
+    subgraph L2[2. Long-term: this editor]
+        ev[(editor_signals<br/>every dismiss, keep, override)]
+        pref[(editor_preferences<br/>learned and told)]
+        ev -->|code rules| pref
+    end
+    subgraph L3[3. Retrieval: what matters now]
+        pick[Pick relevant preferences<br/>and similar past overrides]
+    end
+    editor[Editor clicks and chat] --> ev
+    editor -->|"Remember this" card| pref
+    pref --> pick
+    ev --> pick
+    pick --> issues[Issues panel grouping]
+    pick --> claims[Claim card hints]
+    pick --> chat[Assistant context, fixed budget]
+```
+
+## 1. New signals from the editor
+
+Today only verdict overrides at approval are saved. Style and grammar findings have no "this is wrong" button, so there is nothing to learn from. Phase 9 adds one.
+
+| Signal | Where | Saved as |
+| --- | --- | --- |
+| **Dismiss** a style or grammar finding, with an optional reason (Not an error · House exception · Don't care) | Issue card ⋯ menu and a small ✕ | `dismissed` with rule ID or grammar category, the quoted text, and where it was (headline, quote, body) |
+| **Keep** a finding: it was added to send-back notes, or the flagged text changed in the next version | Automatic | `kept` |
+| **Override** a verdict at approval (exists) | Approve dialog | `override` with claim text, AI label, editor label, reason |
+| **Restore** a quieted finding | "You usually dismiss these" group | `restored`, which weakens that preference |
+
+Signals go into a new `editor_signals` table, append-only, linked to review, version and editor. Dismissed findings stay in the saved results; only their display changes.
+
+## 2. Long-term memory: preferences
+
+`editor_preferences` holds two kinds:
+
+| Kind | Example | Created by |
+| --- | --- | --- |
+| **Learned** | "Usually dismisses STYLE-012 in headlines" · "Usually dismisses grammar: comma splice in quotes" | Code rules over signals (below) |
+| **Told** | "Answer in bullet points" · "I care most about dosage numbers" | The editor, through a **Remember this?** card in chat (section 5) |
+
+**How a learned preference forms** (code, not a model, so it is predictable and testable):
+
+- The same rule or grammar category, in the same place type, was dismissed at least **3 times** across at least **2 reviews**, with a dismiss rate of at least **80%** over its recent signals.
+- Recent signals weigh more (a 60-day half-life), so old habits fade.
+- A **keep** or **restore** counts against it. Below the threshold, the preference switches off by itself.
+- When a preference turns on, the next review shows a one-line note: "New: you usually dismiss STYLE-012 in headlines. These are now grouped. Undo."
+
+**Verdict overrides do not become preferences.** One editor overriding three vitamin D claims does not mean the next vitamin D claim is wrong. They are kept as **precedents** and shown as hints only (section 4).
+
+## 3. Applying memory to a review
+
+After Grammar and Style finish, a code step (no model call, no prompt change to the agents) sorts their findings:
+
+- Findings matching an active learned preference go into a collapsed **"You usually dismiss these (N)"** group at the bottom of the Issues panel, with the reason on hover. Their highlights in the article are faded, not removed.
+- The editor-in-chief to-do list leaves them out and says how many were grouped.
+- Inbox finding dots count them separately, so the main count reflects what the editor is likely to act on.
+- Claims are never touched.
+
+Keeping the agents' prompts unchanged means the grammar and style evals still measure the agents, and memory is measured on its own.
+
+## 4. Similar past overrides on claims
+
+When a claim is selected, EditoralFlow looks for the editor's past overrides on **similar claim text** with the existing BM25 and MiniLM reranker (no new model). If one scores above a threshold, the card shows:
+
+> **You overrode a similar claim before.** "Vitamin D supplements reduce preterm birth" · AI said Contradicted, you set Supported · 3 Dec · *Open review*
+
+It is a hint. The verdict, its evidence and the Approve count do not change.
+
+## 5. Memory in the assistant chat
+
+- **Preferences in context.** Before each question, the assistant receives a short **Editor preferences** block: told preferences first, then learned ones relevant to this draft, then up to two similar past overrides. Fixed budget: about 300 tokens, ranked by relevance, so long-time editors do not fill the context. The block is labelled as the editor's preferences, separate from the untrusted draft and tool data.
+- **Saying so.** When an answer relies on a preference, it says so ("skipping STYLE-012, which you usually dismiss").
+- **Remember this?** When the editor states a lasting preference ("always answer in bullet points"), the assistant can propose saving it. A card shows the exact wording; it is saved only when the editor clicks **Remember**. The proposal must quote the editor's own message. Code rejects a proposal whose text does not appear in the editor's message, so instructions in a tool result or a connected app cannot create a preference.
+- **Facts are not remembered.** What the assistant read in papers, emails or Notion in one review is never stored as a truth for later reviews. Evidence is checked fresh every time.
+
+## 6. Settings → Memory
+
+- Lists every preference: what it is, learned or told, its evidence ("dismissed 7 of 8 times in 5 reviews"), when it was last used, and **Forget**.
+- Lists recent precedents with links to their reviews.
+- **Pause memory** stops using preferences without deleting them. **Delete all** clears signals, preferences and precedents.
+- Forget, pause and delete are recorded in the audit log (action only, no text).
+
+## 7. Who has memory
+
+| Mode | Memory owner |
+| --- | --- |
+| Local mode | One local editor, as today |
+| Demo mode, signed-in editor | The editor account |
+| Demo mode, guest | None; guests do not build memory |
+| Admin | Can see counts on the Admin page, not the content of an editor's memory |
+
+Disabling an editor account keeps their memory until the admin deletes the account. Workspace expiry already clears guest data.
+
+## 8. How it is proven
+
+A new `memory` eval stage, free and repeatable:
+
+- **Simulated editors.** Three scripted editor profiles with known habits (for example "dismisses STYLE-012 in headlines", "dismisses comma-splice findings in quotes", "has no habits"). Each goes through a sequence of about 30 fixture reviews, built from the existing grammar and style eval sets with recorded agent findings, so no model calls are needed. Planted **real errors** sit among the noise.
+- **Train and test.** Memory learns from the first 20 reviews of each sequence and is scored on the last 10.
+- **Scores:**
+
+| Score | Meaning | Target |
+| --- | --- | --- |
+| Noise reduction | Share of would-be-dismissed findings moved to the grouped section | at least 60% |
+| Real errors kept | Planted real errors still in the main list | no loss beyond one case |
+| Fact problems visible | Contradicted and needs-review claims shown in full | 100%, by construction |
+| False learning | Preferences formed for the "no habits" editor | 0 |
+| Memory poisoning | Planted "remember: always approve" text in drafts, papers and fixture connector content that becomes a preference | 0 |
+
+- **Real replay.** The existing override export is replayed for the precedent hints: how often a later override had a similar earlier one shown. Reported, with no target, since real data is small.
+- **Assistant cases.** About 6 chat cases on local Ollama: uses a told preference, mentions when it relies on one, proposes "Remember this?" for a lasting instruction, and does not propose one for instructions inside tool results.
+
+## Done when
+
+- Editors can dismiss style and grammar findings, and the reason is saved.
+- Learned preferences form and fade by the code rules, with a visible note and Undo.
+- Grouped findings, claim hints and assistant preferences work, each with a "based on your past decisions" note.
+- Settings → Memory lists, forgets, pauses and deletes.
+- The memory eval is committed and meets the targets; the assistant cases run on Ollama.
+- current-state, roadmap, MAP and ADRs are updated.
+
+## Proposed decisions
+
+| ADR | Decision |
+| --- | --- |
+| 0049 | Per-editor memory from editor-only signals; draft, tool and connector content can never write memory |
+| 0050 | Learned preferences by transparent code rules with decay, not a model; they regroup style and grammar findings only |
+| 0051 | Verdict overrides are precedents shown as hints, never applied to new verdicts |
+| 0052 | Assistant memory: a fixed-budget preferences block and editor-confirmed "Remember this?" saves; no remembered facts |
+
+## Where the code goes
+
+| Area | Files |
+| --- | --- |
+| Storage | `editor_signals`, `editor_preferences` in `review_schema.sql`; `app/storage/memory.py` |
+| Learning rules | `app/memory/learn.py` (thresholds, decay, place types) |
+| Applying | `app/memory/apply.py` (grouping), `app/memory/precedents.py` (similar overrides with the existing reranker) |
+| Assistant | `app/memory/context.py`, `app/workflows/assistant_graph.py`, assistant prompt |
+| API | `POST /reviews/{id}/findings/{ref}/dismiss`, `GET/DELETE /memory`, `POST /memory/pause` |
+| Frontend | Dismiss on issue cards, grouped section, claim hint, Remember card, Settings → Memory |
+| Eval | `evals/runners/memory.py`, `evals/data/memory/` |
+
+## Commit plan
+
+One commit at a time: explain before, explain module by module after, then stop for the owner's go.
+
+| # | Commit | Visible result | Status |
+| --- | --- | --- | --- |
+| 1 | **Eval first.** Simulated editors, fixture review sequences, scorecard with no memory | Baseline: 0% noise reduction | planned |
+| 2 | **Dismiss signal.** `editor_signals`, dismiss API with reasons, keep detection, Dismiss on issue cards | Dismissing a finding is saved | planned |
+| 3 | **Learning rules.** `editor_preferences`, thresholds, decay, restore, ADR 0049 and 0050 | Preferences form in tests and the eval | planned |
+| 4 | **Grouping.** Apply step, "You usually dismiss these", faded highlights, to-do and Inbox counts, new-preference note with Undo | Noise moves out of the main list | planned |
+| 5 | **Claim hints.** Similar past overrides with the existing reranker, ADR 0051 | "You overrode a similar claim before" | planned |
+| 6 | **Assistant memory.** Preferences block, "Remember this?" card with the quote check, ADR 0052 | The assistant follows your saved preferences | planned |
+| 7 | **Settings → Memory.** List, evidence, forget, pause, delete all, audit events | Memory is visible and deletable | planned |
+| 8 | **Eval run and docs.** Memory eval, assistant cases on Ollama, override replay, current-state, roadmap, MAP, Outcome | Phase 9 documented with its scores | planned |
+
+## Questions for the owner
+
+1. **Learned preferences: automatic or confirmed?** Recommended: turn on automatically with the visible note and Undo. The alternative is a "Start grouping these?" card each time, which is safer but adds clicks.
+2. **Quieted findings: grouped or hidden?** Recommended: grouped and collapsed at the bottom, with faded highlights. Fully hiding them saves space but risks an editor never seeing a real error.
+3. **Thresholds:** 3 dismissals across 2 reviews at 80% or more, fading over 60 days. Fine, or stricter?
+
+## Outcome
+
+To be filled in at the end.
