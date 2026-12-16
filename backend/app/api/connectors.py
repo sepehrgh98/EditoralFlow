@@ -9,7 +9,7 @@ from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field
 
 from app.api.deps import get_settings_from_app
-from app.connectors.client import validate_oauth_url
+from app.connectors.client import ConnectorPermissionError, validate_oauth_url
 from app.connectors.imports import ImportPreview, ImportReadRequest, document_body, import_preview
 from app.connectors.oauth import ConnectorOAuth, ConnectorOAuthError
 from app.connectors.store import Connection
@@ -242,6 +242,8 @@ async def read_import_preview(
         result = await service.call_read(editor_id, selected, body.arguments)
     except LimitHit:
         raise
+    except ConnectorPermissionError as exc:
+        raise HTTPException(502, str(exc)) from None
     except Exception:
         # Upstream errors can contain private document or credential data.
         raise HTTPException(502, "The connected app could not read the requested item.") from None

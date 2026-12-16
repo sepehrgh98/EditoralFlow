@@ -74,7 +74,7 @@ Start here. Every documentation file is listed below with what it answers. Files
 | [0045](decisions/0045-outside-tool-classification-and-fingerprints.md) | Outside tool classification and fingerprints | accepted |
 | [0046](decisions/0046-editor-approved-connector-actions.md) | Editor-approved connector actions | accepted |
 | [0047](decisions/0047-outside-content-is-not-fact-check-evidence.md) | Outside content informs assistant answers separately from paper evidence | accepted |
-| [0048](decisions/0048-github-read-only-oauth.md) | Pre-registered GitHub OAuth client for public read-only lookups | accepted |
+| [0048](decisions/0048-github-read-only-oauth.md) | Registered GitHub App, not an OAuth app, for public read-only lookups | accepted |
 
 ### Phases
 

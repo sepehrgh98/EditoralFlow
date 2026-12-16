@@ -18,7 +18,12 @@ from pydantic import AnyUrl, SecretStr
 from app.security.limits import DemoLimits
 from app.security.workspaces import hash_token
 
-from .client import open_http_session, validate_oauth_url
+from .client import (
+    ConnectorPermissionError,
+    open_http_session,
+    refuse_scope_challenge,
+    validate_oauth_url,
+)
 from .network import DemoDestinations
 from .store import Connection, ConnectorStore, OAuthRegistration
 
@@ -301,15 +306,22 @@ class ConnectorOAuth:
             storage = _Storage(
                 self.store, owner, connection, self.callback_url, (tokens, registration)
             )
-            with tracing_context(enabled=False):
-                async with open_http_session(
-                    connection.endpoint,
-                    auth=storage.provider,
-                    destinations=self.destinations,
-                    oauth_request_hook=(
-                        _github_oauth_request
-                        if httpx.URL(connection.endpoint) == GITHUB_MCP_URL
-                        else None
-                    ),
-                ) as session:
-                    yield session
+            try:
+                with tracing_context(enabled=False):
+                    async with open_http_session(
+                        connection.endpoint,
+                        auth=storage.provider,
+                        destinations=self.destinations,
+                        oauth_request_hook=(
+                            _github_oauth_request
+                            if httpx.URL(connection.endpoint) == GITHUB_MCP_URL
+                            else None
+                        ),
+                        response_hook=refuse_scope_challenge,
+                    ) as session:
+                        yield session
+            except BaseExceptionGroup as group:
+                # The SDK transport reports request failures through its task group.
+                if group.subgroup(ConnectorPermissionError) is not None:
+                    raise ConnectorPermissionError from None
+                raise

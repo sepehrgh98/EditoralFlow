@@ -9,12 +9,23 @@ from urllib.parse import urlsplit
 
 import httpx
 from mcp import ClientSession, StdioServerParameters
+from mcp.client.auth.utils import extract_field_from_www_auth
 from mcp.client.stdio import stdio_client
 from mcp.client.streamable_http import streamable_http_client
 
 from .network import DemoConnectorTransport, DemoDestinations
 
 REQUEST_TIMEOUT = 15
+
+
+class ConnectorPermissionError(Exception):
+    """The app rejected a call because the saved sign-in lacks a permission."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "The connected app refused this request because its sign-in lacks a required "
+            "permission. Check the connection in Settings."
+        )
 
 
 def validate_http_endpoint(url: str) -> None:
@@ -51,6 +62,15 @@ async def _validate_oauth_request(request: httpx.Request) -> None:
     validate_oauth_url(str(request.url))
 
 
+async def refuse_scope_challenge(response: httpx.Response) -> None:
+    """Stop before the SDK starts a new browser sign-in in the middle of a saved session."""
+    if (
+        response.status_code == 403
+        and extract_field_from_www_auth(response, "error") == "insufficient_scope"
+    ):
+        raise ConnectorPermissionError
+
+
 @asynccontextmanager
 async def open_http_session(
     url: str,
@@ -59,6 +79,7 @@ async def open_http_session(
     initialize_timeout: int = REQUEST_TIMEOUT,
     destinations: DemoDestinations | None = None,
     oauth_request_hook: Callable[[httpx.Request], Awaitable[None]] | None = None,
+    response_hook: Callable[[httpx.Response], Awaitable[None]] | None = None,
 ) -> AsyncIterator[ClientSession]:
     validate_http_endpoint(url)
     request_hooks: list[Callable[[httpx.Request], Awaitable[None]]] = (
@@ -71,7 +92,10 @@ async def open_http_session(
             auth=auth,
             timeout=REQUEST_TIMEOUT,
             trust_env=False,
-            event_hooks={"request": request_hooks},
+            event_hooks={
+                "request": request_hooks,
+                "response": [response_hook] if response_hook is not None else [],
+            },
             transport=DemoConnectorTransport(destinations) if destinations is not None else None,
         ) as http,
         streamable_http_client(url, http_client=http) as (reader, writer, _),

@@ -13,6 +13,7 @@ from pydantic import BaseModel, ValidationError
 from typing_extensions import TypedDict
 
 from app.agents.assistant import EditorAssistant
+from app.connectors.client import ConnectorPermissionError
 from app.connectors.reads import MAX_RESULT_CHARS, ConnectorAccess, ProposableTool
 from app.core.tracing import graph_tracing
 from app.llm.base import LLMError, Usage
@@ -29,7 +30,7 @@ from app.models.connector_actions import ProposalDraft, canonical_arguments
 from app.models.fact_check import Citation, ClaimResult, FactCheckResponse
 from app.retrieval.corpus import Corpus
 from app.security.limits import LimitHit
-from app.security.untrusted import untrusted
+from app.security.untrusted import strip_boundaries, untrusted
 from app.tools.papers import GetPaperOutput
 from app.tools.registry import ToolError, ToolRegistry
 from app.tools.reviews import GetReviewOutput
@@ -64,6 +65,7 @@ class AssistantState(AssistantInput):
     outside_apps: NotRequired[list[str]]
     outside_refs: NotRequired[dict[str, OutsideReference]]
     outside_warnings: NotRequired[list[str]]
+    outside_denied: NotRequired[list[str]]
     proposal_drafts: NotRequired[list[ProposalDraft]]
     read_draft: NotRequired[bool]
 
@@ -291,6 +293,7 @@ def build_assistant_graph(
         outside_refs = state.get("outside_refs", {}).copy()
         outside_apps = state.get("outside_apps", []).copy()
         warnings = state.get("outside_warnings", []).copy()
+        denied = state.get("outside_denied", []).copy()
         proposals = state.get("proposal_drafts", []).copy()
         read_draft = state.get("read_draft", False)
         outside_calls = state.get("outside_calls", 0)
@@ -332,6 +335,12 @@ def build_assistant_graph(
                         text=hit.message,
                         is_error=True,
                     )
+                )
+                continue
+            except ConnectorPermissionError as exc:
+                denied.append(tool.app)
+                results.append(
+                    ToolResultMessage(call_id=call.id, name=call.name, text=str(exc), is_error=True)
                 )
                 continue
             except Exception:
@@ -384,6 +393,7 @@ def build_assistant_graph(
             "outside_apps": outside_apps,
             "outside_refs": outside_refs,
             "outside_warnings": warnings,
+            "outside_denied": denied,
             "proposal_drafts": proposals,
             "read_draft": read_draft,
             "usage": usage,
@@ -411,12 +421,20 @@ def build_assistant_graph(
         exposed = runtime.context is not None and bool(
             runtime.context.tools or runtime.context.proposals
         )
-        text = _OUTSIDE_LABEL.sub(verify_outside, turn.text) if exposed else turn.text
+        text = strip_boundaries(turn.text)
+        if exposed:
+            text = _OUTSIDE_LABEL.sub(verify_outside, text)
         answer, citations, removed = verify_citations(
             text, corpus, state.get("sources"), require_seen=exposed
         )
         if apps:
             answer = f"{answer}\n\nConnected apps consulted: {', '.join(apps)}.".strip()
+        for app in dict.fromkeys(state.get("outside_denied", [])):
+            # State the cause ourselves: a model may describe it as a connection problem.
+            answer = (
+                f"{answer}\n\n{app} refused a request because its sign-in lacks a required "
+                "permission. Check the connection in Settings."
+            ).strip()
         for note in dict.fromkeys(state.get("disagreements", [])):
             if note.casefold() not in answer.casefold():
                 answer = f"{answer}\n\n{note}".strip()
@@ -508,7 +526,8 @@ async def ask_assistant(
 ) -> AssistantAnswer:
     messages: list[ToolMessage] = []
     for exchange in history:
-        previous = exchange.response.answer
+        # Answers saved before boundary stripping can still contain copied tags.
+        previous = strip_boundaries(exchange.response.answer)
         if exchange.response.outside_context or exchange.response.outside_apps:
             previous = untrusted(_OUTSIDE_LABEL.sub("", previous))
         messages.extend([UserMessage(text=exchange.question), AssistantMessage(text=previous)])

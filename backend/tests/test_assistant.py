@@ -12,12 +12,15 @@ from app.agents.assistant import EditorAssistant
 from app.agents.style_guide import load_style_guide
 from app.api.assistant import get_assistant_graph, get_assistant_repository
 from app.api.deps import get_review_repository
+from app.connectors.client import ConnectorPermissionError
+from app.connectors.reads import ConnectorAccess, OutsideRead, ReadTool
 from app.llm.base import LLMOutputError
-from app.llm.tool_calls import ToolResultMessage
+from app.llm.tool_calls import ToolDefinition, ToolResultMessage
 from app.main import create_app
 from app.models.assistant import AssistantAnswer, AssistantExchange
 from app.retrieval.bm25 import BM25Retriever
 from app.retrieval.corpus import Corpus
+from app.security.untrusted import untrusted
 from app.tools.catalog import build_tools
 from app.workflows.assistant_graph import ask_assistant, build_assistant_graph
 from app.workflows.review_graph import build_review_graph
@@ -239,3 +242,44 @@ async def test_source_labels_are_reused_within_a_question_and_reset_between_ques
     next_answer = await ask_assistant(graph, review_id, "Ask again.", [])
     assert next_answer.citations == []
     assert next_answer.removed_citations == 1
+
+
+async def test_permission_refusal_is_named_and_copied_boundaries_are_removed(
+    corpus: Corpus,
+) -> None:
+    jobs = JobRepository()
+    job = await jobs.create_review("Draft.")
+
+    async def refuse(arguments: object) -> OutsideRead:
+        raise ConnectorPermissionError
+
+    definition = ToolDefinition.model_validate(
+        {"name": "app_read", "description": "Read", "input_schema": {"type": "object"}}
+    )
+    access = ConnectorAccess(True, {"app_read": ReadTool("app.invalid", definition, refuse)})
+    old = AssistantExchange(
+        id=1,
+        question="Earlier?",
+        response=AssistantAnswer(
+            answer=untrusted("Old answer."),
+            citations=[],
+            tools_used=[],
+            tool_calls=0,
+            usage=[],
+            removed_citations=0,
+            outside_context=True,
+        ),
+        created_at=datetime.now(UTC),
+    )
+    llm = FakeLLM(
+        [{"tool_calls": [tool_call("app_read", "read")]}, untrusted("There was an issue.")]
+    )
+    response = await ask_assistant(
+        make_graph(llm, corpus, jobs), job.id, "Check it.", [old], connector_access=access
+    )
+    assert response.answer == (
+        "There was an issue.\n\napp.invalid refused a request because its sign-in lacks a "
+        "required permission. Check the connection in Settings."
+    )
+    assert response.outside_apps == []
+    assert llm.calls[0].messages[1].text.count("<untrusted id=") == 1

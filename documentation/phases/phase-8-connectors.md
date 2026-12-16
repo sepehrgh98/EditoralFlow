@@ -204,4 +204,8 @@ A second manual test with a newly created private page returned fetch errors and
 
 ### Follow-up GitHub read-only sign-in
 
-The official GitHub read-only endpoint requires a pre-registered OAuth app. EditoralFlow now accepts operator-provided client settings for this endpoint. The sign-in path is covered with synthetic OAuth responses. Live sign-in requires a registered GitHub OAuth app. See [ADR 0048](../decisions/0048-github-read-only-oauth.md).
+The official GitHub read-only endpoint requires a registered client. EditoralFlow accepts operator-provided client settings for it.
+
+On December 15, 2026, the first live test used a GitHub OAuth app without scopes. Sign-in and tool listing worked, but the assistant could not read the latest release of a public repository. After switching to a GitHub App, the assistant answered the same question with the version and release link. Token renewal is covered by a scripted test and has not been observed live. See [ADR 0048](../decisions/0048-github-read-only-oauth.md).
+
+The test also led to three fixes: the assistant names a missing permission, removes copied boundary tags from answers, and shows web links as clickable addresses.
