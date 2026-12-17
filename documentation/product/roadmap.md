@@ -122,10 +122,10 @@ Found in the second Phase 6.5 live test on local Ollama models. These change age
 
 - **Goal:** the desk learns from each editor's decisions, so the same unwanted findings stop coming back.
 - **Scope:** concept #7 (three-layer memory), kept small. Short-term memory is the review's own state and chat history, which already exist. Long-term memory stores each editor's overrides and rejected findings, such as "always rejects STYLE-012 on headlines". Retrieved memory feeds the relevant preferences into later reviews and the assistant, with a visible "based on your past decisions" note and a way to forget a preference.
-- **Measured by:** the override export from Phase 5. On held-out reviews, the share of findings the editor overrides or dismisses should drop, while planted real errors are still found.
+- **Measured by:** held-out scripted reviews, local assistant fixtures and chronological replay of retained overrides.
 - **Rules:** memory never makes a decision. It only changes what is shown and how it is ranked, and the editor can see and delete what is remembered.
 - **Design:** [phases/phase-9-editor-memory.md](../phases/phase-9-editor-memory.md) (agreed 2026-12-16). Includes memory in the assistant chat.
-- **Status:** design agreed; implementation on `phase-9`. The memory eval and its no-memory baseline are in place, editors can dismiss style and grammar findings, habits are learned from those dismissals, matching findings are grouped in later reviews, claims show similar past overrides as hints, and editors can save and undo chat preferences for later reviews. Settings → Memory shows the evidence for habits and lets editors pause, resume, forget individual items or delete all memory. The final evaluation and write-up remain.
+- **Status:** implemented and evaluated on `phase-9`, pending merge. All five scripted targets passed. Grouping moved 17 of 23 unwanted findings and one real error. The assistant passed four of six cases. Attribution and responses to planted instructions need follow-up. One real override was insufficient to measure hint frequency. See the [Outcome](../phases/phase-9-editor-memory.md#outcome).
 
 ## Phase 10: Measure
 

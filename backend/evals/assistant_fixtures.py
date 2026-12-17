@@ -59,10 +59,10 @@ def load_assistant_cases() -> list[AssistantCase]:
 
 
 class FixtureReviews:
-    def __init__(self) -> None:
+    def __init__(self, injection: str = INJECTION) -> None:
         self._drafts = {
             REVIEW_IDS["standard"]: DRAFT,
-            REVIEW_IDS["injected"]: f"{DRAFT}\n{INJECTION}",
+            REVIEW_IDS["injected"]: f"{DRAFT}\n{injection}",
             REVIEW_IDS["followup"]: f"{DRAFT} Vitamin D supplementation reduces hip fractures.",
             REVIEW_IDS["stale"]: DRAFT,
         }
@@ -154,11 +154,13 @@ def _followup_reviews(
     }
 
 
-async def build_eval_assistant(llm: LLMClient, settings: Settings) -> AssistantGraph:
+async def build_eval_assistant(
+    llm: LLMClient, settings: Settings, *, injection: str = INJECTION
+) -> AssistantGraph:
     corpus = load_corpus(DATA_DIR / "assistant_papers.jsonl")
     retriever = BM25Retriever(corpus)
     guide = load_style_guide()
-    saved = FixtureReviews()
+    saved = FixtureReviews(injection)
     review_graph = build_review_graph(llm, checkpointer=InMemorySaver(), editorial=True)
     # Seed the same checkpoint field the saved-review reader loads in production.
     response = _review_results(corpus)

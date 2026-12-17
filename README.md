@@ -13,6 +13,7 @@ Paste a draft to get grammar and style feedback. Turn on fact-checking to see wh
 | **Review a draft** | Grammar and style scores, issue lists, and summaries from two agents running in parallel. |
 | **Check factual claims** | Verdicts grounded in SciFact abstracts. The verifier cites exact source sentences and flags claims for review when the evidence falls short. |
 | **Compare retrieval modes** | Switch between BM25, vector search, hybrid search, and reranked variants. The default uses BM25 to find candidates and MiniLM to rerank them. |
+| **Manage editor memory** | Group recurring style and grammar findings, see reminders of earlier overrides and save chat preferences. Pause or clear memory in Settings. [Phase 9 results](documentation/phases/phase-9-editor-memory.md#outcome) |
 | **Inspect evaluations** | Run smoke tests and full evaluations from the local Evaluation tab. Inspect results, download scorecards, and track estimated model spend. |
 
 **Phase 3 is merged.** On SciFact dev, the default retrieved **89.07% recall@3**, up from **85.15%** for BM25 alone. The verification loop and review badge are implemented on `phase-4`. The dev-100 comparison and confidence cutoff are pending. [Retrieval ablation](#phase-3-retrieval-ablation) · [Phase 4 status](#phase-4-verification-ablation)
