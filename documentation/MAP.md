@@ -103,7 +103,7 @@ Start here. Every documentation file is listed below with what it answers. Files
 | 7 Production hardening (7a service, 7b public) | [phase-7-production-hardening.md](phases/phase-7-production-hardening.md) | 7a merged, 7b draft-instruction protections, telemetry masking, audit log, demo workspaces, admin sign-in with Dashboard redirect, usage controls and invite-only editor accounts, private editor workspaces, and one sign-in page with My Dashboard on `phase-7b`; readable audit trail (E4) complete, admin editor activity and review ownership (E5) implemented, public deployment deferred |
 | 8 Connectors | [phase-8-connectors.md](phases/phase-8-connectors.md) | merged (PR #20); eval and live Notion and GitHub checks in the Outcome |
 | 9 Editor memory | [phase-9-editor-memory.md](phases/phase-9-editor-memory.md) | merged (PR #21). Outcome covers scores and limitations |
-| 10 Hearsay README and product design | [phase-10-hearsay-readme.md](phases/phase-10-hearsay-readme.md) | proposed, next (documentation only) |
+| 10 Hearsay README and product design | [phase-10-hearsay-readme.md](phases/phase-10-hearsay-readme.md) | agreed 2026-12-17, next (documentation only) |
 
 ## Status values
 

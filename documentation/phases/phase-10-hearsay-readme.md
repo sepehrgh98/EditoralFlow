@@ -1,7 +1,7 @@
 ---
 title: Phase 10 - Hearsay README and product design
 summary: Documentation-only phase. The README introduces Hearsay, the product vision and roadmap follow the agreed product design, and no product code changes.
-status: proposed
+status: agreed
 updated: 2026-12-17
 ---
 

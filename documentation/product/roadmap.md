@@ -136,7 +136,7 @@ EditoralFlow becomes **Hearsay**, a product that shows a business what AI assist
 
 - **Goal:** anyone opening the repository sees what Hearsay is, what works today and what comes next.
 - **Scope:** rewrite the README around Hearsay, keeping the working editorial review engine and its setup; make the product design official; renumber the roadmap. No product code.
-- **Design:** [phases/phase-10-hearsay-readme.md](../phases/phase-10-hearsay-readme.md) (proposed).
+- **Design:** [phases/phase-10-hearsay-readme.md](../phases/phase-10-hearsay-readme.md) (agreed 2026-12-17).
 - **Status:** next.
 
 ## Phase 11: Business fact sheet
