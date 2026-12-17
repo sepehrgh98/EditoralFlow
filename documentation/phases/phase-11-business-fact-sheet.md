@@ -161,6 +161,7 @@ The eval runs on local Ollama by default, at no cost. A Claude comparison run is
 | 0058 | Website pages are stored as numbered sentences so every fact cites `[source:sentence]`, and code checks each quote contains its value |
 | 0059 | The website reader stays on the owner's site, respects robots.txt and uses the Phase 8 outbound safety check |
 | 0060 | Keep the reader deterministic and bound adaptive page selection |
+| 0061 | Validate each proposal before counting coverage. Explicit negative answers count as known. |
 
 ADRs 0056 and 0057 stay reserved for Phases 12 and 14.
 
@@ -170,10 +171,14 @@ ADRs 0056 and 0057 stay reserved for Phases 12 and 14.
 | --- | --- | --- |
 | 1 | ADRs 0054, 0055, 0058, 0059; database tables for businesses, sources, facts and versions, with owner scoping and tests | done |
 | 2 | Website reader: same-site pages, PDF menus, pasted text, robots.txt, safety check, numbered sentences; made-up bakery fixture site | done |
-| 3 | Fact extraction: fixed fact shape, sentence numbers, coverage tracking, code quote check, standard values, untrusted handling | not started |
+| 3 | Fact extraction: fixed fact shape, sentence numbers, coverage tracking, code quote check, standard values, untrusted handling | done |
 | 4 | Merging, disagreements, confirm and versions; API endpoints; bounded planner and background job with progress; audit events | not started |
 | 5 | Business page and New business form in the app | not started |
 | 6 | `fact_sheet` eval: gold sheets for 10 businesses, snapshots, collection strategy comparison and scorecard; Outcome, current state, MAP and roadmap updated | not started |
+
+### Commit 3 smoke test
+
+On the fictional bakery, the final local qwen3:8b run proposed eight facts from four pages. Seven passed. Code rejected “Full menu” as a product. Both Friday schedules survived for the later disagreement check. Four ledger entries totaled about 8.2 seconds of model time and $0. Earlier prompt versions missed schedules. This fixture informed prompt changes and is not a held-out evaluation.
 
 ## Outcome
 

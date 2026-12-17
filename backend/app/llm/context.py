@@ -7,7 +7,7 @@ from dataclasses import dataclass, replace
 from typing import Literal, TypedDict, Unpack
 from uuid import UUID
 
-type CallSource = Literal["review", "assistant", "quick_check", "mcp", "eval"]
+type CallSource = Literal["review", "assistant", "quick_check", "mcp", "eval", "business"]
 
 
 class CallFields(TypedDict, total=False):

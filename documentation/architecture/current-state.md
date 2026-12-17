@@ -7,7 +7,7 @@ updated: 2026-12-17
 
 # Current state
 
-The code implements the EditoralFlow engine. [Hearsay](../product/ai-visibility-product.md) has business storage and a website reader. Extraction, the planner, API and screen are pending.
+The code implements the EditoralFlow engine. [Hearsay](../product/ai-visibility-product.md) has business storage, a website reader and fact extraction. The planner, API and screen are pending.
 
 ## Business storage
 
@@ -24,6 +24,14 @@ In `backend/app/business/`, open `Reader(start)` as an async context manager. It
 - `html.py` extracts links, removes hidden elements and preserves table rows. `pdf.py` runs pypdf in a timed subprocess with a memory cap on Linux. No browser rendering or OCR.
 - `models.py` extends Document with source metadata and a SHA-256 fingerprint of numbered text. `sentences.py` handles page text and pastes. Phase 7 candidate screening adds warnings without model calls. Model boundaries belong to extraction.
 - `backend/tests/business/bakery/` contains only invented pages. The tests use mocked requests and a real PDF parser.
+
+## Business fact extraction
+
+`app/business/extractor.py` accepts one Source and an ObservedClient. Phase 7 candidate screening and additional command patterns exclude suspect sentences while retaining original indices. The fast agent in `app/agents/fact_extractor.py` uses BaseAgent’s untrusted tags and structured output. Ledger records use source `business` or preserve `eval`. The schema upgrades existing source constraints on initialization.
+
+`evidence.py` checks each referenced sentence, including product and price adjacency, schedule text and explicit negatives. `normalize.py` expands schedules by weekday, treats an empty interval list as closed and preserves overnight ranges. Unqualified dollars have no currency code. Phone digits retain an explicit international prefix. Unsupported formats are dropped. Rejection counts distinguish malformed items, invalid citations, instruction passages and unsupported values.
+
+`catalog.py` and `coverage.py` track missing fields by business type. Confirmed data is untouched. The extractor returns proposals that passed checks in memory. Merging, persistence and the planner come next. See `tests/business/test_extractor.py` for examples.
 
 ## The system at a glance
 

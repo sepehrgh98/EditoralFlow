@@ -2,7 +2,7 @@ from hashlib import sha256
 from typing import Literal
 from uuid import uuid4
 
-from pydantic import Field
+from pydantic import BaseModel, Field
 
 from app.retrieval.corpus import Document
 
@@ -17,3 +17,15 @@ class Source(Document):
     @property
     def fingerprint(self) -> str:
         return sha256("\n".join(self.sentences).encode()).hexdigest()
+
+
+type StandardValue = str | bool | dict[str, str | None] | list[dict[str, str]]
+
+
+class Fact(BaseModel):
+    category: str
+    name: str
+    display_value: str
+    standard_value: StandardValue
+    citations: list[str] = Field(min_length=1)
+    status: Literal["found"] = "found"
