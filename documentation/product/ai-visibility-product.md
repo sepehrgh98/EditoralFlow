@@ -5,7 +5,9 @@ status: proposed
 updated: 2026-12-17
 ---
 
-# AI visibility and accuracy product
+# Hearsay: AI visibility and accuracy product
+
+Product name: **Hearsay**. Tagline: "Know what AI says about you." The repository keeps the EditoralFlow name for now and can be renamed later.
 
 ## 1. The idea in plain English
 
@@ -208,9 +210,10 @@ Public deployment, already prepared in Phase 7, comes back with Phase 14 or 15.
 ## 11. Owner's answers (2026-12-17)
 
 - **Assistants first:** ChatGPT and Perplexity, then Gemini and Claude.
-- **Google listing:** checklist first (Phases 13), then the Google Business Profile API (Phase 14).
+- **Google listing:** checklist first (Phase 13), then the Google Business Profile API (Phase 14).
 - **Code base:** built on top of the existing EditoralFlow code in this repository.
-- **Open:** product name; pilot businesses (Phase A uses public information only, so no permission is needed until the Phase C pilot).
+- **Product name:** Hearsay (domain and trademark to be checked by the owner).
+- **Open:** pilot businesses (Phase A uses public information only, so no permission is needed until the Phase C pilot).
 
 ## Outcome
 
