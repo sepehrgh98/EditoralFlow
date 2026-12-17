@@ -2,7 +2,7 @@
 title: Phase 0 design - Clean foundation
 summary: Restructure the backend into layers, make LLM calls structured and tracked, run the existing agents as a minimal LangGraph graph, and add tests and CI. No new features.
 status: done
-updated: 2026-11-27
+updated: 2026-12-16
 ---
 
 # Phase 0: Clean foundation
@@ -42,7 +42,7 @@ flowchart TD
     end
     oll --> ollama[Ollama on this machine]
     anth --> claude[Claude API]
-    tests[tests/<br/>pytest + FakeLLM in fakes.py] --> ci[GitHub Actions CI]
+    tests[tests/<br/>pytest + FakeLLM in support/fakes.py] --> ci[GitHub Actions CI]
 ```
 
 | Folder | Its one job | Belongs here if it... |
@@ -68,7 +68,7 @@ backend/
     agents/            base.py, grammar.py, style.py, prompts/<agent>/system.txt + user.txt
     workflows/         state.py (ReviewInput, ReviewState, ReviewUpdate), review_graph.py
     models/            review.py (Issue, AgentResult, ReviewResponse)
-  tests/             test_*.py, fakes.py (FakeLLM, test-only)
+  tests/             <feature>/test_*.py, support/fakes.py (FakeLLM, test-only)
   pyproject.toml       dependencies and tool config via uv
 .github/workflows/ci.yml
 ```
@@ -141,7 +141,7 @@ flowchart TD
 - **Reliability:** timeout; for Claude, the SDK's retries with exponential backoff on rate-limit, server and network errors (`LLM_MAX_RETRIES`). A local Ollama server has no rate limits, so no backoff; a stopped server or missing model gives a clear error.
 - **Usage record** per call: model, input/output tokens, latency, estimated cost (`pricing.py`; local models cost 0). Tokens of a retried attempt are included. Logged and returned, so the Phase 7 cost dashboard has data from day one.
 - **Models from settings:** no hard-coded model names.
-- **`FakeLLM`:** returns canned responses for tests. Lives in `tests/fakes.py`, not `app/`, because only tests use it.
+- **`FakeLLM`:** returns canned responses for tests. Lives in `tests/support/fakes.py`, not `app/`, because only tests use it.
 - The duplicate `services/llm/llm_service.py` is deleted.
 
 ## Agents
@@ -177,7 +177,7 @@ Work happens on branch `phase-0`, merged by pull request (into `redesign`, then 
 | --- | --- | --- | --- |
 | 1 | Project tooling | `pyproject.toml` + `uv.lock` replace `requirements.txt`; ruff, pyright, pytest config; Dockerfile installs from the lock; Makefile targets. No app code changes | done |
 | 2 | Settings and logging (`core/`) | `config.py` with pydantic-settings (API keys, model names, timeouts) from `.env`; `.env.example`; `logging.py`; tests | done |
-| 3 | LLM interface and fake (`llm/base.py`, `tests/fakes.py`) | `LLMClient` (`generate`, `generate_structured`), `LLMResponse`, `Usage`; `FakeLLM`; tests. Not used by the app yet | done |
+| 3 | LLM interface and fake (`llm/base.py`, `tests/support/fakes.py`) | `LLMClient` (`generate`, `generate_structured`), `LLMResponse`, `Usage`; `FakeLLM`; tests. Not used by the app yet | done |
 | 4 | Real LLM clients (`llm/ollama.py`, `llm/anthropic.py`) | Ollama (default, free) and Anthropic clients; structured output via JSON outputs, Pydantic validation + one retry, timeout, SDK backoff on rate limits, token/latency/cost tracking; `pricing.py`, `factory.py`; settings switch to Ollama; ADRs 0005 and 0006; tests with stand-in SDKs | done |
 | 5 | Agents on the new base (`agents/`, `models/`) | `BaseAgent` with injected `LLMClient` and `output_schema`; slim `GrammarAgent`/`StyleAgent`; separate system and user prompt files per agent, without JSON instructions; score 0-100; `models/review.py`; new files next to the old ones until commit 7; tests with `FakeLLM` | done |
 | 6 | LangGraph graph (`workflows/`) | `ReviewState` with a usage reducer; Prepare draft -> Grammar and Style in parallel -> Merge results; `langgraph` dependency; `FakeLLM` responder for parallel tests; tests running the graph with `FakeLLM`, including a proof that the agents run at the same time | done |

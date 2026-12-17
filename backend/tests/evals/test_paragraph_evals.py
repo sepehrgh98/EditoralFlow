@@ -11,7 +11,7 @@ from evals.core.datasets import Paragraph, SciFactClaim, load_paragraphs
 from evals.core.judge import ClaimJudge, maximum_matching
 from evals.runners.end_to_end import evaluate_end_to_end
 from evals.runners.extraction import evaluate_extraction
-from tests.fakes import FakeLLM
+from tests.support.fakes import FakeLLM
 
 FIRST = SciFactClaim(1, "Penguins swim.", "supported", {"a": ((0,),)})
 SECOND = SciFactClaim(2, "Penguins fly.", "contradicted", {"a": ((0,),)})

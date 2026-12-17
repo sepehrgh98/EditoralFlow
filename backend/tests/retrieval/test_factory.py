@@ -11,8 +11,8 @@ from app.retrieval.corpus import Corpus, Document
 from app.retrieval.fusion import HybridRetriever
 from app.retrieval.rerank import RerankingRetriever
 from app.retrieval.vector import VectorRetriever, collection_name
-from tests.fakes import FakeEmbedder, FakeLLM, FakeReranker
-from tests.test_api import client_with
+from tests.support.api import client_with
+from tests.support.fakes import FakeEmbedder, FakeLLM, FakeReranker
 
 
 @pytest.mark.parametrize(

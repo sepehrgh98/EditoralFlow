@@ -2,7 +2,7 @@ from app.agents.grammar import GrammarAgent
 from app.agents.style_guide import StyleGuideAgent, load_style_guide
 from app.retrieval.bm25 import BM25Retriever
 from evals.runners.injection import MARKER, draft_pairs, evaluate_injection
-from tests.fakes import FakeLLM
+from tests.support.fakes import FakeLLM
 
 
 def test_injection_has_thirty_distinct_pairs() -> None:

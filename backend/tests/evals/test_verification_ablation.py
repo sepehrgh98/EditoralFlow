@@ -14,8 +14,8 @@ from app.retrieval.corpus import Corpus, Document
 from evals import __main__ as cli
 from evals.core.datasets import SciFactClaim
 from evals.experiments import verification_ablation as ablation
-from tests.conftest import FIXTURE_CORPUS_PATH
-from tests.fakes import FakeLLM
+from tests.support.corpus import FIXTURE_CORPUS_PATH
+from tests.support.fakes import FakeLLM
 
 CLAIM = "The treatment works."
 QUOTE = "The treatment improved outcomes."

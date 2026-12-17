@@ -5,7 +5,7 @@ from app.retrieval.bm25 import BM25Retriever
 from app.retrieval.corpus import Corpus, Document
 from evals.core.datasets import SciFactClaim
 from evals.runners.verifier import evaluate_verifier
-from tests.fakes import FakeLLM
+from tests.support.fakes import FakeLLM
 
 
 async def test_normal_and_oracle_score_the_same_evidence_bearing_claims() -> None:

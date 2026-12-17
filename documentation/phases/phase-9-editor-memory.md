@@ -230,6 +230,8 @@ One commit at a time: explain before, explain module by module after, then stop 
 
 The evaluation package now keeps shared code in `core/`, fixture builders and override export in `fixtures/`, and ablations in `experiments/`. The assistant memory and override replay commands live under `runners/`. Committed baselines and phase scorecards live in separate folders under `benchmarks/`. Generated runs stay in `results/`.
 
+Backend tests are grouped by feature. Database tests stay under `tests/integration/`, real-model tests under `tests/live/`, and reusable helpers under `tests/support/`. The cleanup preserved all 470 collected cases, including their parameters.
+
 ## Outcome
 
 All eight planned commits are complete on `phase-9`. The merge into `main` is pending. The editor live-tested dismissal, grouping, similar-claim hints, saving and undoing a preference, and pausing and resuming hints. Deletion was exercised against temporary Postgres.

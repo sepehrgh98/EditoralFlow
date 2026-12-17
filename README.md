@@ -274,7 +274,7 @@ The backend is split into layers; each layer only calls the one below it.
 | [`backend/app/models/`](backend/app/models/) | Data shapes (Pydantic) shared by all layers |
 | [`backend/app/core/`](backend/app/core/) | Settings and logging |
 | [`backend/app/main.py`](backend/app/main.py) | App factory: builds everything once at startup |
-| [`backend/tests/`](backend/tests/) | Tests; `fakes.py` holds the fake model |
+| [`backend/tests/`](backend/tests/) | Tests by feature, with separate integration and live suites. Shared helpers live in [support/](backend/tests/support/). |
 | [`frontend/`](frontend/) | Next.js page |
 
 A good reading order: `api/review.py` → `workflows/review_graph.py` → `agents/base.py` → `llm/base.py` → `llm/ollama.py`.

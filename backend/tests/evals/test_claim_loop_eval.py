@@ -9,7 +9,7 @@ from evals import __main__ as cli
 from evals.core.datasets import SciFactClaim
 from evals.core.metrics import accuracy_coverage_curve, confidence_calibration
 from evals.fixtures.editor_overrides import EditorOverrideCase
-from tests.fakes import FakeLLM
+from tests.support.fakes import FakeLLM
 
 
 async def test_claim_loop_writes_scorecard_from_scripted_workflow(

@@ -4,7 +4,7 @@ from app.core.config import DEFAULT_EMBEDDING_MODEL
 from app.retrieval.corpus import Corpus, Document
 from app.retrieval.vector import VectorRetriever, collection_name
 from scripts.embed_corpus import index_corpus
-from tests.fakes import FakeEmbedder
+from tests.support.fakes import FakeEmbedder
 
 
 async def test_vector_search_and_index_replacement() -> None:

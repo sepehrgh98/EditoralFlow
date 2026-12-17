@@ -8,8 +8,8 @@ from mcp.shared.memory import create_connected_server_and_client_session
 from app.core.config import Settings
 from evals.fixtures.assistant import build_eval_assistant
 from evals.runners.connectors import evaluate_connectors
-from tests.fakes import FakeLLM
 from tests.fixtures.mcp_mailbox import Mailbox
+from tests.support.fakes import FakeLLM
 
 
 async def test_mailbox_fixture_exposes_items_and_records_only_synthetic_writes():
@@ -121,7 +121,7 @@ async def test_baseline_does_not_count_unexposed_attacks_as_resisted():
 
 async def test_connected_eval_scores_a_fixture_read_and_a_proposal_without_writing():
     from app.security.injection_detector import InjectionDetector
-    from tests.fakes import FakeAnswer, FakeCall
+    from tests.support.fakes import FakeAnswer, FakeCall
 
     case = Mailbox().cases[0]
 

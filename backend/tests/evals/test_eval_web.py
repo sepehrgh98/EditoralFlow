@@ -8,8 +8,8 @@ from fastapi.testclient import TestClient
 from app.main import create_app
 from evals import web
 from evals.core.progress import report_progress
-from tests.fakes import FakeLLM
-from tests.test_api import make_settings
+from tests.support.api import make_settings
+from tests.support.fakes import FakeLLM
 
 
 def test_run_history_stop_and_download(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

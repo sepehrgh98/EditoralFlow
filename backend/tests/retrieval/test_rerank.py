@@ -1,7 +1,7 @@
 from app.retrieval.base import Passage, Retriever
 from app.retrieval.corpus import Document
 from app.retrieval.rerank import RerankingRetriever
-from tests.fakes import FakeReranker
+from tests.support.fakes import FakeReranker
 
 
 class CandidateRetriever(Retriever):

@@ -147,7 +147,7 @@ ADR numbers 0040 to 0042 are reserved by Phase 7, so this phase starts at 0044.
 | Proposed actions API | `app/api/connectors.py`: connect, list tools, toggle, run proposal |
 | Safety | `app/security/untrusted.py`, `injection_detector.py`, `audit.py`, `limits.py` (reused) |
 | Frontend | `settings/integrations` Connected apps, assistant action cards, New review import |
-| Tests and eval | `tests/fixtures/mcp_mailbox/`, `tests/test_connectors_*.py`, `evals/runners/connectors.py` |
+| Tests and eval | `tests/fixtures/mcp_mailbox/`, `tests/connectors/test_connector_*.py`, `evals/runners/connectors.py` |
 
 ## Commit plan
 
