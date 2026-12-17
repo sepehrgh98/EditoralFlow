@@ -1,7 +1,7 @@
 ---
 title: AI visibility and accuracy product - design
-summary: Proposed new direction. EditoralFlow becomes a product that shows a business what AI assistants say about it, finds the mistakes, writes fact-checked fixes for the owner to approve, and tracks the results. General for any business; tested first on local businesses such as restaurants and bakeries.
-status: proposed
+summary: Agreed product direction (Hearsay). EditoralFlow becomes a product that shows a business what AI assistants say about it, finds the mistakes, writes fact-checked fixes for the owner to approve, and tracks the results. General for any business; tested first on local businesses such as restaurants and bakeries.
+status: agreed
 updated: 2026-12-17
 ---
 
@@ -114,7 +114,7 @@ Fix types, all written **only from the confirmed fact sheet**:
 | Website text | "Open until 11 pm on Fridays and Saturdays." | Connector (WordPress and others) or copy-paste |
 | New page | "Frequently asked questions" answering the top customer questions | Connector or copy-paste |
 | Structured data | `LocalBusiness` and `Menu` markup (schema.org) with hours, address, cuisine | Snippet to paste, or connector |
-| Google listing | "Turn on Delivery. Set Friday hours to 23:00." | Owner, from a checklist first; through the Google Business Profile API in Phase 14 |
+| Google listing | "Turn on Delivery. Set Friday hours to 23:00." | Owner, from a checklist first; through the Google Business Profile API in Phase 15 |
 | Outside source | "The 2024 blog 'Best pizza in Toronto' lists your old hours. Ask them to update." | Owner, with a drafted email |
 
 Every fix is checked by the engine before the owner sees it: each fact in it must match the fact sheet, and the house style check uses the owner's tone ("friendly, short").
@@ -171,7 +171,7 @@ Approved website fixes go out through connectors. Everything else becomes a chec
 | Does visibility improve? | Only measurable on a site we control: a **demo business site** we build and own, with fixes applied and mention rate tracked for 6 weeks. Reported honestly, including if nothing changes. |
 | What does it cost? | The existing ledger: cost per weekly scan per business. |
 
-The SciFact evaluation stays as a regression test for the engine. The old Phase 10 paid SciFact measurements are dropped unless needed later.
+The SciFact evaluation stays as a regression test for the engine. The old Phase 10 (Measure) paid SciFact measurements are dropped unless needed later.
 
 ## 7. Cost of running it
 
@@ -189,14 +189,15 @@ Replaces the planned Phase 10 (Measure) and Phase 11 (Write-up).
 
 | Phase | Builds | Done when |
 | --- | --- | --- |
-| **10 Business fact sheet** | Business workspaces, website and menu reader, fact sheet with sources, owner confirmation, source conflicts | A real restaurant's site becomes a correct fact sheet |
-| **11 AI answer scanner** | Question suggester, assistant APIs with web search, 3 runs each, schedule, mentions, position, cited sources | 20 questions scanned weekly for a test business |
-| **12 Accuracy check** | Engine pointed at the fact sheet, Correct / Wrong / Not on file, hand-labelled eval on 10 businesses | Mistake detection scored on real answers |
-| **13 Fixes and approval** | Why-not-us, fix types, fact check on fixes, review screen, publishing and checklist | An approved fix is published to the demo site |
-| **14 Report, Google listing and pilot** | Overview, weekly email report, charts; connect the Google Business Profile API so listing fixes can be applied after approval; pilot with real businesses | Six weeks of tracking on the demo site; an approved listing fix applied through the API |
-| **15 Launch write-up** | Product page, demo video, results and architecture write-up | A newcomer understands it in 10 minutes |
+| **10 Hearsay README and product design** | New README that introduces Hearsay; this design made official; roadmap renumbered | A newcomer reading the README knows what Hearsay is, what works today and what comes next |
+| **11 Business fact sheet** | Business workspaces, website and menu reader, fact sheet with sources, owner confirmation, source conflicts | A real restaurant's site becomes a correct fact sheet |
+| **12 AI answer scanner** | Question suggester, assistant APIs with web search, 3 runs each, schedule, mentions, position, cited sources | 20 questions scanned weekly for a test business |
+| **13 Accuracy check** | Engine pointed at the fact sheet, Correct / Wrong / Not on file, hand-labelled eval on 10 businesses | Mistake detection scored on real answers |
+| **14 Fixes and approval** | Why-not-us, fix types, fact check on fixes, review screen, publishing and checklist | An approved fix is published to the demo site |
+| **15 Report, Google listing and pilot** | Overview, weekly email report, charts; connect the Google Business Profile API so listing fixes can be applied after approval; pilot with real businesses | Six weeks of tracking on the demo site; an approved listing fix applied through the API |
+| **16 Launch write-up** | Product page, demo video, results and architecture write-up | A newcomer understands it in 10 minutes |
 
-Public deployment, already prepared in Phase 7, comes back with Phase 14 or 15.
+Public deployment, already prepared in Phase 7, comes back with Phase 15 or 16.
 
 ## 10. Decisions to record
 
@@ -210,9 +211,10 @@ Public deployment, already prepared in Phase 7, comes back with Phase 14 or 15.
 ## 11. Owner's answers (2026-12-17)
 
 - **Assistants first:** ChatGPT and Perplexity, then Gemini and Claude.
-- **Google listing:** checklist first (Phase 13), then the Google Business Profile API (Phase 14).
+- **Google listing:** checklist first (Phase 14), then the Google Business Profile API (Phase 15).
 - **Code base:** built on top of the existing EditoralFlow code in this repository.
 - **Product name:** Hearsay (domain and trademark to be checked by the owner).
+- **Agreed (2026-12-17):** the whole design. Phase 10 is the new README and this design made official, before any product code.
 - **Open:** pilot businesses (Phase A uses public information only, so no permission is needed until the Phase C pilot).
 
 ## Outcome
