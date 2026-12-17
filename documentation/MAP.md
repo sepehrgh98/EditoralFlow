@@ -2,7 +2,7 @@
 title: Documentation map
 summary: Start here. Index of all EditoralFlow documentation for humans and AI agents, plus the rules for keeping it current.
 status: current
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 
 # Documentation map
@@ -17,6 +17,7 @@ Start here. Every documentation file is listed below with what it answers. Files
 | [Project README](../README.md) | What does EditoralFlow do today, how do I run it, and what do the benchmarks show? | current |
 | [product/vision.md](product/vision.md) | What is EditoralFlow, who is it for, what are the principles? | agreed |
 | [product/roadmap.md](product/roadmap.md) | What gets built in which phase, and when is a phase done? Includes the Phase 6.5 follow-ups, Phase 9 results and remaining phases 10 Measure and 11 Write-up. | agreed |
+| [product/ai-visibility-product.md](product/ai-visibility-product.md) | Proposed new direction: what AI assistants say about a business, mistakes found with the fact-check engine, approved fixes, progress tracking. Replaces Phases 10 and 11 if agreed. | proposed |
 | [product/concept-priorities.md](product/concept-priorities.md) | Which AI engineering concepts matter, and where does each appear? | agreed |
 | [architecture/target-architecture.md](architecture/target-architecture.md) | What will the finished system look like, and with which stack? | agreed |
 | [architecture/current-state.md](architecture/current-state.md) | How do draft review, fact-checking, evaluation, and saved editorial review jobs work today? Where are the [backend tests and shared helpers](architecture/current-state.md#backend-tests)? Includes the Inbox home screen, Quick check, the Library, Settings → Integrations, Settings → Memory, the shared tools and MCP transports, saved-review assistant citations, dismissed findings, and the Postgres call ledger, metrics API and dashboard. | current |

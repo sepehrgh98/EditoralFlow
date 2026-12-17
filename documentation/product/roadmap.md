@@ -2,7 +2,7 @@
 title: Roadmap
 summary: The phased plan from MVP to production, with goals, scope, gates and deferred items.
 status: agreed
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 
 # Roadmap
@@ -126,6 +126,8 @@ Found in the second Phase 6.5 live test on local Ollama models. These change age
 - **Rules:** memory never makes a decision. It only changes what is shown and how it is ranked, and the editor can see and delete what is remembered.
 - **Design:** [phases/phase-9-editor-memory.md](../phases/phase-9-editor-memory.md) (agreed 2026-12-16). Includes memory in the assistant chat.
 - **Status:** implemented and evaluated on `phase-9`, pending merge. All five scripted targets passed. Grouping moved 17 of 23 unwanted findings and one real error. The assistant passed four of six cases. Attribution and responses to planted instructions need follow-up. One real override was insufficient to measure hint frequency. See the [Outcome](../phases/phase-9-editor-memory.md#outcome).
+
+> **Proposed change (2026-12-17):** the [AI visibility and accuracy product design](ai-visibility-product.md) would replace Phases 10 and 11 with Phases 10 to 15 built around business fact sheets, AI answer scans, accuracy checks and approved fixes. Under review.
 
 ## Phase 10: Measure
 
