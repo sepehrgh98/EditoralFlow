@@ -61,7 +61,7 @@ async def require_review(
     return review
 
 
-def get_memory(
+async def get_memory(
     request: Request,
     settings: Annotated[Settings, Depends(get_settings_from_app)],
     reviews: Annotated[ReviewRepository, Depends(get_review_repository)],
@@ -73,7 +73,7 @@ def get_memory(
     store = getattr(reviews, "memory", None)
     return (
         MemorySource(editor, store, getattr(request.app.state, "precedents", None))
-        if store
+        if store and not await store.paused(editor)
         else None
     )
 

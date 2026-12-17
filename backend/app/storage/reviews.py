@@ -30,7 +30,7 @@ from app.security.workspaces import (
     workspace_id,
     workspace_scope,
 )
-from app.storage.memory import MemoryStore, append_precedents, append_signal
+from app.storage.memory import MemoryStore, append_precedents, append_signal, backfill_habits
 
 _SCHEMA_PATHS = (
     Path(__file__).with_name("review_schema.sql"),
@@ -93,6 +93,7 @@ class ReviewRepository:
             for path in _SCHEMA_PATHS:
                 schema = cast(LiteralString, path.read_text(encoding="utf-8"))
                 await conn.execute(sql.SQL(schema))
+            await backfill_habits(conn)
 
     async def create_review(self, text: str) -> ReviewJob:
         if not text.strip():
@@ -531,8 +532,12 @@ class ReviewRepository:
             )
             cursor = await conn.execute(
                 """
-                SELECT editor_account_id FROM editor_decisions
-                WHERE review_id = %s AND version = %s AND action = 'send_back'
+                SELECT d.editor_account_id FROM editor_decisions d
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM memory_settings m
+                    WHERE m.editor_account_id IS NOT DISTINCT FROM d.editor_account_id
+                      AND (m.paused OR m.changed_at >= d.created_at)
+                ) AND review_id = %s AND version = %s AND action = 'send_back'
                 ORDER BY id DESC LIMIT 1
                 """,
                 (review_id, previous_version),

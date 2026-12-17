@@ -10,6 +10,7 @@ from app.connectors.proposals import ConnectorProposals
 from app.memory.context import valid_quote
 from app.models.assistant import AssistantAnswer, AssistantExchange, PreferenceCard
 from app.security.audit import append_event
+from app.storage.memory import is_paused, lock_memory
 
 
 class AssistantRepository:
@@ -56,7 +57,9 @@ class AssistantRepository:
             assert message is not None
             await append_event(conn, "assistant_question", review_id=review_id, version=version)
             quote = response.suggestion
-            if quote and valid_quote(quote, question):
+            if quote:
+                await lock_memory(conn, editor)
+            if quote and valid_quote(quote, question) and not await is_paused(conn, editor):
                 await conn.execute(
                     """INSERT INTO preference_cards
                     (message_id, editor_account_id, quote_start, quote_length)
@@ -95,6 +98,9 @@ class AssistantRepository:
         self, review_id: UUID, message_id: int, editor: UUID | None, action: str
     ) -> PreferenceCard | None:
         async with await AsyncConnection.connect(self._database_url, connect_timeout=5) as conn:
+            await lock_memory(conn, editor)
+            if await is_paused(conn, editor):
+                return None
             rows = await conn.execute(
                 """
                 SELECT question,quote_start,quote_length FROM preference_cards c
@@ -125,4 +131,6 @@ class AssistantRepository:
                 )
                 if not deleted.rowcount:
                     return None
+                if action == "undo":
+                    await append_event(conn, "memory_forgotten")
             return PreferenceCard(quote=quote, remembered=action == "remember")

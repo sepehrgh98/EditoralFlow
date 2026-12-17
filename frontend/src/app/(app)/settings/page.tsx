@@ -1,10 +1,11 @@
 "use client";
 
-import { BarChart3, ChevronRight, Plug } from "lucide-react";
+import { BarChart3, Brain, ChevronRight, Plug } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
+import { fetchWorkspaceSession } from "@/app/(app)/reviews/reviews-api";
 import { ThemeSwitcher } from "@/components/theme-switcher";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,6 +13,10 @@ import { setEditorName, useEditorName } from "@/lib/editor-name";
 
 export default function SettingsPage() {
   const saved = useEditorName();
+  const [memory, setMemory] = useState(false);
+  useEffect(() => {
+    fetchWorkspaceSession().then((s) => setMemory(!s.demo || (!!s.editorEmail && !s.admin))).catch(() => setMemory(false));
+  }, []);
   const [draft, setDraft] = useState<string | null>(null);
   const name = draft ?? saved;
 
@@ -38,6 +43,12 @@ export default function SettingsPage() {
       <Section title="Appearance">
         <ThemeSwitcher />
       </Section>
+
+      {memory && (
+        <div className="overflow-hidden rounded-xl border border-border bg-surface">
+          <DevLink href="/settings/memory" icon={<Brain />} title="Memory" text="See what you’ve taught EditoralFlow, pause memory or forget items." />
+        </div>
+      )}
 
       <Section title="Developer" hint="Tools for measuring and connecting EditoralFlow.">
         <div className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface">

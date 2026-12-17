@@ -235,7 +235,7 @@ async def test_habit_turns_on_off_and_fades_for_one_editor(database_url: str) ->
 
     async def started() -> object:
         async with await AsyncConnection.connect(database_url) as conn:
-            cursor = await conn.execute("SELECT turned_on_at FROM editor_preferences")
+            cursor = await conn.execute("SELECT turned_on_at FROM editor_preferences WHERE active")
             [row] = await cursor.fetchall()
             return row[0]
 

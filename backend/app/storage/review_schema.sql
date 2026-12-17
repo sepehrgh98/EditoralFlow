@@ -225,3 +225,28 @@ CREATE TABLE IF NOT EXISTS saved_preferences (
     wording text NOT NULL CHECK (length(wording) BETWEEN 1 AND 200),
     saved_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+-- A review's current finding choices survive clearing cross-review learning.
+CREATE TABLE IF NOT EXISTS review_finding_choices (
+    editor_account_id uuid REFERENCES editor_accounts (id) ON DELETE CASCADE,
+    review_id uuid NOT NULL,
+    version integer NOT NULL,
+    finding_ref text NOT NULL,
+    action text NOT NULL,
+    UNIQUE NULLS NOT DISTINCT (editor_account_id, review_id, version, finding_ref),
+    FOREIGN KEY (review_id, version) REFERENCES review_versions (review_id, version) ON DELETE CASCADE
+);
+INSERT INTO review_finding_choices (editor_account_id, review_id, version, finding_ref, action)
+SELECT DISTINCT ON (editor_account_id, review_id, version, finding_ref)
+    editor_account_id, review_id, version, finding_ref, action
+FROM editor_signals ORDER BY editor_account_id, review_id, version, finding_ref, id DESC
+ON CONFLICT DO NOTHING;
+
+CREATE TABLE IF NOT EXISTS memory_settings (
+    editor_account_id uuid REFERENCES editor_accounts (id) ON DELETE CASCADE,
+    paused boolean NOT NULL DEFAULT false,
+    changed_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+    UNIQUE NULLS NOT DISTINCT (editor_account_id)
+);
+ALTER TABLE editor_preferences ADD COLUMN IF NOT EXISTS last_used_at timestamptz;
+ALTER TABLE saved_preferences ADD COLUMN IF NOT EXISTS last_used_at timestamptz;

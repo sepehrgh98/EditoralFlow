@@ -8,6 +8,10 @@ import { API, apiRequest } from "@/app/(app)/reviews/reviews-api";
 import { Button } from "@/components/ui/button";
 
 const actions = {
+  memory_paused: "Memory paused",
+  memory_resumed: "Memory resumed",
+  memory_forgotten: "Memory item forgotten",
+  memory_deleted: "All memory deleted",
   admin_login: "Admin login",
   editor_invited: "Editor invited",
   editor_disabled: "Editor disabled",

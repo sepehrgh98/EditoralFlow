@@ -170,7 +170,7 @@ While a review waits for a decision, the editor can dismiss a style or grammar f
 
 A send-back leaves dismissed and grouped findings out of the AI revision, and returns `422` when nothing else is flagged. When the revision is saved, findings that were neither dismissed nor grouped and whose words changed are recorded as kept for the editor who sent it back.
 
-Each action adds a row to `editor_signals`, and the newest row for a finding is its state. Rows hold the quoted text, the place (headline, quote or body) and a category: the house rule ID, or a grammar category that code derives by comparing the quote with the suggestion (`comma_splice`, `agreement`, `article`, `tense` or `spelling`). The category or place is null when code cannot tell. Signals belong to the signed-in editor, or to the single local user. Demo guests and the demo admin save none.
+The latest choice for each finding lives in `review_finding_choices`. While memory is on, changes also append to `editor_signals`. These signals hold the quoted text, the place (headline, quote or body) and a category: the house rule ID, or a grammar category that code derives by comparing the quote with the suggestion (`comma_splice`, `agreement`, `article`, `tense` or `spelling`). The category or place is null when code cannot tell. Signals belong to the signed-in editor, or to the single local user. Demo guests and the demo admin save none.
 
 ### Learned habits
 
@@ -191,6 +191,14 @@ A habit applies from the next check, so reviews already open do not change when 
 An approval saves each changed verdict in `editor_precedents` with the claim text, both verdicts and the reason, in the same transaction as the decision. When the editor selects a claim, `GET /reviews/{id}/claims/{claim_id}/precedent` searches their overrides from other reviews with BM25 and the MiniLM reranker. If one is similar enough, the card shows **You overrode a similar claim before**, with the old claim quoted in full, both verdicts, the reason, the date and a link to that review.
 
 It is only a hint: the verdict, evidence and Approve count do not change, and no language model is called. The reranker recognises the same subject but not agreement, so the hint asks the editor to check the wording. If the search fails, the error is logged and the card shows no hint. Demo guests and the demo admin save and see none. See [ADR 0051](../decisions/0051-overrides-are-precedents-shown-as-hints.md).
+
+### Settings → Memory
+
+`GET /memory` returns the current editor’s saved preferences with source review links, active and inactive habits with dismissal evidence, and past overrides with their reasons and review links. Last use records when a habit grouped findings or when a preference or habit entered the assistant context. Earlier uses without a timestamp show **No recorded use**. Startup copies existing finding choices and derives any missing inactive habits from earlier signals. It is safe to repeat.
+
+`POST /memory/pause` sets `paused` in `memory_settings`. Paused editors still see their items in Settings. Reviews stop applying groups and override hints, and chat stops loading or proposing preferences. The worker skips learning from send-backs that predate a pause, resume or deletion. Resume restores retained memory without replaying paused activity.
+
+`DELETE /memory/{kind}/{id}` forgets one habit (`preferences`), chat preference (`saved`) or past reminder (`overrides`). After confirmation, `DELETE /memory` clears all cross-review memory including pending cards, preserving original reviews, manual dismissals, decisions, chat history and pause state. The audit log records forget, pause, resume and deletion without item content. Demo guests and admins cannot access editor settings. Admin → Editor memory uses `GET /memory/counts` for aggregate counts only. See [ADR 0053](../decisions/0053-memory-controls.md).
 
 ### Shared tools
 
@@ -338,8 +346,9 @@ The frontend uses `http://localhost:8000` by default and accepts `NEXT_PUBLIC_AP
 | `backend/app/workflows/review_retries.py` | Applies the saved-review retry policy and records model failures by section |
 | `backend/app/worker/__main__.py`, `backend/app/workflows/review_worker.py` | Runs the separate worker process, listens for queued work and resumes checkpointed jobs with bounded concurrency |
 | `backend/app/api/reviews.py` | Creates, lists, and reads saved review jobs and records editor decisions |
-| `backend/app/api/findings.py`, `backend/app/storage/memory.py`, `backend/app/memory/findings.py` | Dismiss, undo, keep and restore endpoints, the append-only `editor_signals` table, the `editor_preferences`, `grouped_findings` and `editor_precedents` tables, and the code that derives a finding's category and place |
-| `backend/app/memory/apply.py`, `backend/app/api/memory.py` | Matches findings to active habits, and the endpoint that forgets a habit |
+| `backend/app/api/findings.py`, `backend/app/storage/memory.py`, `backend/app/memory/findings.py` | Dismiss, undo, keep and restore endpoints, current choices in `review_finding_choices`, learning history in `editor_signals`, the `editor_preferences`, `grouped_findings` and `editor_precedents` tables, and the code that derives a finding's category and place |
+| `backend/app/memory/apply.py`, `backend/app/api/memory.py` | Matches findings to active habits and serves memory settings, pause, forget, deletion and admin counts |
+| `frontend/src/app/(app)/settings/memory/page.tsx` | Private preferences, habit evidence, override links and memory controls |
 | `backend/app/memory/precedents.py`, `backend/app/api/precedents.py` | Finds the editor's closest past override for a claim, and the endpoint the claim card reads |
 | `backend/app/memory/learn.py` | The thresholds, decay and fading that turn one editor's signals into habits, shared by the app and the memory eval |
 | `backend/app/services/review_titles.py`, `review_reads.py` | Derived list titles, finding counts and list summaries for `GET /reviews` |

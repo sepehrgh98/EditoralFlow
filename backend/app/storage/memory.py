@@ -5,7 +5,8 @@ from dataclasses import dataclass
 from typing import Any, Literal, LiteralString
 from uuid import UUID
 
-from psycopg import AsyncConnection
+from psycopg import AsyncConnection, sql
+from psycopg.rows import dict_row
 
 from app.memory.apply import match_habits
 from app.memory.findings import ReviewFinding
@@ -13,6 +14,7 @@ from app.memory.learn import Habit, HabitKey, Signal, SignalAction, evaluate_hab
 from app.memory.precedents import Precedent
 from app.models.editor_decision import ClaimOverride
 from app.models.fact_check import ClaimResult
+from app.security.audit import append_event
 
 type DismissReason = Literal["not_an_error", "house_exception", "dont_care"]
 
@@ -21,7 +23,10 @@ _GROUPED = """
     FROM grouped_findings g
     JOIN editor_preferences p ON p.id = g.preference_id
     WHERE NOT EXISTS (
-        SELECT 1 FROM editor_signals s
+        SELECT 1 FROM memory_settings m WHERE m.paused
+        AND m.editor_account_id IS NOT DISTINCT FROM p.editor_account_id
+    ) AND NOT EXISTS (
+        SELECT 1 FROM review_finding_choices s
         WHERE s.review_id = g.review_id AND s.version = g.version
             AND s.finding_ref = g.finding_ref
             AND s.editor_account_id IS NOT DISTINCT FROM p.editor_account_id
@@ -40,9 +45,9 @@ class GroupedFinding:
     new: bool  # The habit took effect for the first time in this draft version
 
 
-# The newest signal for a finding is its current state.
-_LATEST = """
-    SELECT DISTINCT ON (finding_ref) finding_ref, action FROM editor_signals
+# Current choices are independent of the learning history.
+_CHOICES = """
+    SELECT finding_ref, action FROM review_finding_choices
     WHERE review_id = %s AND version = %s
 """
 
@@ -58,15 +63,28 @@ async def append_signal(
     reason: DismissReason | None = None,
 ) -> None:
     """Append a signal unless it repeats the finding's current state, then relearn its habit."""
+    await lock_memory(conn, editor)
     cursor = await conn.execute(
-        f"{_LATEST} AND editor_account_id IS NOT DISTINCT FROM %s AND finding_ref = %s"
-        " ORDER BY finding_ref, id DESC",
+        f"{_CHOICES} AND editor_account_id IS NOT DISTINCT FROM %s AND finding_ref = %s"
+        " ORDER BY finding_ref",
         (review_id, version, editor, finding.ref),
     )
     latest = await cursor.fetchone()
     current = latest[1] if latest else None
     # Undo only means something for a dismissed finding.
     if current == action or (action == "undone" and current != "dismissed"):
+        return
+    paused = await is_paused(conn, editor)
+    await conn.execute(
+        """
+        INSERT INTO review_finding_choices (editor_account_id,review_id,version,finding_ref,action)
+        VALUES (%s,%s,%s,%s,%s)
+        ON CONFLICT (editor_account_id,review_id,version,finding_ref)
+        DO UPDATE SET action=excluded.action
+    """,
+        (editor, review_id, version, finding.ref, action),
+    )
+    if paused:
         return
     await conn.execute(
         """
@@ -103,6 +121,9 @@ async def append_precedents(
     editor: UUID | None,
 ) -> None:
     """Remember each changed verdict with the claim text, which the decision does not hold."""
+    await lock_memory(conn, editor)
+    if await is_paused(conn, editor):
+        return
     by_id = {item.claim.id: item for item in claims}
     for override in overrides:
         original = by_id.get(override.claim_id)
@@ -126,14 +147,26 @@ async def append_precedents(
         )
 
 
-async def _lock_memory(conn: AsyncConnection[Any], editor: UUID | None) -> None:
+async def lock_memory(conn: AsyncConnection[Any], editor: UUID | None) -> None:
     """Order changes to one editor's habits until the transaction ends."""
     await conn.execute(
         "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (f"editor-memory:{editor}",)
     )
 
 
+async def is_paused(conn: AsyncConnection[Any], editor: UUID | None) -> bool:
+    rows = await conn.execute(
+        """
+        SELECT 1 FROM memory_settings WHERE paused AND editor_account_id IS NOT DISTINCT FROM %s
+    """,
+        (editor,),
+    )
+    return await rows.fetchone() is not None
+
+
 async def _active_habits(conn: AsyncConnection[Any], editor: UUID | None) -> dict[Habit, int]:
+    if await is_paused(conn, editor):
+        return {}
     cursor = await conn.execute(
         """
         SELECT id, section, category, place, dismissed, total, reviews, active, fades_at
@@ -150,7 +183,7 @@ async def _active_habits(conn: AsyncConnection[Any], editor: UUID | None) -> dic
 async def _relearn(conn: AsyncConnection[Any], editor: UUID | None, key: HabitKey) -> None:
     """Apply the learning rules to every signal for this habit, including the one just added."""
     # Signals from two reviews at once must each see the other, whichever commits last.
-    await _lock_memory(conn, editor)
+    await lock_memory(conn, editor)
     cursor = await conn.execute(
         """
         SELECT action, created_at, review_id, version, finding_ref, quote
@@ -199,7 +232,7 @@ async def _relearn(conn: AsyncConnection[Any], editor: UUID | None, key: HabitKe
             """,
             owner,
         )
-    if updated.rowcount == 0 and habit.active:
+    if updated.rowcount == 0 and habit.dismissed:
         await conn.execute(
             """
             INSERT INTO editor_preferences
@@ -209,6 +242,19 @@ async def _relearn(conn: AsyncConnection[Any], editor: UUID | None, key: HabitKe
             """,
             (*values, *owner),
         )
+
+
+async def backfill_habits(conn: AsyncConnection[Any]) -> None:
+    """Earlier versions only stored habits that had crossed the activation threshold."""
+    rows = await conn.execute("""
+        SELECT DISTINCT s.editor_account_id, s.section, s.category, s.place FROM editor_signals s
+        WHERE s.action='dismissed' AND s.category <> 'spelling' AND s.place IS NOT NULL
+          AND NOT EXISTS (SELECT 1 FROM editor_preferences p
+            WHERE p.editor_account_id IS NOT DISTINCT FROM s.editor_account_id
+              AND (p.section,p.category,p.place)=(s.section,s.category,s.place))
+    """)
+    for editor, section, category, place in await rows.fetchall():
+        await _relearn(conn, editor, HabitKey(section, category, place))
 
 
 class MemoryStore:
@@ -281,13 +327,17 @@ class MemoryStore:
                 if owner is None or owner[0] is None:
                     return frozenset()  # Guests have no memory
                 editor = owner[0]
-            await _lock_memory(conn, editor)
+            await lock_memory(conn, editor)
             habits = await _active_habits(conn, editor)
             ids = {habit.key: preference for habit, preference in habits.items()}
             matches = {ref: ids[key] for ref, key in match_habits(findings, habits).items()}
             await conn.execute(
                 "DELETE FROM grouped_findings WHERE review_id = %s AND version = %s",
                 (review_id, version),
+            )
+            await conn.execute(
+                "UPDATE editor_preferences SET last_used_at=clock_timestamp() WHERE id=ANY(%s)",
+                (list(matches.values()),),
             )
             for ref, preference in matches.items():
                 await conn.execute(
@@ -340,11 +390,11 @@ class MemoryStore:
     async def forget(self, preference_id: int, editor: UUID | None) -> bool:
         """Switch a habit off and start its count from zero. Its findings are ungrouped."""
         async with await AsyncConnection.connect(self._database_url, connect_timeout=5) as conn:
-            await _lock_memory(conn, editor)
+            await lock_memory(conn, editor)
             updated = await conn.execute(
                 """
                 UPDATE editor_preferences SET active = false, dismissed = 0, total = 0,
-                    reviews = 0, forgotten_at = clock_timestamp()
+                    reviews = 0, last_used_at=NULL, forgotten_at = clock_timestamp()
                 WHERE id = %s AND editor_account_id IS NOT DISTINCT FROM %s
                 """,
                 (preference_id, editor),
@@ -354,11 +404,14 @@ class MemoryStore:
             await conn.execute(
                 "DELETE FROM grouped_findings WHERE preference_id = %s", (preference_id,)
             )
+            await append_event(conn, "memory_forgotten")
             return True
 
     async def precedents(self, editor: UUID | None, *, excluding: UUID) -> list[Precedent]:
         """The editor's past overrides, leaving out those made in the review being read."""
         async with await AsyncConnection.connect(self._database_url, connect_timeout=5) as conn:
+            if await is_paused(conn, editor):
+                return []
             cursor = await conn.execute(
                 """
                 SELECT review_id, claim_text, ai_label, label, reason, created_at
@@ -374,16 +427,13 @@ class MemoryStore:
         self, review_id: UUID, version: int, editor: UUID | None
     ) -> frozenset[str]:
         return await self._dismissed(
-            f"{_LATEST} AND editor_account_id IS NOT DISTINCT FROM %s"
-            " ORDER BY finding_ref, id DESC",
+            f"{_CHOICES} AND editor_account_id IS NOT DISTINCT FROM %s ORDER BY finding_ref",
             (review_id, version, editor),
         )
 
     async def set_aside(self, review_id: UUID, version: int) -> frozenset[str]:
         """Findings the review's owner dismissed or that are grouped. A revision skips both."""
-        dismissed = await self._dismissed(
-            f"{_LATEST} ORDER BY finding_ref, id DESC", (review_id, version)
-        )
+        dismissed = await self._dismissed(f"{_CHOICES} ORDER BY finding_ref", (review_id, version))
         async with await AsyncConnection.connect(self._database_url, connect_timeout=5) as conn:
             cursor = await conn.execute(
                 f"SELECT g.finding_ref {_GROUPED} AND g.review_id = %s AND g.version = %s",
@@ -400,6 +450,8 @@ class MemoryStore:
 
     async def saved_preferences(self, editor: UUID | None) -> list[str]:
         async with await AsyncConnection.connect(self._database_url, connect_timeout=5) as conn:
+            if await is_paused(conn, editor):
+                return []
             rows = await conn.execute(
                 """
                 SELECT wording FROM saved_preferences JOIN preference_cards USING (message_id)
@@ -409,3 +461,158 @@ class MemoryStore:
                 (editor,),
             )
             return [row[0] for row in await rows.fetchall()]
+
+    async def paused(self, editor: UUID | None) -> bool:
+        async with await AsyncConnection.connect(self._database_url, connect_timeout=5) as conn:
+            return await is_paused(conn, editor)
+
+    async def mark_used(
+        self, editor: UUID | None, saved: list[str], habits: list[HabitKey]
+    ) -> None:
+        """Only count items actually included in the assistant context."""
+        async with await AsyncConnection.connect(self._database_url, connect_timeout=5) as conn:
+            await lock_memory(conn, editor)
+            if await is_paused(conn, editor):
+                return
+            if saved:
+                await conn.execute(
+                    """
+                    UPDATE saved_preferences s SET last_used_at=clock_timestamp()
+                    FROM preference_cards c WHERE c.message_id=s.message_id
+                    AND c.editor_account_id IS NOT DISTINCT FROM %s AND s.wording=ANY(%s)
+                """,
+                    (editor, saved),
+                )
+            for key in habits:
+                await conn.execute(
+                    """
+                    UPDATE editor_preferences SET last_used_at=clock_timestamp()
+                    WHERE editor_account_id IS NOT DISTINCT FROM %s AND active
+                    AND section=%s AND category=%s AND place=%s
+                """,
+                    (editor, key.section, key.category, key.place),
+                )
+
+    async def overview(self, editor: UUID | None) -> dict[str, object]:
+        async with await AsyncConnection.connect(self._database_url, connect_timeout=5) as conn:
+            await lock_memory(conn, editor)
+            async with conn.cursor(row_factory=dict_row) as cur:
+                await cur.execute(
+                    """
+                    SELECT s.message_id AS id,s.wording,s.saved_at,s.last_used_at,m.review_id
+                    FROM saved_preferences s JOIN preference_cards c USING (message_id)
+                    JOIN assistant_messages m ON m.id=c.message_id
+                    WHERE c.editor_account_id IS NOT DISTINCT FROM %s ORDER BY s.saved_at DESC
+                """,
+                    (editor,),
+                )
+                saved = await cur.fetchall()
+                await cur.execute(
+                    """
+                    SELECT id,section,category,place,dismissed,total,reviews,last_used_at,
+                        active AND fades_at > clock_timestamp() AS active
+                    FROM editor_preferences WHERE editor_account_id IS NOT DISTINCT FROM %s
+                    AND total>0 ORDER BY active DESC,id DESC
+                """,
+                    (editor,),
+                )
+                habits = await cur.fetchall()
+                await cur.execute(
+                    """
+                    SELECT id,review_id,claim_text,ai_label,label,reason,created_at
+                    FROM editor_precedents WHERE editor_account_id IS NOT DISTINCT FROM %s
+                    ORDER BY id DESC
+                """,
+                    (editor,),
+                )
+                overrides = await cur.fetchall()
+            return dict(
+                paused=await is_paused(conn, editor),
+                saved=saved,
+                habits=habits,
+                overrides=overrides,
+            )
+
+    async def counts(self) -> dict[str, int]:
+        async with (
+            await AsyncConnection.connect(self._database_url, connect_timeout=5) as conn,
+            conn.cursor(row_factory=dict_row) as cur,
+        ):
+            await cur.execute("""
+                    SELECT (SELECT count(*) FROM saved_preferences s JOIN preference_cards c
+                        USING(message_id) WHERE c.editor_account_id IS NOT NULL) AS saved,
+                    (SELECT count(*) FROM editor_preferences
+                        WHERE editor_account_id IS NOT NULL AND total>0) AS habits,
+                    (SELECT count(*) FROM editor_precedents
+                        WHERE editor_account_id IS NOT NULL) AS overrides
+                """)
+            row = await cur.fetchone()
+            assert row is not None
+            return row
+
+    async def set_paused(self, editor: UUID | None, paused: bool) -> None:
+        async with await AsyncConnection.connect(self._database_url, connect_timeout=5) as conn:
+            await lock_memory(conn, editor)
+            if await is_paused(conn, editor) == paused:
+                return
+            await conn.execute(
+                """
+                INSERT INTO memory_settings(editor_account_id,paused) VALUES (%s,%s)
+                ON CONFLICT (editor_account_id) DO UPDATE
+                SET paused=excluded.paused,changed_at=clock_timestamp()
+            """,
+                (editor, paused),
+            )
+            await append_event(conn, "memory_paused" if paused else "memory_resumed")
+
+    async def remove(
+        self, editor: UUID | None, kind: Literal["saved", "overrides"], item_id: int
+    ) -> bool:
+        async with await AsyncConnection.connect(self._database_url, connect_timeout=5) as conn:
+            await lock_memory(conn, editor)
+            if kind == "saved":
+                result = await conn.execute(
+                    """
+                    DELETE FROM preference_cards c USING saved_preferences s
+                    WHERE c.editor_account_id IS NOT DISTINCT FROM %s
+                    AND c.message_id=s.message_id AND s.message_id=%s
+                """,
+                    (editor, item_id),
+                )
+            else:
+                result = await conn.execute(
+                    """
+                    DELETE FROM editor_precedents
+                    WHERE editor_account_id IS NOT DISTINCT FROM %s AND id=%s
+                """,
+                    (editor, item_id),
+                )
+            if not result.rowcount:
+                return False
+            await append_event(conn, "memory_forgotten")
+            return True
+
+    async def clear(self, editor: UUID | None) -> None:
+        async with await AsyncConnection.connect(self._database_url, connect_timeout=5) as conn:
+            await lock_memory(conn, editor)
+            # Block late revision jobs from re-learning pre-deletion send-backs.
+            await conn.execute(
+                """
+                INSERT INTO memory_settings(editor_account_id) VALUES (%s)
+                ON CONFLICT (editor_account_id) DO UPDATE SET changed_at=clock_timestamp()
+            """,
+                (editor,),
+            )
+            for table in (
+                "editor_signals",
+                "editor_preferences",
+                "editor_precedents",
+                "preference_cards",
+            ):
+                await conn.execute(
+                    sql.SQL(
+                        "DELETE FROM {} WHERE editor_account_id IS NOT DISTINCT FROM %s"
+                    ).format(sql.Identifier(table)),
+                    (editor,),
+                )
+            await append_event(conn, "memory_deleted")

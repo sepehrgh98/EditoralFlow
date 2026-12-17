@@ -63,7 +63,7 @@ Today only verdict overrides at approval are saved. Style and grammar findings h
 | **Override** a verdict at approval (exists) | Approve dialog | `override` with claim text, AI label, editor label, reason |
 | **Restore** a quieted finding | "You usually dismiss these" group | `restored`, which weakens that preference |
 
-Signals go into a new `editor_signals` table, append-only, linked to review, version and editor. Dismissed findings stay in the saved results; only their display changes.
+While memory is on, actions append to `editor_signals` for the review, version and editor. The current choice stays in `review_finding_choices` even when learning is paused or cleared. Dismissed findings stay in the saved results; only their display changes.
 
 ## 2. Long-term memory: preferences
 
@@ -112,8 +112,8 @@ It is a hint. The verdict, its evidence and the Approve count do not change.
 ## 6. Settings → Memory
 
 - Lists every preference: what it is, learned or told, its evidence ("dismissed 7 of 8 times in 5 reviews"), when it was last used, and **Forget**.
-- Lists recent precedents with links to their reviews.
-- **Pause memory** stops using preferences without deleting them. **Delete all** clears signals, preferences and precedents.
+- Lists past overrides, newest first, with links to their reviews and a Forget button.
+- **Pause memory** stops learning and using memory without deleting it. **Delete all** clears signals, preferences and precedents.
 - Forget, pause and delete are recorded in the audit log (action only, no text).
 
 ## 7. Who has memory
@@ -163,6 +163,7 @@ A new `memory` eval stage, free and repeatable:
 | 0050 | Learned preferences by transparent code rules with decay, not a model; they regroup style and grammar findings only |
 | 0051 | Verdict overrides are precedents shown as hints, never applied to new verdicts |
 | 0052 | Assistant memory: a fixed-budget preferences block and editor-confirmed "Remember this?" saves; no remembered facts |
+| 0053 | Separate review choices from editor memory |
 
 ## Where the code goes
 
@@ -188,7 +189,7 @@ One commit at a time: explain before, explain module by module after, then stop 
 | 4 | **Grouping.** Apply step, "You usually dismiss these", faded highlights, to-do and Inbox counts, new-preference note with Undo | Noise moves out of the main list | done |
 | 5 | **Claim hints.** Similar past overrides with the existing reranker, ADR 0051 | "You overrode a similar claim before" | done |
 | 6 | **Assistant memory.** Preferences block, "Remember this?" card with the quote check, ADR 0052 | The assistant follows your saved preferences | done |
-| 7 | **Settings → Memory.** List, evidence, forget, pause, delete all, audit events | Memory is visible and deletable | planned |
+| 7 | **Settings → Memory.** List, evidence, forget, pause, delete all, audit events | Memory is visible and deletable | done |
 | 8 | **Eval run and docs.** Memory eval, assistant cases on Ollama, override replay, current-state, roadmap, MAP, Outcome | Phase 9 documented with its scores | planned |
 
 ## Owner's answers (2026-12-16)
@@ -222,6 +223,8 @@ One commit at a time: explain before, explain module by module after, then stop 
 - **Chat preferences use an exact quote** (agreed with commit 6). The server checks up to 200 characters of the current question and rejects wording from drafts or findings, including passages inserted by Ask. Remember saves the passage from the stored question. Undo removes the preference. See [ADR 0052](../decisions/0052-assistant-memory.md).
 - **The answer shows what memory it received.** Counts come from code. The prompt asks the assistant to explain when it used a preference. Old overrides are marked as untrusted data.
 - **A preference on its own gets a short confirmation.** In a local Ollama check, a second model call after proposing the card answered an unrelated question about the draft. When the proposed quote covers the whole message and is the only tool call, code now asks the editor to choose Remember. A question alongside a preference still gets a model answer.
+- **Pause stops learning and use** (agreed with commit 7). Resuming skips actions taken while paused. Manual dismissals remain part of the original review.
+- **Settings includes inactive habits and individual overrides.** An editor can forget a reminder without changing the underlying decision. Delete all requires confirmation and preserves reviews and conversations. See [ADR 0053](../decisions/0053-memory-controls.md).
 
 ## Outcome
 

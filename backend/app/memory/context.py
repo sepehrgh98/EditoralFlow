@@ -100,14 +100,20 @@ class MemorySource:
 
         # Stable sort keeps newer preferences first when relevance ties.
         saved = await self.store.saved_preferences(self.editor)
+        used_saved = []
+        used_habits = []
         for text in sorted(saved, key=relevance, reverse=True):
-            include("saved", "Answer preference: " + json.dumps(text, ensure_ascii=False))
+            if include("saved", "Answer preference: " + json.dumps(text, ensure_ascii=False)):
+                used_saved.append(text)
         results = review.results
         if results:
             findings = review_findings(review.version.text, results)
             matches = match_habits(findings.values(), await self.store.habits(self.editor))
             for key in dict.fromkeys(matches.values()):
-                include("habit", f"Usually dismisses {key.section} {key.category} in {key.place}.")
+                if include(
+                    "habit", f"Usually dismisses {key.section} {key.category} in {key.place}."
+                ):
+                    used_habits.append(key)
             facts = results.fact_check_result
             if facts and self.finder and estimate("\n".join(lines)) < 260:
                 try:
@@ -132,6 +138,8 @@ class MemorySource:
                             )
                 except Exception:
                     logging.getLogger(__name__).exception("Assistant override lookup failed")
+        if used_saved or used_habits:
+            await self.store.mark_used(self.editor, used_saved, used_habits)
         note = ", ".join(
             f"{n} {k}" + ("s" if n > 1 and k != "saved" else "") for k, n in counts.items() if n
         )
