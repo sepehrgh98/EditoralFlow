@@ -1,7 +1,7 @@
 ---
 title: Phase 10 - Hearsay README and product design
 summary: Documentation-only phase. The README introduces Hearsay, the product vision and roadmap follow the agreed product design, and no product code changes.
-status: agreed
+status: done
 updated: 2026-12-17
 ---
 
@@ -75,8 +75,12 @@ The product direction ADRs (0054 to 0057) are written with the phases that use t
 | 1 | Plan: product design agreed, roadmap renumbered to Phases 10 to 16, this phase file, MAP | done |
 | 2 | Brand assets: final logo (light and dark) and hero banner in `documentation/images/brand/` | done |
 | 3 | New README around Hearsay, with engine details kept lower down | done |
-| 4 | Vision and current state updated; phase Outcome filled in; MAP final | not started |
+| 4 | Vision and current state updated; phase Outcome filled in; MAP final | done |
 
 ## Outcome
 
-To be filled in when the phase closes.
+The [README](../../README.md) introduces Hearsay through a bakery example and separates the planned workflow from the working EditoralFlow engine. The setup steps remain available, and the original engine guides and benchmarks are in collapsible sections. The vision, current state and roadmap now reflect this distinction. No application code changed.
+
+Both logos and the banner were previewed locally against GitHub light and dark backgrounds. README links, images and section anchors were checked. `make check` passed on 2026-12-17 UTC with 409 tests passing and 61 deselected.
+
+Phase 11 will start with the design of the owner-confirmed business fact sheet.

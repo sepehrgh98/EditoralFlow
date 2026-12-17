@@ -62,7 +62,7 @@ The EditoralFlow engine reviews drafts and checks claims against scientific abst
 
 | Phase | Milestone |
 | --- | --- |
-| **10 · In progress** | Introduce Hearsay and document the product design. |
+| **10 · Done** | Introduce Hearsay and document the product design. |
 | 11 · Business fact sheet | Collect website and menu facts for owner confirmation. |
 | 12 · AI answer scanner | Run weekly questions and record mentions, rankings and sources. |
 | 13 · Accuracy checks | Check answers against confirmed facts and measure how well mistakes are detected. |
