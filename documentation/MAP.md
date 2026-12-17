@@ -85,6 +85,10 @@ Start here. Every documentation file is listed below with what it answers. Files
 | [0051](decisions/0051-overrides-are-precedents-shown-as-hints.md) | Verdict overrides are precedents shown as hints | accepted |
 | [0052](decisions/0052-assistant-memory.md) | Editor-confirmed preferences in assistant chat | accepted |
 | [0053](decisions/0053-memory-controls.md) | Separate review choices from editor memory | accepted |
+| [0054](decisions/0054-hearsay.md) | Reuse the fact-check engine for Hearsay | accepted |
+| [0055](decisions/0055-confirmed-sheet.md) | Use the latest owner-confirmed fact sheet | accepted |
+| [0058](decisions/0058-sentence-evidence.md) | Check website facts against numbered sentences | accepted |
+| [0059](decisions/0059-website-reader.md) | Limit website reads to the owner’s site | accepted |
 
 ### Phases
 
@@ -104,7 +108,7 @@ Start here. Every documentation file is listed below with what it answers. Files
 | 8 Connectors | [phase-8-connectors.md](phases/phase-8-connectors.md) | merged (PR #20); eval and live Notion and GitHub checks in the Outcome |
 | 9 Editor memory | [phase-9-editor-memory.md](phases/phase-9-editor-memory.md) | merged (PR #21). Outcome covers scores and limitations |
 | 10 Hearsay README and product design | [phase-10-hearsay-readme.md](phases/phase-10-hearsay-readme.md) | done on `phase-10` ([README](../README.md) and [brand assets](images/brand/)) |
-| 11 Business fact sheet | [phase-11-business-fact-sheet.md](phases/phase-11-business-fact-sheet.md) | agreed 2026-12-17, next |
+| 11 Business fact sheet | [phase-11-business-fact-sheet.md](phases/phase-11-business-fact-sheet.md) | in progress, owner-scoped storage complete |
 
 ## Status values
 

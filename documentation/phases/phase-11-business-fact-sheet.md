@@ -163,7 +163,7 @@ ADRs 0056 and 0057 stay reserved for Phases 12 and 14.
 
 | # | Commit | Status |
 | --- | --- | --- |
-| 1 | ADRs 0054, 0055, 0058, 0059; database tables for businesses, sources, facts and versions, with owner scoping and tests | not started |
+| 1 | ADRs 0054, 0055, 0058, 0059; database tables for businesses, sources, facts and versions, with owner scoping and tests | done |
 | 2 | Website reader: same-site pages, PDF menus, pasted text, robots.txt, safety check, numbered sentences; made-up bakery fixture site | not started |
 | 3 | Fact extraction: fixed fact shape, sentence numbers, code quote check, standard values, untrusted handling | not started |
 | 4 | Merging, disagreements, confirm and versions; API endpoints; background job with progress; audit events | not started |

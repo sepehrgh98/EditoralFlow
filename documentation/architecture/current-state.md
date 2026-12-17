@@ -7,7 +7,14 @@ updated: 2026-12-17
 
 # Current state
 
-The code implements the EditoralFlow engine. No [Hearsay](../product/ai-visibility-product.md) features have been built yet.
+The code implements the EditoralFlow engine. [Hearsay](../product/ai-visibility-product.md) has business storage. The reader, API and screen are pending.
+
+## Business storage
+
+`app/storage/reviews.py` loads `business_schema.sql` under the existing schema lock.
+`app/storage/businesses.py` creates, lists and deletes businesses for one verified editor or the local user (NULL). Its sheet query reads sources, draft facts and the latest numbered confirmation through the same owner filter. Deleting a business cascades to all three child tables.
+
+Source IDs become Document IDs. Sentence positions start at zero in Python. Draft citations are text arrays and confirmed facts are separate JSON snapshots. The reader and fact workflows will write these records in later commits. `tests/integration/test_businesses.py` checks isolation, snapshot reads and deletion in Postgres.
 
 ## The system at a glance
 
