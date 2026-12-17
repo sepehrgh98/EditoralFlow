@@ -167,6 +167,7 @@ The eval runs on local Ollama by default, at no cost. A Claude comparison run is
 | 0060 | Keep the reader deterministic and bound adaptive page selection |
 | 0061 | Validate each proposal before counting coverage. Explicit negative answers count as known. |
 | 0062 | Recover collection jobs from a single Postgres checkpoint and serialize draft changes |
+| 0063 | Review drafts, sources and previous versions in the existing app |
 
 ADRs 0056 and 0057 stay reserved for Phases 12 and 14.
 
@@ -178,7 +179,7 @@ ADRs 0056 and 0057 stay reserved for Phases 12 and 14.
 | 2 | Website reader: same-site pages, PDF menus, pasted text, robots.txt, safety check, numbered sentences; made-up bakery fixture site | done |
 | 3 | Fact extraction: fixed fact shape, sentence numbers, coverage tracking, code quote check, standard values, untrusted handling | done |
 | 4 | Merging, disagreements, confirm and versions; API endpoints; bounded planner and background job with progress; audit events | done |
-| 5 | Business page and New business form in the app | not started |
+| 5 | Business page and New business form in the app | done |
 | 6 | `fact_sheet` eval: gold sheets for 10 businesses, snapshots, collection strategy comparison and scorecard; Outcome, current state, MAP and roadmap updated | not started |
 
 ### Commit 3 smoke test
@@ -188,6 +189,10 @@ On the fictional bakery, the final local qwen3:8b run proposed eight facts from 
 ### Commit 4 smoke test
 
 Two agentic reads of the fictional bakery used local qwen3:8b, fixture HTTP responses and a temporary Postgres database. The first found seven facts on four pages, including two Friday schedules. After resolving the conflict and confirming version 1, a price change from $8.50 to $9.50 generated a suggestion. Accepting it and confirming version 2 preserved version 1. The ledger recorded eight planning and eight extraction calls across both reads at $0.
+
+### Commit 5 browser checks
+
+A production Next.js build was exercised in headless Chrome against the business API, worker and temporary Postgres. The fictional bakery used controlled extraction and planner responses. Checks covered onboarding, a refresh during collection, resolving Friday hours, confirmation, evidence, rereading the changed price, accepting it, reconfirming and viewing the original version. The mobile check used a 390-pixel dark viewport.
 
 ## Outcome
 

@@ -212,3 +212,34 @@ async def test_website_reread(database_url: str, monkeypatch: pytest.MonkeyPatch
             assert (await client.get(base + "/suggestions")).json() == []
     finally:
         workspace_scope.reset(token)
+
+
+async def test_custom_resolution_and_screen_metadata(database_url: str):
+    owner, _ = await editors(database_url)
+    token = workspace_scope.set(WorkspaceScope(editor_id=owner))
+    try:
+        async with api(database_url) as client:
+            base = "/businesses/" + (await client.post("/businesses", json=BUSINESS)).json()["id"]
+            assert (await client.get(base + "/reads")).json() is None
+            data = dict(category="hours", name="friday")
+            for revision, value in enumerate(["7am-8pm", "7am-9pm"]):
+                result = await client.post(
+                    base + f"/facts?revision={revision}", json={**data, "value": value}
+                )
+                assert result.is_success
+            draft = (await client.get(base + "/facts")).json()
+            key = next(iter(draft["disagreements"]))
+            url = base + f"/disagreements/{key}/resolve?revision=2"
+            assert (await client.post(url, json={**data, "value": "bad"})).status_code == 422
+            assert (await client.get(base + "/facts")).json() == draft
+            assert (await client.post(url, json={**data, "value": "7am-10pm"})).is_success
+            assert (await client.post(base + "/confirm?revision=3")).is_success
+            saved = (await client.get(base + "/facts")).json()
+            assert saved["confirmed_at"] and not saved["changed"]
+            assert len(saved["facts"]) == 1 and saved["facts"][0]["display_value"] == "7am-10pm"
+            sources = (await client.get(base + "/sources")).json()
+            assert len(sources) == 3 and "sentences" not in sources[0]
+            job = (await client.post(base + "/reads")).json()
+            assert (await client.get(base + "/reads")).json()["id"] == job["job_id"]
+    finally:
+        workspace_scope.reset(token)

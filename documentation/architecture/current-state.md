@@ -7,7 +7,7 @@ updated: 2026-12-17
 
 # Current state
 
-The code implements the EditoralFlow engine. [Hearsay](../product/ai-visibility-product.md) has a business collection worker and a versioned fact-sheet API. The Business screen and evaluation are pending.
+The code implements the EditoralFlow engine. [Hearsay](../product/ai-visibility-product.md) has a business collection worker, versioned fact-sheet API and Business screen. The evaluation is pending.
 
 ## Business storage
 
@@ -39,10 +39,10 @@ In `backend/app/business/`, open `Reader(start)` as an async context manager. It
 
 | Endpoint | Use |
 | --- | --- |
-| POST `/reads`, GET `/reads/{job_id}` | Queue agentic (default) or deterministic collection and poll progress, warnings, missing facts and rejection counts |
-| POST `/sources`, GET `/sources/{sid}` | Queue pasted text or retrieve numbered evidence |
+| POST and GET `/reads`, GET `/reads/{job_id}` | Queue agentic (default) or deterministic collection and poll progress, warnings, missing facts and rejection counts |
+| POST and GET `/sources`, GET `/sources/{sid}` | Queue pasted text or retrieve numbered evidence |
 | GET and POST `/facts`, PATCH and DELETE `/facts/{fid}` | Read the draft, coverage and disagreements, add a fact, replace it or remove it |
-| POST `/disagreements/{key}/resolve` | Select a fact with the `fact_id` query parameter |
+| POST `/disagreements/{key}/resolve` | Select a fact with the `fact_id` query parameter or submit a replacement owner fact for that group |
 | POST `/confirm`, GET `/versions`, GET `/versions/{number}` | Freeze a nonempty, resolved draft and retrieve confirmation history |
 | GET `/suggestions`, POST `/suggestions/{sid}/accept` or `/ignore` | Review pending suggestions. Acceptance changes the draft only |
 
@@ -51,6 +51,12 @@ In `backend/app/business/`, open `Reader(start)` as an async context manager. It
 `business/merge.py` groups normalized facts, unions citations and separates comparable values from independent phones, providers and menu sizes. `business/decisions.py` gives owner entries a numbered Owner source. `storage/business_facts.py` locks the parent row, audits changes, detects conflicts, snapshots confirmed drafts and compares later reads with the latest frozen version. Missing facts trigger warnings. The worker never removes them.
 
 Tests in `tests/business/test_collection.py` and `tests/integration/test_business_collection.py` cover limits, planner choices, interrupted reads, ownership, conflicting options, rereads, stale revisions and immutable versions.
+
+## Business screen
+
+`frontend/src/app/(app)/business/page.tsx` lists the owner's businesses and starts a read after creation. It restores the selected ID from session storage, checks the latest job and polls every two seconds while active. The browser uses the existing credentialed API helper through `frontend/src/lib/businesses-api.ts`. The API provides draft revision, changed flag, confirmation time and lightweight source summaries. The display name comes from the current editor session or local settings.
+
+In `frontend/src/components/business/`, `forms.tsx` handles onboarding, category-specific inputs, confirmation and pastes. `sheet.tsx` shows missing fields, disagreements and suggestions above or alongside grouped facts. A custom resolution replaces the competing rows and records the owner choice atomically. `sources.tsx` shows page activity, warnings and numbered snapshots with cited lines highlighted. History reuses the grouped rows without edit actions. The shared sidebar becomes a navigation drawer below the desktop breakpoint.
 
 ## The system at a glance
 
@@ -473,7 +479,7 @@ The frontend uses `http://localhost:8000` by default and accepts `NEXT_PUBLIC_AP
 | `.github/workflows/ci.yml` | GitHub Actions: on every push and pull request, ruff, pyright and pytest for the backend. On PRs targeting `main`, a separate job runs the default BM25 + MiniLM mode on a fixed 50-claim sample, caches the MiniLM weights and checks the sample baseline. A manual run checks all 300 claims |
 | `.pre-commit-config.yaml` | ruff check and format on changed backend files at each commit |
 | `backend/tests/live/test_live.py` | Live tests against the model in settings; marker `live`, skipped unless `make test-live` |
-| `frontend/src/app/(app)/layout.tsx`, `frontend/src/components/app-shell/sidebar.tsx` | Phase 6.5 app shell: sidebar with New review, Inbox (waiting count), All reviews, Quick check, Library and Settings |
+| `frontend/src/app/(app)/layout.tsx`, `frontend/src/components/app-shell/sidebar.tsx` | Phase 6.5 app shell: sidebar with New review, Inbox (waiting count), All reviews, Quick check, Library, Business, Dashboard and Settings |
 | `frontend/src/app/(app)/settings/` | Settings: editor name (stored in the browser by `src/lib/editor-name.ts` and pre-filled in decisions), theme, and the Developer section: Evaluation and Integrations (MCP server status, tools, setup; connected apps in `connected-apps.tsx` and their tool lists in `connector-tools.tsx`) |
 | `frontend/src/components/ui/`, `src/app/globals.css` | Phase 6.5 design system: shadcn/ui components and light and dark colour tokens (ADR 0033); preview at `/dev/ui` |
 | `frontend/src/components/review/`, `src/lib/findings.ts`, `src/lib/title.ts` | Review page article view with in-text highlights, version menu and version comparison; Issues panel, decision bar, assistant chat (`assistant-chat.tsx`) and history timeline (`history-timeline.tsx`); finding collection and text location; title and headline derivation matching the backend rule |

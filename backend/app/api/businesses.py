@@ -15,8 +15,9 @@ from app.api.deps import get_settings_from_app
 from app.business.coverage import coverage
 from app.business.decisions import OwnerFact, write_owner
 from app.business.fetch import Site
-from app.business.merge import conflicts
+from app.business.merge import conflicts, group, merge
 from app.business.sentences import paste
+from app.security.audit import append_event
 from app.storage.business_facts import Missing, Sheet, Stale, source_row
 from app.storage.businesses import BusinessStore
 
@@ -131,6 +132,15 @@ async def read(sheet: Current, body: Read | None = None):
     return await queue(sheet, body.mode if body else "agentic")
 
 
+@router.get("/{bid}/reads")
+async def latest_read(sheet: Current):
+    jobs = await sheet.children("""SELECT (to_jsonb(j)-'state')||jsonb_build_object(
+        'missing',state->'missing','warnings',state->'warnings',
+        'pasted',state->>'paste_id' IS NOT NULL)
+        FROM business_read_jobs j WHERE business_id=%s ORDER BY created_at DESC LIMIT 1""")
+    return jobs[0] if jobs else None
+
+
 @router.get("/{bid}/reads/{job_id}")
 async def progress(sheet: Current, job_id: UUID):
     return await sheet.one(
@@ -146,6 +156,12 @@ async def add_source(sheet: Current, body: Pasted):
     return await queue(sheet, "deterministic", body.text)
 
 
+@router.get("/{bid}/sources")
+async def sources(sheet: Current):
+    return await sheet.children("""SELECT to_jsonb(s)-'sentences' FROM business_sources s
+        WHERE business_id=%s ORDER BY read_at DESC,id""")
+
+
 @router.get("/{bid}/sources/{sid}")
 async def source(sheet: Current, sid: UUID):
     return await sheet.one(
@@ -158,6 +174,10 @@ async def facts(sheet: Current) -> dict[str, Any]:
     return dict(
         revision=sheet.revision,
         version=sheet.version,
+        changed=sheet.latest is None
+        or sheet.latest["facts"]
+        != [f.model_dump(mode="json") for f in merge(sheet.facts.values())],
+        confirmed_at=sheet.latest["confirmed_at"] if sheet.latest else None,
         facts=list(sheet.facts.values()),
         disagreements=conflicts(sheet.facts.values()),
         coverage=coverage(sheet.business["business_type"], sheet.facts.values()),
@@ -181,8 +201,30 @@ async def remove(sheet: Editing, fid: UUID):
 
 
 @router.post("/{bid}/disagreements/{key}/resolve")
-async def resolve(sheet: Editing, key: str, fact_id: UUID):
-    return await sheet.resolve(key, fact_id)
+async def resolve(
+    sheet: Editing, key: str, fact_id: UUID | None = None, body: OwnerFact | None = None
+):
+    if fact_id and body is None:
+        return await sheet.resolve(key, fact_id)
+    options = conflicts(sheet.facts.values()).get(key)
+    if (
+        not options
+        or not body
+        or fact_id
+        or body.category != options[0].category
+        or (body.name.casefold() != options[0].name.casefold())
+    ):
+        raise Stale("Choose a value for this disagreement.")
+    ids = [fid for fid, f in sheet.facts.items() if group(f) == key]
+    for fid in ids[1:]:
+        await sheet.remove(fid)
+    await write_owner(sheet, body, ids[0])
+    await append_event(
+        sheet.conn,
+        "disagreement.resolved",
+        details={"business_id": str(sheet.bid), "group": key, "fact_id": str(ids[0])},
+    )
+    return {"revision": sheet.revision}
 
 
 @router.post("/{bid}/confirm")

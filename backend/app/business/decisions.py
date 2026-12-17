@@ -27,6 +27,8 @@ class OwnerFact(BaseModel):
             return phone(self.value)
         if self.category in {"services", "dietary"} and key in SERVICES + DIETARY:
             if self.value.lower() not in {"yes", "no"}:
+                if self.category == "services":
+                    return self.value
                 raise ValueError
             return self.value.lower() == "yes"
         return self.value
