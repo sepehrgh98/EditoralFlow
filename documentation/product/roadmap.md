@@ -2,7 +2,7 @@
 title: Roadmap
 summary: The phased plan from MVP to production, with goals, scope, gates and deferred items.
 status: agreed
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 
 # Roadmap
@@ -14,7 +14,8 @@ The MVP ends at Phase 2. Each later stage starts only when the previous one pass
 | **MVP** | 0 Clean foundation · 1 Fact-check MVP · 2 Eval harness | Baseline score recorded and running in CI |
 | **Accuracy** | 3 Hybrid retrieval · 4 Self-correction | Beats the baseline on the eval |
 | **Editorial desk** | 5 Orchestration · 6 MCP server | Survives a crash and resumes |
-| **Ship and explain** | 7 Production · 8 Connectors · 9 Editor memory · 10 Measure · 11 Write-up | Public demo and results page |
+| **Ship and explain** | 7 Production · 8 Connectors · 9 Editor memory | Phase 9 merged |
+| **Hearsay product** | 10 README and design · 11 Fact sheet · 12 Answer scanner · 13 Accuracy check · 14 Fixes and approval · 15 Report, Google listing and pilot · 16 Launch write-up | Pilot businesses tracked for six weeks |
 
 ## Phase 0: Clean foundation
 
@@ -125,22 +126,49 @@ Found in the second Phase 6.5 live test on local Ollama models. These change age
 - **Measured by:** held-out scripted reviews, local assistant fixtures and chronological replay of retained overrides.
 - **Rules:** memory never makes a decision. It only changes what is shown and how it is ranked, and the editor can see and delete what is remembered.
 - **Design:** [phases/phase-9-editor-memory.md](../phases/phase-9-editor-memory.md) (agreed 2026-12-16). Includes memory in the assistant chat.
-- **Status:** implemented and evaluated on `phase-9`, pending merge. All five scripted targets passed. Grouping moved 17 of 23 unwanted findings and one real error. The assistant passed four of six cases. Attribution and responses to planted instructions need follow-up. One real override was insufficient to measure hint frequency. See the [Outcome](../phases/phase-9-editor-memory.md#outcome).
+- **Status:** merged to `main`. All five scripted targets passed. Grouping moved 17 of 23 unwanted findings and one real error. The assistant passed four of six cases. Attribution and responses to planted instructions need follow-up. One real override was insufficient to measure hint frequency. See the [Outcome](../phases/phase-9-editor-memory.md#outcome).
 
-## Phase 10: Measure
+## Hearsay: the product direction (agreed 2026-12-17)
 
-- **Goal:** fill in the numbers that earlier phases deferred, so the write-up can report real results.
-- **Scope:** the Phase 3 Claude verdict comparison; the Phase 4 dev-100 runs, accuracy versus coverage curve and default cutoff; the Phase 6.6 full SciFact before-and-after comparison and the hosted-model runs; the Phase 7a routing comparison on the hosted model if not already done.
-- **Rules:** these need paid model runs. Each run's estimated cost is shown to the owner and approved before it starts.
-- **Done when:** every deferred measurement is recorded in its phase's Outcome and the baseline files, or explicitly dropped with a reason.
-- **Status:** idea (owner's choice, 2026-12-08); not yet designed.
+EditoralFlow becomes **Hearsay**, a product that shows a business what AI assistants say about it, finds the mistakes with the fact-check engine, writes fixes from an owner-confirmed fact sheet, and tracks the results. General for any business; tested first on local businesses. Full design: [ai-visibility-product.md](ai-visibility-product.md). It replaces the earlier Phase 10 (Measure) and Phase 11 (Write-up); their paid SciFact runs are dropped unless needed later, and SciFact stays as the engine's regression test.
 
-## Phase 11: Write-up (last phase)
+## Phase 10: Hearsay README and product design
 
-- **Goal:** make it all readable in 10 minutes.
-- **Scope:** architecture doc with diagrams; ADRs collected; results page with benchmarks, ablations, cost per article and failure cases; 3-minute demo video.
-- **Done when:** a newcomer understands what it does, how well it works and why it is built this way.
-- **Status:** the last phase, after Phases 8 to 10 (owner's choice, 2026-12-08). Its results page uses the Phase 10 measurements.
+- **Goal:** anyone opening the repository sees what Hearsay is, what works today and what comes next.
+- **Scope:** rewrite the README around Hearsay, keeping the working editorial review engine and its setup; make the product design official; renumber the roadmap. No product code.
+- **Design:** [phases/phase-10-hearsay-readme.md](../phases/phase-10-hearsay-readme.md) (agreed 2026-12-17).
+- **Status:** next.
+
+## Phase 11: Business fact sheet
+
+- **Goal:** turn a business's website and menu into a fact sheet with sources that the owner confirms.
+- **Status:** not yet designed. See the [product design](ai-visibility-product.md#9-new-roadmap).
+
+## Phase 12: AI answer scanner
+
+- **Goal:** ask ChatGPT and Perplexity (then Gemini and Claude) the questions customers ask, three runs each, on a schedule.
+- **Rules:** paid API runs are estimated and approved by the owner first.
+- **Status:** not yet designed.
+
+## Phase 13: Accuracy check
+
+- **Goal:** mark each AI statement Correct, Wrong or Not on file against the fact sheet, scored on about 200 hand-labelled answers.
+- **Status:** not yet designed.
+
+## Phase 14: Fixes and approval
+
+- **Goal:** write fixes (website text, FAQ, structured data, Google listing checklist) that use only fact-sheet facts and are published only after owner approval.
+- **Status:** not yet designed.
+
+## Phase 15: Report, Google listing and pilot
+
+- **Goal:** weekly report and progress charts, Google Business Profile API for approved listing fixes, and a pilot with real businesses.
+- **Status:** not yet designed. Public deployment, prepared in Phase 7, returns here or in Phase 16.
+
+## Phase 16: Launch write-up (last phase)
+
+- **Goal:** product page, demo video, results and architecture write-up; a newcomer understands it in 10 minutes.
+- **Status:** not yet designed.
 
 ## Deliberately deferred
 

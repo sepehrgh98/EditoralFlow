@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 300" width="900" height="300">
+  <rect width="900" height="300" rx="24" fill="#F6F5FF"/>
+  <g font-family="Inter, Helvetica, Arial, sans-serif">
+    <text x="40" y="52" font-size="15" font-weight="700" fill="#6D5BFF">CUSTOMER ASKS</text>
+    <rect x="40" y="66" width="380" height="54" rx="14" fill="#fff" stroke="#E2E0F5"/>
+    <text x="60" y="99" font-size="18" fill="#1B1F3B">"Is Rosa's Bakery open late on Friday?"</text>
+    <text x="40" y="158" font-size="15" font-weight="700" fill="#6D5BFF">AI ASSISTANT ANSWERS</text>
+    <rect x="40" y="172" width="380" height="80" rx="14" fill="#fff" stroke="#E2E0F5"/>
+    <text x="60" y="205" font-size="18" fill="#1B1F3B">"Rosa's closes at <tspan fill="#E5484D" font-weight="700" text-decoration="line-through">9 pm</tspan> on Fridays."</text>
+    <rect x="60" y="220" width="86" height="22" rx="11" fill="#FFE5E6"/><text x="73" y="236" font-size="13" font-weight="700" fill="#E5484D">✗ Wrong</text>
+    <path d="M440 160h40" stroke="#14C8A8" stroke-width="4" stroke-linecap="round"/><path d="M472 150l12 10-12 10" fill="none" stroke="#14C8A8" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="500" y="52" font-size="15" font-weight="700" fill="#0FA88C">HEARSAY FINDS AND FIXES</text>
+    <rect x="500" y="66" width="360" height="186" rx="14" fill="#fff" stroke="#BDEFE4" stroke-width="2"/>
+    <text x="522" y="100" font-size="15" fill="#5B6178">Your fact sheet</text>
+    <text x="522" y="124" font-size="18" font-weight="700" fill="#1B1F3B">Friday: 7 am – 11 pm</text>
+    <text x="522" y="162" font-size="15" fill="#5B6178">Suggested fix (needs your OK)</text>
+    <text x="522" y="186" font-size="16" fill="#1B1F3B">Update hours on website + Google</text>
+    <rect x="522" y="206" width="110" height="32" rx="16" fill="#14C8A8"/><text x="545" y="227" font-size="14" font-weight="700" fill="#fff">✓ Approve</text>
+  </g>
+</svg>
