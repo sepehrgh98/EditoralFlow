@@ -74,7 +74,7 @@ The product direction ADRs (0054 to 0057) are written with the phases that use t
 | --- | --- | --- |
 | 1 | Plan: product design agreed, roadmap renumbered to Phases 10 to 16, this phase file, MAP | done |
 | 2 | Brand assets: final logo (light and dark) and hero banner in `documentation/images/brand/` | done |
-| 3 | New README around Hearsay, with engine details kept lower down | not started |
+| 3 | New README around Hearsay, with engine details kept lower down | done |
 | 4 | Vision and current state updated; phase Outcome filled in; MAP final | not started |
 
 ## Outcome

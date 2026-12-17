@@ -1,57 +1,88 @@
-# EditoralFlow
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="documentation/images/brand/logo-dark.svg">
+    <img src="documentation/images/brand/logo.svg" width="450" alt="Hearsay — Know what AI says about you.">
+  </picture>
+</h1>
 
-**An editorial review workspace with evidence-backed fact-checking.**
+<p align="center">
+  <a href="#how-it-will-work">How it will work</a> ·
+  <a href="#what-works-today">What works today</a> ·
+  <a href="#roadmap">Roadmap</a> ·
+  <a href="#quick-start">Quick start</a>
+</p>
 
-Paste a draft to get grammar and style feedback. Turn on fact-checking to see which claims are supported, contradicted, or lack enough evidence. Select a highlighted sentence to inspect the exact source lines behind its verdict.
+<p align="center">
+  <img alt="Status — in development" src="https://img.shields.io/badge/status-in_development-6D5BFF">
+  <img alt="Python 3.12+" src="https://img.shields.io/badge/Python-3.12%2B-3776AB">
+  <img alt="Next.js 16" src="https://img.shields.io/badge/Next.js-16-1B1F3B">
+</p>
 
-[Quick start](#quick-start) · [How it works](#how-it-works) · [Benchmarks](#evaluation) · [Roadmap](documentation/product/roadmap.md)
+A customer asks an AI assistant if your bakery is still open. The answer could cost you a visit. **Hearsay** will show business owners what assistants tell customers, check those answers against confirmed facts, and draft corrections for approval. Weekly reports will show whether assistants mention your business more often and make fewer mistakes.
 
-## What you can do
+> **In development.** Hearsay is being built on the [EditoralFlow engine](#what-works-today). You can run the engine today. All Hearsay features are still [planned](#roadmap). The repository and code keep the EditoralFlow name.
 
-| Feature | What you get |
-| --- | --- |
-| **Review a draft** | Grammar and style scores, issue lists, and summaries from two agents running in parallel. |
-| **Check factual claims** | Verdicts grounded in SciFact abstracts. The verifier cites exact source sentences and flags claims for review when the evidence falls short. |
-| **Compare retrieval modes** | Switch between BM25, vector search, hybrid search, and reranked variants. The default uses BM25 to find candidates and MiniLM to rerank them. |
-| **Manage editor memory** | Group recurring style and grammar findings, see reminders of earlier overrides and save chat preferences. Pause or clear memory in Settings. [Phase 9 results](documentation/phases/phase-9-editor-memory.md#outcome) |
-| **Inspect evaluations** | Run smoke tests and full evaluations from the local Evaluation tab. Inspect results, download scorecards, and track estimated model spend. |
+## How it will work
 
-**Phase 3 is merged.** On SciFact dev, the default retrieved **89.07% recall@3**, up from **85.15%** for BM25 alone. The verification loop and review badge are implemented on `phase-4`. The dev-100 comparison and confidence cutoff are pending. [Retrieval ablation](#phase-3-retrieval-ablation) · [Phase 4 status](#phase-4-verification-ablation)
+1. **Confirm your facts.** Review hours, prices and services pulled from your website and menu, with a source for each fact.
+2. **Ask the assistants.** Choose customer questions for weekly scans, starting with ChatGPT and Perplexity.
+3. **Check the answers.** See each claim beside the exact line that supports or contradicts it. Claims missing from your fact sheet will be marked “Not on file.”
+4. **Review a fix.** Approve, edit or skip suggested website copy. Nothing will be published without your approval.
+5. **Track the results.** Compare mentions and mistakes by assistant in your weekly report.
 
-## How it works
+![Hearsay concept showing an incorrect closing time, the confirmed hours and a homepage correction awaiting approval](documentation/images/brand/banner.svg)
 
 ```mermaid
 flowchart LR
-    Draft["Draft in Next.js"] --> API["FastAPI review endpoint"]
-    API --> Graph["LangGraph workflow"]
-    Graph --> Grammar["Grammar agent"]
-    Graph --> Style["Style agent"]
-    Graph --> Claims["Claim extraction (optional)"]
-    Claims --> Search["Search SciFact abstracts"]
-    Search --> Assemble["Select relevant sentences"]
-    Assemble --> Verify["Verify and cite sentences"]
-    Verify --> Proof["Check cited proof"]
-    Proof -->|Weak evidence, retry available| Rewrite["Rewrite search queries"]
-    Rewrite --> Search
-    Proof -->|Finish| Gate["Return verdict and review flag"]
-    Grammar --> Review["Review results"]
-    Style --> Review
-    Gate --> Review
+    Facts[Confirmed facts] --> Check[Check claims]
+    Scan[Weekly AI answers] --> Check
+    Check --> Fix[Fixes for approval]
+    Check --> Report[Weekly report]
 ```
 
-The fact-checker searches five papers by default and selects the most relevant sentences plus nearby context. Every quote comes from its original paper and sentence index. A second model checks whether the quotes justify the verdict. If the proof fails, or search finds little relevant evidence and the checker abstains, the workflow rewrites the search and tries once more. Claims whose evidence still falls short display **Needs review**.
+### Example — Rosa’s Bakery
 
-Run the review models locally with Ollama or configure Claude. The backend records model latency, token usage, and estimated cost. Fact-checking is also available through `POST /fact-check`.
+At 9:30 pm on Friday, a customer asks ChatGPT if Rosa’s is open. Imagine it says **“Rosa’s closes at 9 pm.”** The owner’s fact sheet lists Friday hours as **7 am to 11 pm**.
 
-## Requirements
+Hearsay would flag the two-hour difference and suggest adding **“Open until 11 pm every Friday”** to the homepage. The next scan would check whether the answer changed.
+
+## What works today
+
+The EditoralFlow engine reviews drafts and checks claims against scientific abstracts. Hearsay will reuse these capabilities.
+
+| Capability | What you can do now |
+| --- | --- |
+| Fact-checking | Inspect a verdict and the exact sentences cited from SciFact papers. |
+| Editorial review | Check grammar and house style, then approve a revision or send it back. |
+| Assistant and memory | Ask about a saved review and manage remembered preferences. |
+| MCP and connectors | [Connect Claude](documentation/mcp-client-setup.md) or look up information through enabled integrations. |
+| Cost and security | Track model usage on the dashboard, keep editor workspaces separate and audit actions. |
+
+## Roadmap
+
+| Phase | Milestone |
+| --- | --- |
+| **10 · In progress** | Introduce Hearsay and document the product design. |
+| 11 · Business fact sheet | Collect website and menu facts for owner confirmation. |
+| 12 · AI answer scanner | Run weekly questions and record mentions, rankings and sources. |
+| 13 · Accuracy checks | Check answers against confirmed facts and measure how well mistakes are detected. |
+| 14 · Fixes and approval | Explain missed recommendations, draft fixes and publish approved changes to a demo site. |
+| 15 · Reports and pilot | Track results for six weeks, connect Google Business Profile and pilot with local businesses. |
+| 16 · Launch write-up | Share the demo, results and architecture. |
+
+[Full roadmap](documentation/product/roadmap.md) · [Product design](documentation/product/ai-visibility-product.md)
+
+## Quick start
+
+These steps run the EditoralFlow engine.
+
+### Requirements
 
 - macOS or Linux
 - [uv](https://docs.astral.sh/uv/) (Python packages; installs Python 3.12 for you)
 - [Node.js](https://nodejs.org/) for the frontend
 - [Ollama](https://ollama.com/) for the free local model
 - Docker (optional; to run the backend in a container)
-
-## Quick start
 
 All `make` commands work from the repository root.
 
@@ -98,6 +129,53 @@ Open **Dashboard** to see review cost, agent timing, and queue health. A saved r
 
 Use **Quick check** in the sidebar for a one-off check that is not saved; **Save as review** turns it into a saved review. With `REVIEW_INCLUDE_FACT_CHECK=true`, Quick check also checks claims against SciFact. **Try a sample draft** on New review or Quick check fills in a short example. **Library** searches the papers and lists the house style rules, and **Settings → Integrations** shows the MCP server status and setup.
 
+## Engine details
+
+<details>
+<summary><strong>Draft review and fact-check workflow</strong></summary>
+
+## What you can do
+
+| Feature | What you get |
+| --- | --- |
+| **Review a draft** | Grammar and style scores, issue lists, and summaries from two agents running in parallel. |
+| **Check factual claims** | Verdicts grounded in SciFact abstracts. The verifier cites exact source sentences and flags claims for review when the evidence falls short. |
+| **Compare retrieval modes** | Switch between BM25, vector search, hybrid search, and reranked variants. The default uses BM25 to find candidates and MiniLM to rerank them. |
+| **Manage editor memory** | Group recurring style and grammar findings, see reminders of earlier overrides and save chat preferences. Pause or clear memory in Settings. [Phase 9 results](documentation/phases/phase-9-editor-memory.md#outcome) |
+| **Inspect evaluations** | Run smoke tests and full evaluations from the local Evaluation tab. Inspect results, download scorecards, and track estimated model spend. |
+
+**Phase 3 is merged.** On SciFact dev, the default retrieved **89.07% recall@3**, up from **85.15%** for BM25 alone. The verification loop and review badge are implemented on `phase-4`. The dev-100 comparison and confidence cutoff are pending. [Retrieval ablation](#phase-3-retrieval-ablation) · [Phase 4 status](#phase-4-verification-ablation)
+
+## How it works
+
+```mermaid
+flowchart LR
+    Draft["Draft in Next.js"] --> API["FastAPI review endpoint"]
+    API --> Graph["LangGraph workflow"]
+    Graph --> Grammar["Grammar agent"]
+    Graph --> Style["Style agent"]
+    Graph --> Claims["Claim extraction (optional)"]
+    Claims --> Search["Search SciFact abstracts"]
+    Search --> Assemble["Select relevant sentences"]
+    Assemble --> Verify["Verify and cite sentences"]
+    Verify --> Proof["Check cited proof"]
+    Proof -->|Weak evidence, retry available| Rewrite["Rewrite search queries"]
+    Rewrite --> Search
+    Proof -->|Finish| Gate["Return verdict and review flag"]
+    Grammar --> Review["Review results"]
+    Style --> Review
+    Gate --> Review
+```
+
+The fact-checker searches five papers by default and selects the most relevant sentences plus nearby context. Every quote comes from its original paper and sentence index. A second model checks whether the quotes justify the verdict. If the proof fails, or search finds little relevant evidence and the checker abstains, the workflow rewrites the search and tries once more. Claims whose evidence still falls short display **Needs review**.
+
+Run the review models locally with Ollama or configure Claude. The backend records model latency, token usage, and estimated cost. Fact-checking is also available through `POST /fact-check`.
+
+</details>
+
+<details>
+<summary><strong>API, MCP, Claude and model settings</strong></summary>
+
 ### Fact-check an article through the API
 
 Open http://localhost:8000/docs and try `POST /fact-check` with `{"article":"Your draft here."}`. The response includes each claim's verdict, any cited SciFact sentences, the verifier's confidence, a review flag, and the retry count. It also gives counts by verdict.
@@ -139,6 +217,11 @@ All settings are listed with defaults in [`backend/.env.example`](backend/.env.e
 | `LLM_TIMEOUT_SECONDS` | `120` | Give up on one model call after this long |
 | `LOG_LEVEL` | `INFO` | `DEBUG` shows more detail |
 
+</details>
+
+<details>
+<summary><strong>LangSmith tracing and verdict diagnosis</strong></summary>
+
 ## Inspect a Review in LangSmith
 
 Create an EditoralFlow agent in LangSmith and obtain its local environment’s tracing project name and an API key. Stop the existing local backend before launching the traced instance. Set the following in the terminal that starts the backend. With tracing on, every trace includes full inputs and outputs (draft text, prompts, retrieved abstracts, model answers) and real error messages, so only trace drafts that may be stored on LangSmith's hosted service ([ADR 0012](documentation/decisions/0012-full-content-langsmith-traces.md)).
@@ -176,6 +259,11 @@ For a reproducible smoke test, submit this public SciFact development claim (ID 
 3. Expand **Verify claim** and its **Generate structured answer** span. Compare `verdict` and `citation_ids` with the Review response and use `model` and `latency_ms` to identify which model call ran and how long it took. Graph inputs and outputs should be empty.
 
 The latest local smoke test retrieved document `27768226` at rank 1 and returned Supported with citations to zero-based sentence indices 2, 10 and 11. Model responses and timings can vary between runs.
+
+</details>
+
+<details>
+<summary><strong>Evaluation and benchmarks</strong></summary>
 
 ## Evaluation
 
@@ -249,6 +337,11 @@ The second command runs all unfinished versions. The runner uses the configured 
 
 Dev-100 measurements are deferred. The results will determine whether the full loop improves accuracy without increasing verdicts that flip between supported and contradicted, and will inform the default confidence cutoff and new baseline. [Phase 4 outcome](documentation/phases/phase-4-self-correcting-verification.md#outcome)
 
+</details>
+
+<details>
+<summary><strong>Running tests</strong></summary>
+
 ## Testing
 
 | Command | What it does | Cost |
@@ -258,6 +351,11 @@ Dev-100 measurements are deferred. The results will determine whether the full l
 | `make hooks` | Turn on pre-commit: ruff runs on changed files at each `git commit` | Free |
 
 GitHub Actions runs `make check`'s steps on every push and pull request ([workflow](.github/workflows/ci.yml)).
+
+</details>
+
+<details>
+<summary><strong>Code structure</strong></summary>
 
 ## Reading the code
 
@@ -278,6 +376,8 @@ The backend is split into layers; each layer only calls the one below it.
 | [`frontend/`](frontend/) | Next.js page |
 
 A good reading order: `api/review.py` → `workflows/review_graph.py` → `agents/base.py` → `llm/base.py` → `llm/ollama.py`.
+
+</details>
 
 ## Documentation
 

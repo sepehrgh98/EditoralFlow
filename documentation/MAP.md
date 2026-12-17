@@ -14,7 +14,7 @@ Start here. Every documentation file is listed below with what it answers. Files
 | File | Answers | Status |
 | --- | --- | --- |
 | [mcp-client-setup.md](mcp-client-setup.md) | How do I connect Claude Code or Claude Desktop, check a cited verdict, connect GitHub, or run the Phase 8 fixture? | guide |
-| [Project README](../README.md) | What does EditoralFlow do today, how do I run it, and what do the benchmarks show? | current |
+| [Project README](../README.md) | What will Hearsay do, what works today, and how do I run the EditoralFlow engine and inspect its benchmarks? | current |
 | [product/vision.md](product/vision.md) | What is EditoralFlow, who is it for, what are the principles? | agreed |
 | [product/roadmap.md](product/roadmap.md) | What gets built in which phase, and when is a phase done? Includes the Phase 6.5 follow-ups, Phase 9 results and the Hearsay phases 10 to 16. | agreed |
 | [product/ai-visibility-product.md](product/ai-visibility-product.md) | Hearsay, the product: what AI assistants say about a business, mistakes found with the fact-check engine, approved fixes, progress tracking. Defines Phases 10 to 16. | agreed |
