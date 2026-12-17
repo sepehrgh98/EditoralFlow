@@ -1,7 +1,7 @@
 ---
 title: Phase 11 - Business fact sheet
 summary: The owner adds a business and its website. Hearsay reads the site and menu, lists each fact with the exact line it came from, flags disagreements, and the owner confirms the sheet. The confirmed sheet becomes the source of truth for later checks and fixes.
-status: proposed
+status: agreed
 updated: 2026-12-17
 ---
 
