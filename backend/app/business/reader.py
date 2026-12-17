@@ -34,6 +34,7 @@ class Reader:
         self.fetcher = Fetcher(self.site)
         self.pending = {self.site.start: None}
         self.seen: set[httpx.URL] = set()
+        self.labels: dict[str, str] = {}
         self.remaining = 25
 
     async def __aenter__(self) -> "Reader":
@@ -61,7 +62,7 @@ class Reader:
                 )
             if kind not in ("text/html", "application/xhtml+xml"):
                 raise ReadError("We couldn't read this file type.")
-            page, links = await asyncio.to_thread(parse_html, self.site, url, data)
+            page, links = await asyncio.to_thread(parse_html, self.site, url, data, self.labels)
             for link in links:
                 if link not in self.seen:
                     self.pending[link] = None

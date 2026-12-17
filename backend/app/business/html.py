@@ -8,7 +8,9 @@ from app.business.models import Source
 from app.business.sentences import numbered
 
 
-def parse_html(site: Site, url: httpx.URL, data: bytes) -> tuple[Source, list[httpx.URL]]:
+def parse_html(
+    site: Site, url: httpx.URL, data: bytes, labels: dict[str, str] | None = None
+) -> tuple[Source, list[httpx.URL]]:
     soup = BeautifulSoup(data, "html.parser")
     title = soup.title.get_text(" ", strip=True) if soup.title else str(url)
     screen = soup.get_text(" ", strip=True)
@@ -26,6 +28,8 @@ def parse_html(site: Site, url: httpx.URL, data: bytes) -> tuple[Source, list[ht
             and not re.search(r"\.(png|jpg|jpeg|gif|webp|zip|mp4)$", link.path, re.I)
         ):
             links.append(link)
+            if labels is not None:
+                labels.setdefault(str(link), anchor.get_text(" ", strip=True)[:120])
     for row in reversed(soup.select("tr")):
         row.replace_with("\n" + row.get_text(" ", strip=True) + "\n")
     for block in soup.select("br,p,div,li,h1,h2,h3,h4,h5,h6,section,article,footer,header,address"):

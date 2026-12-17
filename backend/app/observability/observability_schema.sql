@@ -57,3 +57,8 @@ BEGIN
         END IF;
     END LOOP;
 END $$;
+
+ALTER TABLE llm_calls ADD COLUMN IF NOT EXISTS business_id uuid,
+    ADD COLUMN IF NOT EXISTS business_job_id uuid;
+CREATE INDEX IF NOT EXISTS llm_calls_business_job ON llm_calls (business_id,business_job_id)
+    WHERE business_id IS NOT NULL;

@@ -91,6 +91,7 @@ Start here. Every documentation file is listed below with what it answers. Files
 | [0059](decisions/0059-website-reader.md) | Limit website reads to the owner’s site | accepted |
 | [0060](decisions/0060-adaptive-collection.md) | Bound adaptive page selection and keep a deterministic baseline | accepted |
 | [0061](decisions/0061-fact-validation.md) | Validate proposals before counting coverage | accepted |
+| [0062](decisions/0062-collection-recovery.md) | Recover reading jobs and protect owner edits and confirmations | accepted |
 
 ### Phases
 
@@ -110,7 +111,7 @@ Start here. Every documentation file is listed below with what it answers. Files
 | 8 Connectors | [phase-8-connectors.md](phases/phase-8-connectors.md) | merged (PR #20); eval and live Notion and GitHub checks in the Outcome |
 | 9 Editor memory | [phase-9-editor-memory.md](phases/phase-9-editor-memory.md) | merged (PR #21). Outcome covers scores and limitations |
 | 10 Hearsay README and product design | [phase-10-hearsay-readme.md](phases/phase-10-hearsay-readme.md) | done on `phase-10` ([README](../README.md) and [brand assets](images/brand/)) |
-| 11 Business fact sheet | [phase-11-business-fact-sheet.md](phases/phase-11-business-fact-sheet.md) | in progress, storage, [reader](architecture/current-state.md#website-reader) and [extraction](architecture/current-state.md#business-fact-extraction) complete |
+| 11 Business fact sheet | [phase-11-business-fact-sheet.md](phases/phase-11-business-fact-sheet.md) | in progress, storage, [reader](architecture/current-state.md#website-reader), [extraction](architecture/current-state.md#business-fact-extraction) and [business API and worker](architecture/current-state.md#business-api-and-worker) complete |
 
 ## Status values
 

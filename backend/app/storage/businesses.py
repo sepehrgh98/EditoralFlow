@@ -8,6 +8,7 @@ from psycopg import AsyncConnection
 from psycopg.rows import class_row, dict_row
 
 from app.business.models import Source
+from app.security.audit import append_event
 
 
 @dataclass(frozen=True)
@@ -41,6 +42,7 @@ class BusinessStore:
             )
             business = await cursor.fetchone()
             assert business is not None
+            await append_event(conn, "business.created", details={"business_id": str(business.id)})
             return business
 
     async def list(self, editor_id: UUID | None) -> list[Business]:
@@ -69,7 +71,8 @@ class BusinessStore:
                     ARRAY(SELECT to_jsonb(s) FROM business_sources s
                           WHERE s.business_id = b.id ORDER BY s.read_at, s.id) AS sources,
                     ARRAY(SELECT to_jsonb(f) FROM business_facts f
-                          WHERE f.business_id = b.id ORDER BY f.category, f.name, f.id) AS facts,
+                          WHERE f.business_id = b.id AND f.status != 'removed'
+                          ORDER BY f.category, f.name, f.id) AS facts,
                     (SELECT to_jsonb(v) FROM fact_sheet_versions v
                      WHERE v.business_id = b.id ORDER BY v.version DESC LIMIT 1) AS confirmed
                 FROM businesses b WHERE b.id = %s AND b.editor_id IS NOT DISTINCT FROM %s
@@ -84,6 +87,10 @@ class BusinessStore:
                 "DELETE FROM businesses WHERE id = %s AND editor_id IS NOT DISTINCT FROM %s",
                 (business_id, editor_id),
             )
+            if cursor.rowcount:
+                await append_event(
+                    conn, "business.deleted", details={"business_id": str(business_id)}
+                )
             return cursor.rowcount == 1
 
     async def save_source(self, editor_id: UUID | None, business_id: UUID, source: Source) -> bool:

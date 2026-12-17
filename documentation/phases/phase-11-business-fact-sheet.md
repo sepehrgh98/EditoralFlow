@@ -84,6 +84,8 @@ Each page is saved with its address, the time it was read, a fingerprint of its 
 
 Keep the fixed-priority reader as a fallback and evaluation baseline. In commit 3 track missing facts. In commit 4 a single LangGraph planner can choose among discovered links using coverage and disagreements. Code enforces network policy, page, time and model budgets, and stops on stalled progress. Only the owner settles disagreements. In commit 6 compare both strategies on the same snapshots and extractor, including missed facts, pages, calls, elapsed time and cost.
 
+Agentic collection is the development default. A job stops after 25 pages, 50 logical model calls, 15 minutes or three pages without progress. The planner can finish sooner. Two invalid choices trigger fixed priorities. Only one read per business can run at a time. Accepting a suggestion changes the draft and requires reconfirmation. Missing facts produce warnings and remain on file.
+
 ### 3.2 Pulling out facts
 
 - The fast model reads one page at a time and returns facts in a fixed shape: category, name, value and the **sentence numbers** that support it. Facts with no valid sentence numbers are dropped, like the verifier today.
@@ -123,6 +125,8 @@ Other businesses use the same groups minus the food ones. Any fact outside these
 | `business_sources` | One row per page, PDF or pasted text: address, kind, read time, content fingerprint, numbered sentences, read status and warnings |
 | `business_facts` | Group, name, standard value, display value, status (found, confirmed, edited, added, removed, disagreement), sources (`[source:sentence]` list), last change and by whom |
 | `fact_sheet_versions` | Each confirmed version: number, time, who confirmed, and a frozen copy of the facts |
+| `business_read_jobs` | Queue, collection mode, progress, reserved calls, recoverable graph state and stop reason |
+| `business_suggestions` | Proposed changes linked to the read job, existing fact where applicable, confirmed version and owner decision |
 
 All queries are scoped to the owner, like reviews and connectors today. Deleting a business deletes its sources, facts and versions.
 
@@ -162,6 +166,7 @@ The eval runs on local Ollama by default, at no cost. A Claude comparison run is
 | 0059 | The website reader stays on the owner's site, respects robots.txt and uses the Phase 8 outbound safety check |
 | 0060 | Keep the reader deterministic and bound adaptive page selection |
 | 0061 | Validate each proposal before counting coverage. Explicit negative answers count as known. |
+| 0062 | Recover collection jobs from a single Postgres checkpoint and serialize draft changes |
 
 ADRs 0056 and 0057 stay reserved for Phases 12 and 14.
 
@@ -172,13 +177,17 @@ ADRs 0056 and 0057 stay reserved for Phases 12 and 14.
 | 1 | ADRs 0054, 0055, 0058, 0059; database tables for businesses, sources, facts and versions, with owner scoping and tests | done |
 | 2 | Website reader: same-site pages, PDF menus, pasted text, robots.txt, safety check, numbered sentences; made-up bakery fixture site | done |
 | 3 | Fact extraction: fixed fact shape, sentence numbers, coverage tracking, code quote check, standard values, untrusted handling | done |
-| 4 | Merging, disagreements, confirm and versions; API endpoints; bounded planner and background job with progress; audit events | not started |
+| 4 | Merging, disagreements, confirm and versions; API endpoints; bounded planner and background job with progress; audit events | done |
 | 5 | Business page and New business form in the app | not started |
 | 6 | `fact_sheet` eval: gold sheets for 10 businesses, snapshots, collection strategy comparison and scorecard; Outcome, current state, MAP and roadmap updated | not started |
 
 ### Commit 3 smoke test
 
 On the fictional bakery, the final local qwen3:8b run proposed eight facts from four pages. Seven passed. Code rejected “Full menu” as a product. Both Friday schedules survived for the later disagreement check. Four ledger entries totaled about 8.2 seconds of model time and $0. Earlier prompt versions missed schedules. This fixture informed prompt changes and is not a held-out evaluation.
+
+### Commit 4 smoke test
+
+Two agentic reads of the fictional bakery used local qwen3:8b, fixture HTTP responses and a temporary Postgres database. The first found seven facts on four pages, including two Friday schedules. After resolving the conflict and confirming version 1, a price change from $8.50 to $9.50 generated a suggestion. Accepting it and confirming version 2 preserved version 1. The ledger recorded eight planning and eight extraction calls across both reads at $0.
 
 ## Outcome
 

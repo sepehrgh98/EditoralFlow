@@ -7,7 +7,7 @@ updated: 2026-12-17
 
 # Current state
 
-The code implements the EditoralFlow engine. [Hearsay](../product/ai-visibility-product.md) has business storage, a website reader and fact extraction. The planner, API and screen are pending.
+The code implements the EditoralFlow engine. [Hearsay](../product/ai-visibility-product.md) has a business collection worker and a versioned fact-sheet API. The Business screen and evaluation are pending.
 
 ## Business storage
 
@@ -18,7 +18,7 @@ Source IDs become Document IDs. Sentence positions start at zero in Python. Draf
 
 ## Website reader
 
-In `backend/app/business/`, open `Reader(start)` as an async context manager. Iterate `crawl()` for fixed priorities or call `read_page` with a pending URL. Each session permits 25 page attempts. The caller saves each returned Source through BusinessStore. Worker wiring is pending.
+In `backend/app/business/`, open `Reader(start)` as an async context manager. Iterate `crawl()` for fixed priorities or call `read_page` with a pending URL. Each session permits 25 page attempts. The caller saves each returned Source through BusinessStore. The business worker saves sources before extraction.
 
 - `fetch.py` uses the Phase 8 pinned transport for HTTP and HTTPS on the original hostname and default ports. It checks redirects, consults robots.txt per scheme, waits at least one second, limits each request to 10 seconds and accepts up to 2 MB. Crawl delays over a minute stop collection. Servers must honour identity encoding.
 - `html.py` extracts links, removes hidden elements and preserves table rows. `pdf.py` runs pypdf in a timed subprocess with a memory cap on Linux. No browser rendering or OCR.
@@ -31,7 +31,26 @@ In `backend/app/business/`, open `Reader(start)` as an async context manager. It
 
 `evidence.py` checks each referenced sentence, including product and price adjacency, schedule text and explicit negatives. `normalize.py` expands schedules by weekday, treats an empty interval list as closed and preserves overnight ranges. Unqualified dollars have no currency code. Phone digits retain an explicit international prefix. Unsupported formats are dropped. Rejection counts distinguish malformed items, invalid citations, instruction passages and unsupported values.
 
-`catalog.py` and `coverage.py` track missing fields by business type. Confirmed data is untouched. The extractor returns proposals that passed checks in memory. Merging, persistence and the planner come next. See `tests/business/test_extractor.py` for examples.
+`catalog.py` and `coverage.py` track missing fields by business type. Confirmed data is untouched. The extractor returns proposals that passed checks in memory. The worker merges the results and stores the draft or suggestions. See `tests/business/test_extractor.py` for examples.
+
+## Business API and worker
+
+`app/api/businesses.py` serves `/businesses` using the connector owner check. Demo requests require an editor. Local requests require trusted loopback access. Every child lookup uses an owner-checked business. Draft changes require the current `revision` query parameter from GET `/{bid}/facts`. A stale revision returns 409. Paths below are relative to `/businesses/{bid}`.
+
+| Endpoint | Use |
+| --- | --- |
+| POST `/reads`, GET `/reads/{job_id}` | Queue agentic (default) or deterministic collection and poll progress, warnings, missing facts and rejection counts |
+| POST `/sources`, GET `/sources/{sid}` | Queue pasted text or retrieve numbered evidence |
+| GET and POST `/facts`, PATCH and DELETE `/facts/{fid}` | Read the draft, coverage and disagreements, add a fact, replace it or remove it |
+| POST `/disagreements/{key}/resolve` | Select a fact with the `fact_id` query parameter |
+| POST `/confirm`, GET `/versions`, GET `/versions/{number}` | Freeze a nonempty, resolved draft and retrieve confirmation history |
+| GET `/suggestions`, POST `/suggestions/{sid}/accept` or `/ignore` | Review pending suggestions. Acceptance changes the draft only |
+
+`app/worker/__main__.py` runs one collection loop alongside the review worker. `storage/business_jobs.py` claims jobs with session locks and checkpoints pending links, current source, validated facts, budgets and progress. `workflows/business_collection.py` uses LangGraph to route reads, extraction and planning. The planner receives up to 50 discovered paths and link labels inside the Phase 7 boundary. Only numeric IDs map back to real links. Two invalid decisions switch the job to fixed priorities. Business calls use Ollama and the ledger records business and job IDs.
+
+`business/merge.py` groups normalized facts, unions citations and separates comparable values from independent phones, providers and menu sizes. `business/decisions.py` gives owner entries a numbered Owner source. `storage/business_facts.py` locks the parent row, audits changes, detects conflicts, snapshots confirmed drafts and compares later reads with the latest frozen version. Missing facts trigger warnings. The worker never removes them.
+
+Tests in `tests/business/test_collection.py` and `tests/integration/test_business_collection.py` cover limits, planner choices, interrupted reads, ownership, conflicting options, rereads, stale revisions and immutable versions.
 
 ## The system at a glance
 

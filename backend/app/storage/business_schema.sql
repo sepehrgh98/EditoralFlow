@@ -46,3 +46,36 @@ CREATE TABLE IF NOT EXISTS fact_sheet_versions (
     facts jsonb NOT NULL CHECK (jsonb_typeof(facts) = 'array'),
     PRIMARY KEY (business_id, version)
 );
+
+ALTER TABLE businesses ADD COLUMN IF NOT EXISTS revision bigint NOT NULL DEFAULT 0;
+CREATE TABLE IF NOT EXISTS business_read_jobs (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    business_id uuid NOT NULL REFERENCES businesses ON DELETE CASCADE,
+    mode text NOT NULL CHECK (mode IN ('agentic','deterministic')),
+    status text NOT NULL DEFAULT 'queued' CHECK (status IN ('queued','running','completed','failed')),
+    state jsonb NOT NULL DEFAULT '{}',
+    pages_read int NOT NULL DEFAULT 0,
+    pages_discovered int NOT NULL DEFAULT 1,
+    facts_found int NOT NULL DEFAULT 0,
+    model_calls int NOT NULL DEFAULT 0,
+    stop_reason text,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    started_at timestamptz,
+    finished_at timestamptz
+);
+CREATE UNIQUE INDEX IF NOT EXISTS business_active_job ON business_read_jobs(business_id)
+    WHERE status IN ('running','queued');
+ALTER TABLE business_sources ADD COLUMN IF NOT EXISTS job_id uuid REFERENCES business_read_jobs ON DELETE CASCADE;
+
+CREATE TABLE IF NOT EXISTS business_suggestions (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    business_id uuid NOT NULL REFERENCES businesses ON DELETE CASCADE,
+    job_id uuid NOT NULL REFERENCES business_read_jobs ON DELETE CASCADE,
+    fact_id uuid REFERENCES business_facts ON DELETE CASCADE,
+    base_version int NOT NULL,
+    suggested_fact jsonb NOT NULL,
+    status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','accepted','ignored','superseded')),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    resolved_at timestamptz
+);
+CREATE INDEX IF NOT EXISTS suggestions_business ON business_suggestions(business_id,status);
