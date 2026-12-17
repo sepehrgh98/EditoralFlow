@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 
 from evals import __main__ as cli
-from evals.datasets import SciFactClaim, load_scifact_dev, select_dev100
+from evals.core.datasets import SciFactClaim, load_scifact_dev, select_dev100
 
 
 def test_load_scifact_dev(tmp_path: Path) -> None:

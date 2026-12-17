@@ -5,8 +5,8 @@ from pathlib import Path
 import pytest
 
 from evals import __main__ as cli
-from evals.datasets import load_grammar_cases, load_style_guide_cases
-from evals.memory_fixtures import (
+from evals.core.datasets import load_grammar_cases, load_style_guide_cases
+from evals.fixtures.memory import (
     NO_HABITS,
     PLANTED_TEXT,
     MemoryCase,

@@ -5,8 +5,8 @@ import pytest
 
 from app.retrieval.bm25 import BM25Retriever
 from app.retrieval.corpus import Corpus, Document
-from evals.datasets import SciFactClaim
-from evals.report import RetrievalScorecard, write_scorecard
+from evals.core.datasets import SciFactClaim
+from evals.core.report import RetrievalScorecard, write_scorecard
 from evals.runners.retrieval import evaluate_retrieval
 
 

@@ -17,17 +17,17 @@ from app.observability.client import observe_client
 from app.retrieval.corpus import load_corpus
 from app.retrieval.factory import build_context_assembler, build_retriever
 from app.workflows.fact_check_graph import build_claim_graph
-from evals.datasets import SciFactClaim, load_scifact_dev, select_dev100
-from evals.report import RESULTS_DIR, write_scorecard
+from evals.core.datasets import SciFactClaim, load_scifact_dev, select_dev100
+from evals.core.report import RESULTS_DIR, write_scorecard
+from evals.core.spend import track_spend
 from evals.runners.claim_loop import evaluate_claim_loop
-from evals.spend import track_spend
 
 
 class VerifierV2(BaseVerifier[VerdictAnswer]):
     name = "verifier_v2"
     prompt_version = "2"
     output_schema = VerdictAnswer
-    prompts_dir = Path(__file__).with_name("prompts")
+    prompts_dir = Path(__file__).parents[1] / "prompts"
 
 
 @dataclass(frozen=True)

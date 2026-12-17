@@ -197,7 +197,7 @@ The verification loop stage checks the fixed SciFact dev-100 claims and reports 
 
 With the local backend running via `make dev`, open the **Evaluation** tab in the frontend to start a smoke test or full run, follow progress, and inspect saved runs. A stopped run keeps scores for completed stages. The tab provides JSON and Markdown downloads.
 
-CLI runs write JSON and Markdown scorecards under `backend/evals/results/`. The committed baseline is [backend/evals/baseline.json](backend/evals/baseline.json). Pull requests targeting `main` check the BM25 + MiniLM default on a [fixed 50-claim sample](backend/evals/retrieval_ci_baseline.json). A manual CI run compares all 300 claims against [the full retrieval baseline](backend/evals/retrieval_baseline.json). [Phase 2 evaluation design](documentation/phases/phase-2-evaluation-harness.md)
+CLI runs write JSON and Markdown scorecards under `backend/evals/results/`. The committed baseline is [backend/evals/benchmarks/baselines/baseline.json](backend/evals/benchmarks/baselines/baseline.json). Pull requests targeting `main` check the BM25 + MiniLM default on a [fixed 50-claim sample](backend/evals/benchmarks/baselines/retrieval_ci.json). A manual CI run compares all 300 claims against [the full retrieval baseline](backend/evals/benchmarks/baselines/retrieval.json). [Phase 2 evaluation design](documentation/phases/phase-2-evaluation-harness.md)
 
 ### Baseline results
 

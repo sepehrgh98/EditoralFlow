@@ -16,7 +16,7 @@ from app.models.editor_decision import SendBackDecision
 from app.storage.checkpoints import open_review_checkpointer
 from app.storage.reviews import ReviewRepository
 from app.workflows.review_graph import build_review_graph
-from evals.editor_overrides import export_editor_overrides, load_editor_overrides
+from evals.fixtures.editor_overrides import export_editor_overrides, load_editor_overrides
 from tests.fakes import FakeAnswer, FakeCall, FakeLLM
 from tests.integration.worker_support import client_with_worker
 from tests.test_api import by_agent, client_with

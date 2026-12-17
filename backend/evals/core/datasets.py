@@ -11,7 +11,7 @@ from app.core.config import DEFAULT_CORPUS_PATH
 from app.models.fact_check import Label
 
 DEV_PATH = DEFAULT_CORPUS_PATH.with_name("claims_dev.jsonl")
-DEV100_IDS_PATH = Path(__file__).with_name("data") / "dev100_ids.json"
+DEV100_IDS_PATH = Path(__file__).parents[1] / "data" / "dev100_ids.json"
 SCIFACT_LABELS: dict[str, Label] = {"SUPPORT": "supported", "CONTRADICT": "contradicted"}
 
 

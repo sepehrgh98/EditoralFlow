@@ -4,9 +4,9 @@ from collections.abc import Sequence
 
 from app.agents.finding_critic import FindingCritic
 from app.agents.style_guide import StyleGuideAgent
-from evals.datasets import StyleGuideCase
-from evals.langsmith_upload import EvalExample
-from evals.progress import report_progress
+from evals.core.datasets import StyleGuideCase
+from evals.core.langsmith_upload import EvalExample
+from evals.core.progress import report_progress
 
 
 async def evaluate_style_guide(

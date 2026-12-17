@@ -38,7 +38,7 @@ from app.storage.assistant import AssistantRepository
 from app.storage.reviews import ReviewRepository
 from app.workflows.review_graph import build_review_graph
 from app.workflows.review_worker import ReviewWorker
-from evals.assistant_fixtures import REVIEW_IDS, build_eval_assistant
+from evals.fixtures.assistant import REVIEW_IDS, build_eval_assistant
 from tests.fakes import FakeAnswer, FakeCall, FakeLLM, prompt_data
 from tests.fixtures.mcp_mailbox import Mailbox
 from tests.fixtures.mcp_mailbox.oauth import FixtureOAuth

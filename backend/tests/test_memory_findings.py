@@ -18,7 +18,7 @@ from app.models.review import (
 from app.workflows.editorial_brief import build_editorial_brief
 from app.workflows.review_revisions import revision_targets
 from app.workflows.state import ReviewState
-from evals.memory_fixtures import load_memory_cases
+from evals.fixtures.memory import load_memory_cases
 
 
 def issue(text: str, suggestion: str, kind: str = "grammar") -> Issue:

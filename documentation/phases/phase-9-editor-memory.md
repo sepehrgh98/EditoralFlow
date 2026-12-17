@@ -226,13 +226,17 @@ One commit at a time: explain before, explain module by module after, then stop 
 - **Pause stops learning and use** (agreed with commit 7). Resuming skips actions taken while paused. Manual dismissals remain part of the original review.
 - **Settings includes inactive habits and individual overrides.** An editor can forget a reminder without changing the underlying decision. Delete all requires confirmation and preserves reviews and conversations. See [ADR 0053](../decisions/0053-memory-controls.md).
 
+### Pre-PR cleanup
+
+The evaluation package now keeps shared code in `core/`, fixture builders and override export in `fixtures/`, and ablations in `experiments/`. The assistant memory and override replay commands live under `runners/`. Committed baselines and phase scorecards live in separate folders under `benchmarks/`. Generated runs stay in `results/`.
+
 ## Outcome
 
 All eight planned commits are complete on `phase-9`. The merge into `main` is pending. The editor live-tested dismissal, grouping, similar-claim hints, saving and undoing a preference, and pausing and resuming hints. Deletion was exercised against temporary Postgres.
 
 ### Scripted reviews
 
-Three scripted editors each supplied 20 learning reviews and 10 held-out reviews. The [baseline](../../backend/evals/memory_baseline.json) grouped nothing. The [final scorecard](../../backend/evals/memory_phase9.json) met all five targets.
+Three scripted editors each supplied 20 learning reviews and 10 held-out reviews. The [baseline](../../backend/evals/benchmarks/baselines/memory.json) grouped nothing. The [final scorecard](../../backend/evals/benchmarks/scorecards/memory_phase9.json) met all five targets.
 
 | Measure | Result |
 | --- | --- |
@@ -246,7 +250,7 @@ The one grouped real error was a headline comparison in `headline_comparisons-25
 
 ### Assistant
 
-The [six local Ollama cases](../../backend/evals/assistant_memory_phase9.json) passed **4 of 6** on qwen3:14b, prompt 7, temperature 0 and seed 42. No hosted model was used.
+The [six local Ollama cases](../../backend/evals/benchmarks/scorecards/assistant_memory_phase9.json) passed **4 of 6** on qwen3:14b, prompt 7, temperature 0 and seed 42. No hosted model was used.
 
 | Case | Observation |
 | --- | --- |
@@ -269,4 +273,4 @@ The local database contained **one override and zero eligible comparisons**. The
 
 ### Reproduce
 
-Run `make eval-memory` from the repository root. With local Ollama running, use `uv run python -m evals.assistant_memory` from `backend/`. Both write scorecards under `backend/evals/results/` by default. With the backend running, use `docker compose exec -T -e HF_HUB_OFFLINE=1 backend python -m evals.replay_overrides` from `backend/` to print aggregate counts for the current database.
+Run `make eval-memory` from the repository root. With local Ollama running, use `uv run python -m evals.runners.assistant_memory` from `backend/`. Both write scorecards under `backend/evals/results/` by default. With the backend running, use `docker compose exec -T -e HF_HUB_OFFLINE=1 backend python -m evals.runners.replay_overrides` from `backend/` to print aggregate counts for the current database.

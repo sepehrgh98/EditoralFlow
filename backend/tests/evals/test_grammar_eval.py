@@ -7,7 +7,7 @@ import pytest
 from app.agents.grammar import GrammarAgent
 from app.models.review import Issue
 from app.retrieval.corpus import Corpus, Document
-from evals.datasets import GrammarCase, GrammarEdit, load_grammar_cases
+from evals.core.datasets import GrammarCase, GrammarEdit, load_grammar_cases
 from evals.runners.grammar import evaluate_grammar, matches_edit
 from scripts.make_grammar_cases import CLEAN_CANDIDATES, EDIT_CANDIDATES, generate_cases
 from tests.fakes import FakeLLM

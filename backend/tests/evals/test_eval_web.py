@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 
 from app.main import create_app
 from evals import web
-from evals.progress import report_progress
+from evals.core.progress import report_progress
 from tests.fakes import FakeLLM
 from tests.test_api import make_settings
 

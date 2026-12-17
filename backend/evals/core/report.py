@@ -10,9 +10,10 @@ from uuid import uuid4
 
 from evals.runners.retrieval import RetrievalResult
 
-RESULTS_DIR = Path(__file__).with_name("results")
-BASELINE_PATH = RESULTS_DIR.with_name("baseline.json")
-RETRIEVAL_BASELINE_PATH = RESULTS_DIR.with_name("retrieval_baseline.json")
+RESULTS_DIR = Path(__file__).parents[1] / "results"
+BASELINES = RESULTS_DIR.parent / "benchmarks" / "baselines"
+BASELINE_PATH = BASELINES / "baseline.json"
+RETRIEVAL_BASELINE_PATH = BASELINES / "retrieval.json"
 DROP_MARGIN = 0.01
 LOOP_DIAGNOSTICS = {
     "claim_loop.retry_rate",

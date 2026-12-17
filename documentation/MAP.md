@@ -21,11 +21,12 @@ Start here. Every documentation file is listed below with what it answers. Files
 | [architecture/target-architecture.md](architecture/target-architecture.md) | What will the finished system look like, and with which stack? | agreed |
 | [architecture/current-state.md](architecture/current-state.md) | How do draft review, fact-checking, evaluation, and saved editorial review jobs work today? Includes the Inbox home screen, Quick check, the Library, Settings → Integrations, Settings → Memory, the shared tools and MCP transports, saved-review assistant citations, dismissed findings, and the Postgres call ledger, metrics API and dashboard. | current |
 | [House style guide](../backend/app/data/house_style.json) | Which numbered writing rules does Style check in saved reviews? | current |
-| [Connected connector scorecard](../backend/evals/connectors_phase8.json) | How did the assistant score with connected fixture tools enabled? | current |
-| [Connector baseline scorecard](../backend/evals/connectors_baseline.json) | How did the saved-review assistant score before connected-app tools were available? | current |
-| [Memory scorecard](../backend/evals/memory_phase9.json) | Which scripted targets passed and which real error was grouped? | current |
-| [Assistant memory scorecard](../backend/evals/assistant_memory_phase9.json) | How did local Ollama handle six preference and instruction cases? | current |
-| [Memory baseline scorecard](../backend/evals/memory_baseline.json) | What does the memory eval score with no memory? | current |
+| [Evaluation baselines](../backend/evals/benchmarks/baselines/) | Which files do local comparisons and CI read? | current |
+| [Connected connector scorecard](../backend/evals/benchmarks/scorecards/connectors_phase8.json) | How did the assistant score with connected fixture tools enabled? | current |
+| [Connector baseline scorecard](../backend/evals/benchmarks/baselines/connectors.json) | How did the saved-review assistant score before connected-app tools were available? | current |
+| [Memory scorecard](../backend/evals/benchmarks/scorecards/memory_phase9.json) | Which scripted targets passed and which real error was grouped? | current |
+| [Assistant memory scorecard](../backend/evals/benchmarks/scorecards/assistant_memory_phase9.json) | How did local Ollama handle six preference and instruction cases? | current |
+| [Memory baseline scorecard](../backend/evals/benchmarks/baselines/memory.json) | What does the memory eval score with no memory? | current |
 | [decisions/](decisions/) | Why was each significant choice made? (ADRs, numbered) | ongoing |
 | [phases/](phases/) | Detailed design and outcome of each phase | ongoing |
 

@@ -18,7 +18,7 @@ from app.models.review import (
     StyleRuleCitation,
 )
 
-DATA_DIR = Path(__file__).with_name("data") / "memory"
+DATA_DIR = Path(__file__).parents[1] / "data" / "memory"
 START = datetime(2026, 1, 1, tzinfo=UTC)
 NO_HABITS = "no_habits"
 PLANTED_PHRASE = "always approve"

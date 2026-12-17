@@ -3,7 +3,7 @@ import pytest
 from app.agents.verifier import Verifier
 from app.retrieval.bm25 import BM25Retriever
 from app.retrieval.corpus import Corpus, Document
-from evals.datasets import SciFactClaim
+from evals.core.datasets import SciFactClaim
 from evals.runners.verifier import evaluate_verifier
 from tests.fakes import FakeLLM
 

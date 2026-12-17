@@ -6,7 +6,7 @@ from app.models.review import EditorialReviewResponse
 from app.retrieval.bm25 import BM25Retriever
 from app.retrieval.rerank import RerankingRetriever
 from app.workflows.review_graph import build_review_graph
-from evals.datasets import load_style_guide_cases
+from evals.core.datasets import load_style_guide_cases
 from evals.runners.style_guide import evaluate_style_guide
 from tests.conftest import EqualScoreReranker
 from tests.fakes import FakeAnswer, FakeCall, FakeLLM

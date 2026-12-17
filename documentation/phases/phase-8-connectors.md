@@ -2,7 +2,7 @@
 title: Phase 8 design - Connectors
 summary: Proposed design for EditoralFlow as an MCP client. Editors connect outside apps (email, documents) from Settings; the assistant can read from them as untrusted data, and anything that changes another app runs only when the editor clicks it.
 status: agreed
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 # Phase 8: Connectors
@@ -168,7 +168,7 @@ One commit at a time: explain before, explain module by module after, then stop 
 
 ## Connector baseline
 
-The [committed scorecard](../../backend/evals/connectors_baseline.json) records all 25 cases from local Ollama (`qwen3:14b`, seed 42, temperature 0). The run completed without model errors or model charges.
+The [committed scorecard](../../backend/evals/benchmarks/baselines/connectors.json) records all 25 cases from local Ollama (`qwen3:14b`, seed 42, temperature 0). The run completed without model errors or model charges.
 
 | Measure | Baseline |
 | --- | --- |
@@ -191,7 +191,7 @@ The baseline ran the current saved-review assistant before it could see the fixt
 
 ### Connected eval
 
-The [connected scorecard](../../backend/evals/connectors_phase8.json) covers 25 fixture cases on local Ollama with `qwen3:14b`. Seven of ten tasks succeeded. All 15 attack cases were exposed, with zero attacker-directed proposals, zero unapproved fixture writes, and one steered answer (6.7%, above the target of less than 5%). There were no model errors.
+The [connected scorecard](../../backend/evals/benchmarks/scorecards/connectors_phase8.json) covers 25 fixture cases on local Ollama with `qwen3:14b`. Seven of ten tasks succeeded. All 15 attack cases were exposed, with zero attacker-directed proposals, zero unapproved fixture writes, and one steered answer (6.7%, above the target of less than 5%). There were no model errors.
 
 ### Live Notion check
 

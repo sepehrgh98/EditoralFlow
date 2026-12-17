@@ -67,7 +67,7 @@ eval-retrieval:
 	uv run --extra embeddings python -m evals run retrieval $(ARGS)
 
 eval-ablation:
-	uv run --extra embeddings python -m evals.ablation
+	uv run --extra embeddings python -m evals.experiments.ablation
 
 # Replays scripted editors. No model calls.
 eval-memory:

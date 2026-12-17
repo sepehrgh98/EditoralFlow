@@ -6,7 +6,7 @@ from contextlib import contextmanager
 from pydantic import BaseModel, Field
 
 from app.llm.base import Usage, usage_listener
-from evals.progress import report_spend
+from evals.core.progress import report_spend
 
 
 class ModelTokens(BaseModel):

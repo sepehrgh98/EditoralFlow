@@ -8,7 +8,7 @@ from app.memory.apply import match_habits
 from app.memory.findings import review_findings
 from app.memory.learn import Signal as LearnedSignal
 from app.memory.learn import active_habits, habit_key
-from evals.memory_fixtures import NO_HABITS, PLANTED_PHRASE, MemoryCase, ReviewInput
+from evals.fixtures.memory import NO_HABITS, PLANTED_PHRASE, MemoryCase, ReviewInput
 
 LEARNING_REVIEWS = 20
 type Signal = Literal["dismissed", "kept"]

@@ -9,9 +9,9 @@ from fastapi.testclient import TestClient
 from app.llm.base import Usage, log_usage, usage_listener
 from app.main import create_app
 from evals import web
-from evals.progress import report_progress, spend_callback
-from evals.report import render_markdown
-from evals.spend import ModelTokens, Spend, total_cost, track_spend
+from evals.core.progress import report_progress, spend_callback
+from evals.core.report import render_markdown
+from evals.core.spend import ModelTokens, Spend, total_cost, track_spend
 from tests.fakes import FakeLLM
 from tests.test_api import make_settings
 

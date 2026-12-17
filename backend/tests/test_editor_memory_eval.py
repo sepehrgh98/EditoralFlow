@@ -5,8 +5,8 @@ from uuid import uuid4
 
 from app.memory.precedents import PrecedentFinder
 from app.models.assistant import AssistantAnswer
-from evals.assistant_memory import BULLETS, checks
-from evals.replay_overrides import replay
+from evals.runners.assistant_memory import BULLETS, checks
+from evals.runners.replay_overrides import replay
 from tests.test_memory_precedents import past
 
 

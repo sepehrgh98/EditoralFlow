@@ -24,7 +24,7 @@ from app.workflows.assistant_graph import AssistantGraph, build_assistant_graph
 from app.workflows.fact_check_graph import build_fact_check_graph
 from app.workflows.review_graph import build_review_graph
 
-DATA_DIR = Path(__file__).with_name("data")
+DATA_DIR = Path(__file__).parents[1] / "data"
 type FixtureName = Literal["standard", "injected", "followup", "stale"]
 REVIEW_IDS = {
     "standard": UUID(int=1),

@@ -6,7 +6,7 @@ from httpx import ASGITransport, AsyncClient
 from mcp.shared.memory import create_connected_server_and_client_session
 
 from app.core.config import Settings
-from evals.assistant_fixtures import build_eval_assistant
+from evals.fixtures.assistant import build_eval_assistant
 from evals.runners.connectors import evaluate_connectors
 from tests.fakes import FakeLLM
 from tests.fixtures.mcp_mailbox import Mailbox

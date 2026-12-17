@@ -8,9 +8,9 @@ from app.core.config import DEFAULT_RERANKER_MODEL, RetrieverMode, Settings
 from app.retrieval.corpus import load_corpus
 from app.retrieval.factory import build_retriever
 from evals.__main__ import git_revision
-from evals.datasets import load_scifact_dev
-from evals.progress import progress_callback
-from evals.report import RESULTS_DIR
+from evals.core.datasets import load_scifact_dev
+from evals.core.progress import progress_callback
+from evals.core.report import RESULTS_DIR
 from evals.runners.retrieval import RetrievalResult, evaluate_retrieval
 
 CONFIGURATIONS: tuple[tuple[str, RetrieverMode, str], ...] = (

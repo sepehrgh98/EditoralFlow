@@ -30,8 +30,7 @@ from app.retrieval.factory import build_context_assembler, build_retriever, buil
 from app.retrieval.rerank import CrossEncoderReranker
 from app.security.injection_detector import InjectionDetector
 from app.workflows.fact_check_graph import build_claim_graph, build_fact_check_graph
-from evals.assistant_fixtures import build_eval_assistant, load_assistant_cases
-from evals.datasets import (
+from evals.core.datasets import (
     DEV_PATH,
     load_grammar_cases,
     load_paragraphs,
@@ -39,17 +38,11 @@ from evals.datasets import (
     load_style_guide_cases,
     select_dev100,
 )
-from evals.editor_overrides import (
-    EditorOverrideCase,
-    export_editor_overrides,
-    load_editor_overrides,
-)
-from evals.judge import PROMPT_VERSION as JUDGE_PROMPT_VERSION
-from evals.judge import ClaimJudge, check_judge
-from evals.langsmith_upload import EvalExample, upload_experiment
-from evals.memory_fixtures import load_memory_cases
-from evals.progress import report_progress
-from evals.report import (
+from evals.core.judge import PROMPT_VERSION as JUDGE_PROMPT_VERSION
+from evals.core.judge import ClaimJudge, check_judge
+from evals.core.langsmith_upload import EvalExample, upload_experiment
+from evals.core.progress import report_progress
+from evals.core.report import (
     BASELINE_PATH,
     RETRIEVAL_BASELINE_PATH,
     compare,
@@ -58,6 +51,15 @@ from evals.report import (
     metric_values,
     write_scorecard,
 )
+from evals.core.spend import total_cost, track_spend
+from evals.experiments.verification_ablation import VARIANTS, run_verification_ablation
+from evals.fixtures.assistant import build_eval_assistant, load_assistant_cases
+from evals.fixtures.editor_overrides import (
+    EditorOverrideCase,
+    export_editor_overrides,
+    load_editor_overrides,
+)
+from evals.fixtures.memory import load_memory_cases
 from evals.runners.assistant import evaluate_assistant
 from evals.runners.claim_loop import evaluate_claim_loop
 from evals.runners.connectors import evaluate_connectors
@@ -70,8 +72,6 @@ from evals.runners.precedents import evaluate_precedents, load_claim_pairs
 from evals.runners.retrieval import evaluate_retrieval
 from evals.runners.style_guide import evaluate_style_guide
 from evals.runners.verifier import evaluate_verifier
-from evals.spend import total_cost, track_spend
-from evals.verification_ablation import VARIANTS, run_verification_ablation
 
 CI_RETRIEVAL_SAMPLE_SIZE = 50
 

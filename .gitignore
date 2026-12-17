@@ -25,7 +25,8 @@ node_modules/
 out/
 
 # VS Code
-.vscode/
+**/.vscode/*
+!/.vscode/settings.json
 
 # Downloaded datasets (make data)
 backend/data/

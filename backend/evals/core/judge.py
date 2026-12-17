@@ -9,10 +9,10 @@ from pydantic import BaseModel
 from app.llm.base import LLMClient
 from app.llm.context import call_context
 from app.models.fact_check import Claim
-from evals.datasets import Paragraph
+from evals.core.datasets import Paragraph
 
 PROMPT_VERSION = "1"
-PAIRS_PATH = Path(__file__).with_name("data") / "judge_pairs.jsonl"
+PAIRS_PATH = Path(__file__).parents[1] / "data" / "judge_pairs.jsonl"
 SYSTEM_PROMPT = """Do these two statements express the same checkable claim?
 Answer true only if each statement implies the other, ignoring wording differences.
 Differences in scope, direction, quantity, causality, certainty, or population matter.

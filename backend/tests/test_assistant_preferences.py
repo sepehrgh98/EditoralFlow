@@ -16,7 +16,7 @@ from app.retrieval.corpus import Corpus, Document
 from app.storage.memory import MemoryStore
 from app.tools.reviews import GetReviewOutput
 from app.workflows.assistant_graph import ask_assistant
-from evals.assistant_fixtures import CREATED_AT, REVIEW_IDS, FixtureReviews, _review_results
+from evals.fixtures.assistant import CREATED_AT, REVIEW_IDS, FixtureReviews, _review_results
 from tests.fakes import FakeLLM
 from tests.test_api_reviews import JobRepository
 from tests.test_assistant import make_graph, tool_call

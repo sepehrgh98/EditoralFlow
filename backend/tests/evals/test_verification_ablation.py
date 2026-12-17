@@ -12,8 +12,8 @@ from app.core.config import Settings
 from app.retrieval.base import Passage, Retriever
 from app.retrieval.corpus import Corpus, Document
 from evals import __main__ as cli
-from evals import verification_ablation as ablation
-from evals.datasets import SciFactClaim
+from evals.core.datasets import SciFactClaim
+from evals.experiments import verification_ablation as ablation
 from tests.conftest import FIXTURE_CORPUS_PATH
 from tests.fakes import FakeLLM
 

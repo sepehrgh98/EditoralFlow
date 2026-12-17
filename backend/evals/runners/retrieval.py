@@ -5,10 +5,10 @@ from time import perf_counter
 from typing import TypedDict
 
 from app.retrieval.base import Retriever
-from evals.datasets import SciFactClaim
-from evals.langsmith_upload import EvalExample
-from evals.metrics import RetrievalCase, mean_reciprocal_rank, recall_at_k
-from evals.progress import report_progress
+from evals.core.datasets import SciFactClaim
+from evals.core.langsmith_upload import EvalExample
+from evals.core.metrics import RetrievalCase, mean_reciprocal_rank, recall_at_k
+from evals.core.progress import report_progress
 
 CUTOFFS = (1, 3, 10)
 

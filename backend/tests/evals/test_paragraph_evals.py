@@ -7,8 +7,8 @@ from app.agents.claim_extractor import ClaimExtractor
 from app.retrieval.bm25 import BM25Retriever
 from app.retrieval.corpus import Corpus, Document
 from app.workflows.fact_check_graph import build_fact_check_graph
-from evals.datasets import Paragraph, SciFactClaim, load_paragraphs
-from evals.judge import ClaimJudge, maximum_matching
+from evals.core.datasets import Paragraph, SciFactClaim, load_paragraphs
+from evals.core.judge import ClaimJudge, maximum_matching
 from evals.runners.end_to_end import evaluate_end_to_end
 from evals.runners.extraction import evaluate_extraction
 from tests.fakes import FakeLLM

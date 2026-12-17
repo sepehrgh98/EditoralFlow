@@ -6,7 +6,7 @@ from contextvars import ContextVar
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from evals.spend import Spend
+    from evals.core.spend import Spend
 
 type ProgressCallback = Callable[[str, int, int, dict[str, object] | None], None]
 type SpendCallback = Callable[[str, "Spend"], None]
