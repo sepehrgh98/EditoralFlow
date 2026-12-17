@@ -112,7 +112,7 @@ Fix types, all written **only from the confirmed fact sheet**:
 | Website text | "Open until 11 pm on Fridays and Saturdays." | Connector (WordPress and others) or copy-paste |
 | New page | "Frequently asked questions" answering the top customer questions | Connector or copy-paste |
 | Structured data | `LocalBusiness` and `Menu` markup (schema.org) with hours, address, cuisine | Snippet to paste, or connector |
-| Google listing | "Turn on Delivery. Set Friday hours to 23:00." | Owner, from a checklist (or the Google Business Profile API later) |
+| Google listing | "Turn on Delivery. Set Friday hours to 23:00." | Owner, from a checklist first; through the Google Business Profile API in Phase 14 |
 | Outside source | "The 2024 blog 'Best pizza in Toronto' lists your old hours. Ask them to update." | Owner, with a drafted email |
 
 Every fix is checked by the engine before the owner sees it: each fact in it must match the fact sheet, and the house style check uses the owner's tone ("friendly, short").
@@ -191,7 +191,7 @@ Replaces the planned Phase 10 (Measure) and Phase 11 (Write-up).
 | **11 AI answer scanner** | Question suggester, assistant APIs with web search, 3 runs each, schedule, mentions, position, cited sources | 20 questions scanned weekly for a test business |
 | **12 Accuracy check** | Engine pointed at the fact sheet, Correct / Wrong / Not on file, hand-labelled eval on 10 businesses | Mistake detection scored on real answers |
 | **13 Fixes and approval** | Why-not-us, fix types, fact check on fixes, review screen, publishing and checklist | An approved fix is published to the demo site |
-| **14 Report and progress** | Overview, weekly email report, charts, pilot with real businesses | Six weeks of tracking on the demo site |
+| **14 Report, Google listing and pilot** | Overview, weekly email report, charts; connect the Google Business Profile API so listing fixes can be applied after approval; pilot with real businesses | Six weeks of tracking on the demo site; an approved listing fix applied through the API |
 | **15 Launch write-up** | Product page, demo video, results and architecture write-up | A newcomer understands it in 10 minutes |
 
 Public deployment, already prepared in Phase 7, comes back with Phase 14 or 15.
@@ -205,12 +205,12 @@ Public deployment, already prepared in Phase 7, comes back with Phase 14 or 15.
 | 0056 | Assistants are queried through official APIs with web search, several runs per question, reported as rates |
 | 0057 | Fixes use only fact-sheet facts and are published only after owner approval |
 
-## 11. Questions for the owner
+## 11. Owner's answers (2026-12-17)
 
-1. **Name.** "EditoralFlow" no longer describes it. Keep it for now, or pick a new name?
-2. **Which assistants first?** Recommended: ChatGPT and Perplexity first (they cite sources clearly), then Gemini and Claude.
-3. **Google listing.** Checklist only at first (simple), or connect the Google Business Profile API early (more setup, needs Google approval)?
-4. **Test businesses.** Any local businesses you know personally for the pilot?
+- **Assistants first:** ChatGPT and Perplexity, then Gemini and Claude.
+- **Google listing:** checklist first (Phases 13), then the Google Business Profile API (Phase 14).
+- **Code base:** built on top of the existing EditoralFlow code in this repository.
+- **Open:** product name; pilot businesses (Phase A uses public information only, so no permission is needed until the Phase C pilot).
 
 ## Outcome
 
