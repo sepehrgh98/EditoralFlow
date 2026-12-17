@@ -1,7 +1,7 @@
 ---
 title: Phase 10 - Hearsay README and product design
 summary: Documentation-only phase. The README introduces Hearsay, the product vision and roadmap follow the agreed product design, and no product code changes.
-status: agreed
+status: done
 updated: 2026-12-17
 ---
 
@@ -39,12 +39,12 @@ Names: the product is **Hearsay**. The repository and code keep the EditoralFlow
 
 The README must be eye-catching, like a product landing page, not a lab notebook.
 
-- **Logo:** a speech bubble with a check mark (what AI says, checked), purple-to-teal gradient, next to the word **Hearsay** and the tagline. Drafts in [images/brand/](../images/brand/): `logo.svg` (light) and `logo-dark.svg` (dark), shown with a `<picture>` tag so GitHub picks the right one for the reader's theme.
+- **Logo:** a speech bubble with a check mark (what AI says, checked), purple-to-teal gradient, next to the word **Hearsay** and the tagline. Assets in [images/brand/](../images/brand/): `logo.svg` (light) and `logo-dark.svg` (dark), shown with a `<picture>` tag so GitHub picks the right one for the reader's theme.
 - **Hero picture:** [`banner.svg`](../images/brand/banner.svg) shows the whole idea in one look: a customer's question, a wrong AI answer marked Wrong, the fact sheet, and a fix with an Approve button.
 - **Header:** logo, tagline and links (How it works · What works today · Roadmap · Quick start) centred at the top, with a few badges (status: in development, Python, Next.js, licence).
 - **Colours:** purple `#6D5BFF`, teal `#14C8A8`, ink `#1B1F3B`, red `#E5484D` for mistakes. Same colours later in the app.
 - **Style:** short sections, one picture or table per section, plenty of space, no walls of text above the fold. Long engine details sit in collapsible `<details>` blocks lower down.
-- **Fonts:** the agent converts SVG text to outlines (or embeds a fallback) so the logo looks the same on every machine.
+- **Fonts:** SVG text uses Arial, Helvetica and a generic sans-serif fallback. The check and cross icons use paths.
 
 ### Other documents
 
@@ -73,10 +73,14 @@ The product direction ADRs (0054 to 0057) are written with the phases that use t
 | # | Commit | Status |
 | --- | --- | --- |
 | 1 | Plan: product design agreed, roadmap renumbered to Phases 10 to 16, this phase file, MAP | done |
-| 2 | Brand assets: final logo (light and dark) and hero banner in `documentation/images/brand/` | not started |
-| 3 | New README around Hearsay, with engine details kept lower down | not started |
-| 4 | Vision and current state updated; phase Outcome filled in; MAP final | not started |
+| 2 | Brand assets: final logo (light and dark) and hero banner in `documentation/images/brand/` | done |
+| 3 | New README around Hearsay, with engine details kept lower down | done |
+| 4 | Vision and current state updated; phase Outcome filled in; MAP final | done |
 
 ## Outcome
 
-To be filled in when the phase closes.
+The [README](../../README.md) introduces Hearsay through a bakery example and separates the planned workflow from the working EditoralFlow engine. The setup steps remain available, and the original engine guides and benchmarks are in collapsible sections. The vision, current state and roadmap now reflect this distinction. No application code changed.
+
+Both logos and the banner were previewed locally against GitHub light and dark backgrounds. README links, images and section anchors were checked. `make check` passed on 2026-12-17 UTC with 409 tests passing and 61 deselected.
+
+Phase 11 will start with the design of the owner-confirmed business fact sheet.

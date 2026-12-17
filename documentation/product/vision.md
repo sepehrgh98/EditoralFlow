@@ -1,13 +1,19 @@
 ---
 title: Product vision
-summary: What EditoralFlow is, the problem it solves, who it is for, and the design principles.
+summary: The plan for Hearsay and the editorial principles behind its EditoralFlow engine.
 status: agreed
-updated: 2026-11-27
+updated: 2026-12-17
 ---
 
 # Product vision
 
-## The product
+## Hearsay
+
+**Know what AI says about you.** Hearsay will help business owners see how often AI assistants recommend them and catch mistakes in answers to customer questions. It will compare those answers with facts the owner confirms, draft corrections for approval and track changes each week.
+
+The [product design](ai-visibility-product.md) starts with local businesses such as bakeries and restaurants. The first planned feature is a business fact sheet. The editorial desk below is the engine available today.
+
+## The EditoralFlow engine
 
 EditoralFlow is an AI editorial desk. It reviews a draft for quality and fit with house rules, checks every factual statement against the customer's trusted sources, and lets an editor approve it with the evidence in hand.
 

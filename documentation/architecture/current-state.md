@@ -2,10 +2,12 @@
 title: Current state
 summary: What the code does today, file by file, and its known weaknesses. Update after every phase.
 status: current
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 
 # Current state
+
+The code implements the EditoralFlow engine. No [Hearsay](../product/ai-visibility-product.md) features have been built yet.
 
 ## The system at a glance
 

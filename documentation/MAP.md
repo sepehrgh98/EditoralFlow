@@ -14,8 +14,8 @@ Start here. Every documentation file is listed below with what it answers. Files
 | File | Answers | Status |
 | --- | --- | --- |
 | [mcp-client-setup.md](mcp-client-setup.md) | How do I connect Claude Code or Claude Desktop, check a cited verdict, connect GitHub, or run the Phase 8 fixture? | guide |
-| [Project README](../README.md) | What does EditoralFlow do today, how do I run it, and what do the benchmarks show? | current |
-| [product/vision.md](product/vision.md) | What is EditoralFlow, who is it for, what are the principles? | agreed |
+| [Project README](../README.md) | What will Hearsay do, what works today, and how do I run the EditoralFlow engine and inspect its benchmarks? | current |
+| [product/vision.md](product/vision.md) | Who will Hearsay serve, and what principles guide the EditoralFlow engine? | agreed |
 | [product/roadmap.md](product/roadmap.md) | What gets built in which phase, and when is a phase done? Includes the Phase 6.5 follow-ups, Phase 9 results and the Hearsay phases 10 to 16. | agreed |
 | [product/ai-visibility-product.md](product/ai-visibility-product.md) | Hearsay, the product: what AI assistants say about a business, mistakes found with the fact-check engine, approved fixes, progress tracking. Defines Phases 10 to 16. | agreed |
 | [product/concept-priorities.md](product/concept-priorities.md) | Which AI engineering concepts matter, and where does each appear? | agreed |
@@ -103,7 +103,7 @@ Start here. Every documentation file is listed below with what it answers. Files
 | 7 Production hardening (7a service, 7b public) | [phase-7-production-hardening.md](phases/phase-7-production-hardening.md) | 7a merged, 7b draft-instruction protections, telemetry masking, audit log, demo workspaces, admin sign-in with Dashboard redirect, usage controls and invite-only editor accounts, private editor workspaces, and one sign-in page with My Dashboard on `phase-7b`; readable audit trail (E4) complete, admin editor activity and review ownership (E5) implemented, public deployment deferred |
 | 8 Connectors | [phase-8-connectors.md](phases/phase-8-connectors.md) | merged (PR #20); eval and live Notion and GitHub checks in the Outcome |
 | 9 Editor memory | [phase-9-editor-memory.md](phases/phase-9-editor-memory.md) | merged (PR #21). Outcome covers scores and limitations |
-| 10 Hearsay README and product design | [phase-10-hearsay-readme.md](phases/phase-10-hearsay-readme.md) | agreed 2026-12-17, next (documentation only) |
+| 10 Hearsay README and product design | [phase-10-hearsay-readme.md](phases/phase-10-hearsay-readme.md) | done on `phase-10` ([README](../README.md) and [brand assets](images/brand/)) |
 
 ## Status values
 
