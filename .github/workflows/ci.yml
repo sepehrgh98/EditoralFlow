@@ -116,10 +116,10 @@ jobs:
         if: github.event_name == 'pull_request'
         run: |
           uv run --extra embeddings python -m evals run retrieval --ci-sample --output "$RUNNER_TEMP/retrieval-scorecard.json"
-          uv run python -m evals compare --stage retrieval --scorecard "$RUNNER_TEMP/retrieval-scorecard.json" --baseline evals/retrieval_ci_baseline.json
+          uv run python -m evals compare --stage retrieval --scorecard "$RUNNER_TEMP/retrieval-scorecard.json" --baseline evals/benchmarks/baselines/retrieval_ci.json
 
       - name: Evaluate and compare full SciFact dev
         if: github.event_name == 'workflow_dispatch'
         run: |
           uv run --extra embeddings python -m evals run retrieval --output "$RUNNER_TEMP/retrieval-scorecard.json"
-          uv run python -m evals compare --stage retrieval --scorecard "$RUNNER_TEMP/retrieval-scorecard.json" --baseline evals/retrieval_baseline.json
+          uv run python -m evals compare --stage retrieval --scorecard "$RUNNER_TEMP/retrieval-scorecard.json" --baseline evals/benchmarks/baselines/retrieval.json

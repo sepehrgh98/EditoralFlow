@@ -19,9 +19,9 @@ from pydantic import BaseModel, Field
 from app.core.config import Settings
 from app.main import create_app as create_product_app
 from evals.__main__ import STAGES, evaluate_stages, git_revision
-from evals.progress import progress_callback, spend_callback
-from evals.report import RESULTS_DIR, metric_values, render_markdown
-from evals.spend import Spend
+from evals.core.progress import progress_callback, spend_callback
+from evals.core.report import RESULTS_DIR, metric_values, render_markdown
+from evals.core.spend import Spend
 
 logger = logging.getLogger(__name__)
 type Mode = Literal["smoke", "full"]

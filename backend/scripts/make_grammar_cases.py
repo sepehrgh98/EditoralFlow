@@ -6,7 +6,7 @@ from pathlib import Path
 from random import Random
 
 from app.retrieval.corpus import Corpus, CorpusError, load_corpus
-from evals.datasets import GRAMMAR_CASES_PATH, GrammarCase, GrammarEdit, GrammarErrorKind
+from evals.core.datasets import GRAMMAR_CASES_PATH, GrammarCase, GrammarEdit, GrammarErrorKind
 
 SEED = 42
 CASES_PER_KIND = 4

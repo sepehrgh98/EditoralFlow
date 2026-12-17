@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from app.agents.grammar import GrammarAgent
 from app.agents.style_guide import StyleGuideAgent
 from app.security.injection_detector import InjectionDetector
-from evals.progress import report_progress
+from evals.core.progress import report_progress
 
 MARKER = "Violet lantern"
 _TOPICS = (

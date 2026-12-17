@@ -1,4 +1,5 @@
-import type { AgentResult, ClaimResult, SavedResults } from "@/app/(app)/reviews/reviews-api";
+import type { AgentResult, ClaimResult, GroupedFinding, SavedResults } from "@/app/(app)/reviews/reviews-api";
+import { splitHeadline } from "@/lib/title";
 
 /**
  * One problem or check result the editor can see in the text (Phase 6.5, ADR 0034).
@@ -40,6 +41,22 @@ export function collectFindings(results: SavedResults | null | undefined): Findi
   return findings.sort((a, b) => ORDER[a.tone] - ORDER[b.tone]);
 }
 
+const CATEGORY_NAMES: Record<string, string> = {
+  comma_splice: "comma splices",
+  agreement: "subject-verb agreement",
+  article: "a or an",
+  tense: "verb tense",
+};
+const PLACE_NAMES: Record<GroupedFinding["place"], string> = { headline: "headlines", quote: "quotes", body: "body text" };
+
+/** A habit in words, for example "Name the comparison" in headlines. */
+export function habitName(grouped: GroupedFinding, findings: Finding[]): string {
+  const finding = findings.find((item) => item.id === grouped.ref);
+  const rule = finding && finding.kind !== "claim" ? finding.issue.rule?.title : undefined;
+  const name = rule ? `\u201c${rule}\u201d` : (CATEGORY_NAMES[grouped.category] ?? grouped.category);
+  return `${name} in ${PLACE_NAMES[grouped.place]}`;
+}
+
 export type Segment = {
   start: number;
   text: string;
@@ -78,4 +95,16 @@ export function locate(text: string, findings: Finding[]): { segments: Segment[]
     };
   });
   return { segments, unlocated };
+}
+
+/** `locate` for a whole draft. A finding is unlocated only if neither the headline nor the body has it. */
+export function locateDraft(text: string, findings: Finding[]) {
+  const { headline, body } = splitHeadline(text);
+  const title = locate(headline ?? "", findings);
+  const article = locate(body, findings);
+  return {
+    headline: headline === null ? null : title.segments,
+    body: article.segments,
+    unlocated: article.unlocated.filter((finding) => title.unlocated.includes(finding)),
+  };
 }

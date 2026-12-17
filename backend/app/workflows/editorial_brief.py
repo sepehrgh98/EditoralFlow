@@ -7,6 +7,7 @@ from app.workflows.state import ReviewState, ReviewUpdate
 def build_editorial_brief(state: ReviewState) -> ReviewUpdate:
     facts = state.get("fact_check_result")
     style = state.get("style_guide_result")
+    grouped = state.get("grouped_findings", [])
     contradicted = 0
     needs_review = 0
     items: list[ClaimTask | StyleTask] = []
@@ -28,6 +29,7 @@ def build_editorial_brief(state: ReviewState) -> ReviewUpdate:
         items.extend(
             StyleTask(issue_index=index, rule_id=issue.rule.rule_id, text=issue.text)
             for index, issue in enumerate(style.issues)
+            if f"style:{index}" not in grouped
         )
 
     return {
@@ -35,7 +37,12 @@ def build_editorial_brief(state: ReviewState) -> ReviewUpdate:
             counts=EditorialCounts(
                 contradicted_claims=contradicted if facts is not None else None,
                 claims_needing_review=needs_review if facts is not None else None,
-                style_violations=len(style.issues) if style is not None else None,
+                style_violations=(
+                    len(style.issues) - sum(ref.startswith("style:") for ref in grouped)
+                    if style is not None
+                    else None
+                ),
+                grouped_findings=len(grouped),
             ),
             items=items,
         )

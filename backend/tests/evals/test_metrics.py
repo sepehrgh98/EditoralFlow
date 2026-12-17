@@ -1,7 +1,7 @@
 import pytest
 
 from app.models.fact_check import Label
-from evals.metrics import (
+from evals.core.metrics import (
     RetrievalCase,
     abstention_rate,
     accuracy,

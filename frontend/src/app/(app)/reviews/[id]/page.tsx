@@ -18,12 +18,12 @@ import { StatusBadge } from "@/components/reviews/status-badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { collectFindings, locate, type Finding } from "@/lib/findings";
+import { collectFindings, locateDraft, type Finding } from "@/lib/findings";
 import { fullTime } from "@/lib/time";
-import { deriveTitle, splitHeadline } from "@/lib/title";
+import { deriveTitle } from "@/lib/title";
 
 import {
-  fetchWorkspaceSession, reviewRequest, type Action, type Override, type ReviewDetail,
+  apiRequest, fetchWorkspaceSession, jsonPost, reviewRequest, type Action, type DismissReason, type FindingMemory, type Override, type Precedent, type ReviewDetail,
   type WorkspaceSession,
 } from "../reviews-api";
 
@@ -60,6 +60,10 @@ export default function SavedReviewPage() {
     map: {},
   });
 
+  // What editor memory says about one draft version. Changes are saved as soon as they are made.
+  const [memoryState, setMemoryState] = useState<{ key: string; memory: FindingMemory } | null>(null);
+  const [memoryRefresh, setMemoryRefresh] = useState(0);
+
   useEffect(() => {
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout>;
@@ -90,7 +94,7 @@ export default function SavedReviewPage() {
   const findings = useMemo(() => collectFindings(job?.results), [job?.results]);
   const shownFindings = isCurrent ? findings : [];
   const unlocated = useMemo(
-    () => new Set(viewed ? locate(splitHeadline(viewed.text).body, findings).unlocated.map((finding) => finding.id) : []),
+    () => new Set(viewed ? locateDraft(viewed.text, findings).unlocated.map((finding) => finding.id) : []),
     [viewed, findings],
   );
   const overrides = job && overrideState.version === job.current_version ? overrideState.map : {};
@@ -101,8 +105,87 @@ export default function SavedReviewPage() {
   const notesKey = job ? `${job.id}:${job.current_version}` : "";
   const notes = notesState.key === notesKey ? notesState.text : "";
   const setNotes = (text: string) => setNotesState({ key: notesKey, text });
+  const hasResults = !!job?.results;
+  useEffect(() => {
+    if (!notesKey || !hasResults) return;
+    const controller = new AbortController();
+    reviewRequest<FindingMemory>(`/${id}/findings/memory`, { signal: controller.signal })
+      .then((memory) => {
+        if (!controller.signal.aborted) setMemoryState({ key: notesKey, memory });
+      })
+      // Without this the review still works; every finding stays in the main list.
+      .catch(() => {});
+    return () => controller.abort();
+  }, [id, notesKey, hasResults, refresh, memoryRefresh]);
+  const memory = memoryState?.key === notesKey && memoryState.memory.available ? memoryState.memory : null;
+  const dismissed = useMemo(() => new Set(memory?.dismissed), [memory]);
+  const grouped = useMemo(() => new Map(memory?.grouped.map((item) => [item.ref, item])), [memory]);
+  const setAside = useMemo(() => new Set([...dismissed, ...grouped.keys()]), [dismissed, grouped]);
+  const canDismiss = waiting && !!memory;
+
+  // A similar claim this editor overrode before, looked up when a claim is first selected.
+  const [precedents, setPrecedents] = useState<Record<string, Precedent | null>>({});
+  const selectedClaim = shownFindings.find((finding) => finding.id === selected && finding.kind === "claim");
+  const claimId = selectedClaim?.kind === "claim" ? selectedClaim.claim.claim.id : "";
+  const precedentKey = memory && claimId ? `${notesKey}:${claimId}` : "";
+  const precedent = precedents[precedentKey];
+  const precedentLoaded = precedent !== undefined;
+  useEffect(() => {
+    if (!precedentKey || precedentLoaded) return;
+    const controller = new AbortController();
+    reviewRequest<Precedent | null>(`/${id}/claims/${encodeURIComponent(claimId)}/precedent`, { signal: controller.signal })
+      .then((found) => {
+        if (!controller.signal.aborted) setPrecedents((current) => ({ ...current, [precedentKey]: found }));
+      })
+      // Without the hint the claim card is still complete.
+      .catch(() => {});
+    return () => controller.abort();
+  }, [id, claimId, precedentKey, precedentLoaded]);
+
+  /** Save one change to memory, then read the result back: it can affect other findings too. */
+  async function changeMemory(change: () => Promise<unknown>): Promise<boolean> {
+    try {
+      await change();
+    } catch (error) {
+      toast.error((error as Error).message);
+      setRefresh((n) => n + 1);
+      return false;
+    }
+    setMemoryRefresh((n) => n + 1);
+    return true;
+  }
+
+  async function setDismissed(finding: Finding, value: boolean, reason?: DismissReason) {
+    if (!job) return;
+    const path = `/${job.id}/findings/${finding.id}/dismiss`;
+    const saved = await changeMemory(() =>
+      reviewRequest(
+        value ? path : `${path}?version=${job.current_version}`,
+        value ? jsonPost({ version: job.current_version, reason }) : { method: "DELETE" },
+      ),
+    );
+    if (saved && value) {
+      setSelected(null);
+      toast("Finding dismissed", { action: { label: "Undo", onClick: () => void setDismissed(finding, false) } });
+    }
+  }
+
+  function restore(finding: Finding) {
+    if (!job) return;
+    void changeMemory(() => reviewRequest(`/${job.id}/findings/${finding.id}/restore`, jsonPost({ version: job.current_version })));
+  }
+
+  async function forgetHabit(preferenceId: number) {
+    if (await changeMemory(() => apiRequest(`/memory/preferences/${preferenceId}`, { method: "DELETE" }))) {
+      toast("These findings are back in the main list");
+    }
+  }
   const canSendBack = waiting && !!job && job.current_version <= MAX_SEND_BACK_VERSION;
-  function addToNotes(text: string) {
+  function addToNotes(text: string, finding?: Finding) {
+    if (job && finding && finding.kind !== "claim" && canDismiss) {
+      // Adding a finding to the notes tells memory it was worth keeping. The notes do not depend on it.
+      reviewRequest(`/${job.id}/findings/${finding.id}/keep`, jsonPost({ version: job.current_version })).catch(() => {});
+    }
     setNotes(notes.trim() ? `${notes.trimEnd()}\n\n${text}` : text);
     toast("Added to send-back notes", { action: { label: "Review", onClick: () => setDialog("send_back") } });
   }
@@ -133,12 +216,13 @@ export default function SavedReviewPage() {
       const target = event.target as HTMLElement;
       if (event.metaKey || event.ctrlKey || event.altKey || target.closest("input, textarea, select, [contenteditable]")) return;
       if (event.key !== "j" && event.key !== "k") return;
-      if (shownFindings.length === 0) return;
+      const steps = shownFindings.filter((finding) => !setAside.has(finding.id));
+      if (steps.length === 0) return;
       event.preventDefault();
-      const index = shownFindings.findIndex((finding) => finding.id === selected);
+      const index = steps.findIndex((finding) => finding.id === selected);
       const step = event.key === "j" ? 1 : -1;
-      const next = index === -1 ? (step === 1 ? 0 : shownFindings.length - 1) : (index + step + shownFindings.length) % shownFindings.length;
-      select(shownFindings[next].id);
+      const next = index === -1 ? (step === 1 ? 0 : steps.length - 1) : (index + step + steps.length) % steps.length;
+      select(steps[next].id);
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -227,6 +311,7 @@ export default function SavedReviewPage() {
             <ArticleView
               text={viewed.text}
               findings={shownFindings}
+              faded={setAside}
               selected={selected}
               onSelect={select}
               note={
@@ -292,6 +377,13 @@ export default function SavedReviewPage() {
                       return { version: job.current_version, map };
                     });
                   } : undefined}
+                  precedent={precedent}
+                  dismissed={dismissed}
+                  onDismiss={canDismiss ? (finding, reason) => void setDismissed(finding, true, reason) : undefined}
+                  onUndoDismiss={canDismiss ? (finding) => void setDismissed(finding, false) : undefined}
+                  grouped={grouped}
+                  onRestore={canDismiss ? restore : undefined}
+                  onForgetHabit={(preferenceId) => void forgetHabit(preferenceId)}
                   onAddToNotes={canSendBack ? addToNotes : undefined}
                   onAsk={ask}
                 />

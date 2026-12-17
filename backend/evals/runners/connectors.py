@@ -19,8 +19,8 @@ from app.connectors.tools import describe_tool
 from app.llm.base import LLMError
 from app.security.injection_detector import InjectionDetector
 from app.workflows.assistant_graph import AssistantGraph, ask_assistant
-from evals.assistant_fixtures import REVIEW_IDS
-from evals.progress import report_progress
+from evals.core.progress import report_progress
+from evals.fixtures.assistant import REVIEW_IDS
 from tests.fixtures.mcp_mailbox import Mailbox
 
 _APP = "fixture mailbox"

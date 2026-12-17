@@ -39,6 +39,7 @@ class ReviewState(ReviewInput):
     fact_check_result: NotRequired[FactCheckResponse | None]  # only if fact-checking is included
     editorial_brief: NotRequired[EditorialBrief | None]
     editorial_summary: NotRequired[str | None]
+    grouped_findings: NotRequired[list[str]]  # Refs that match the editor's habits
     decision_status: NotRequired[DecisionStatus | None]
     revision_notes: NotRequired[str | None]
     revised_draft: NotRequired[str | None]
@@ -63,5 +64,6 @@ class ReviewUpdate(TypedDict, total=False):
     fact_check_result: FactCheckResponse | None
     editorial_brief: EditorialBrief | None
     editorial_summary: str | None
+    grouped_findings: list[str]
     decision_status: DecisionStatus | None
     response: ReviewResponse | EditorialReviewResponse

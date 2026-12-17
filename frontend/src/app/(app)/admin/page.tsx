@@ -49,7 +49,7 @@ export default function AdminPage() {
           }}>Sign out</Button>
         </div>
       )}
-      {session?.admin && <EditorAccounts />}
+      {session?.admin && <><MemoryCounts /><EditorAccounts /></>}
       {session?.demo && !session.admin && (
         <p>
           Admin access required.{" "}
@@ -57,5 +57,27 @@ export default function AdminPage() {
         </p>
       )}
     </main>
+  );
+}
+
+function MemoryCounts() {
+  const [counts, setCounts] = useState<{ saved: number; habits: number; overrides: number }>();
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    apiRequest<NonNullable<typeof counts>>("/memory/counts", { signal: controller.signal })
+      .then(setCounts)
+      .catch(() => { if (!controller.signal.aborted) setFailed(true); });
+    return () => controller.abort();
+  }, []);
+
+  return (
+    <section className="mt-6 rounded-xl border bg-surface p-4">
+      <h2 className="font-semibold">Editor memory</h2>
+      <p className="text-sm text-muted-foreground">
+        {counts ? `Saved preferences · ${counts.saved}    /    Learned habits · ${counts.habits}    /    Past overrides · ${counts.overrides}`
+          : failed ? "Couldn’t load memory counts." : "Loading counts…"}
+      </p>
+    </section>
   );
 }

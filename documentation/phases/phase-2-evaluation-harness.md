@@ -2,7 +2,7 @@
 title: Phase 2 design - Evaluation harness
 summary: Measure how good the fact-checker is, step by step, against SciFact's answer key; record a baseline; fail CI when retrieval gets worse.
 status: agreed
-updated: 2026-11-27
+updated: 2026-12-16
 ---
 
 # Phase 2: Evaluation harness
@@ -110,7 +110,7 @@ make eval-compare            # this run vs. baseline.json
 
 - Each run writes `backend/evals/results/<date>-<run-id>/scorecard.json` (machines, CI) and `scorecard.md` (readable table, with every wrong answer listed underneath).
 - Each run records its **configuration**: model names, prompt versions, retriever, dataset, sample size, git commit.
-- `backend/evals/baseline.json` is the committed last-known-good scorecard. `make eval-compare` shows each metric against it and fails when a metric drops more than its margin. An intended improvement re-runs and commits the new baseline in the same pull request.
+- `backend/evals/benchmarks/baselines/baseline.json` is the committed last-known-good scorecard. `make eval-compare` shows each metric against it and fails when a metric drops more than its margin. An intended improvement re-runs and commits the new baseline in the same pull request.
 - `--langsmith` also uploads the run as a LangSmith **experiment** (dataset, examples, scores) for side-by-side comparison and click-through to traces. Opt-in; our own files stay the source of truth.
 - Temperature 0 and a fixed seed with Ollama. Anthropic uses provider sampling defaults because [Claude Sonnet 5.5 rejects sampling overrides](https://platform.claude.com/docs/en/models/sonnet-5-5/overview). Margins are wide enough that normal run-to-run noise does not fail the build.
 
@@ -149,22 +149,22 @@ backend/
   app/                      unchanged, except prompts get a version string
   evals/
     __main__.py             CLI: python -m evals run retrieval|verifier|extraction|e2e|grammar
-    datasets.py             SciFact dev, dev-100, paragraphs, grammar cases
-    metrics.py              pure functions: recall@k, MRR, F1, confusion, flip rate, citation P/R
-    judge.py                the one LLM judge (claim matching)
+    core/datasets.py             SciFact dev, dev-100, paragraphs, grammar cases
+    core/metrics.py              pure functions: recall@k, MRR, F1, confusion, flip rate, citation P/R
+    core/judge.py                the one LLM judge (claim matching)
     runners/
       retrieval.py          Retriever only
       verifier.py           verifier, normal and oracle mode
       extraction.py         claim extractor + judge
       end_to_end.py         full fact-check subgraph on paragraphs
       grammar.py            grammar agent on injected errors
-    report.py               scorecard.json + scorecard.md, compare against baseline
-    langsmith_upload.py     optional experiment upload
+    core/report.py               scorecard.json + scorecard.md, compare against baseline
+    core/langsmith_upload.py     optional experiment upload
     data/
       paragraphs.jsonl      assembled paragraphs (committed)
       grammar_cases.jsonl   built by scripts/make_grammar_cases.py (seeded)
       dev100_ids.json       fixed sample
-    baseline.json
+    benchmarks/baselines/baseline.json
     results/                git-ignored, except runs we choose to keep
   tests/evals/              unit tests for metrics, datasets and report
 ```
@@ -208,7 +208,7 @@ One commit at a time: explain before, explain module by module after, then stop 
 
 ## Outcome
 
-Phase 2 finished on 2026-11-29. Commits 1 to 9 are done. The full baseline in `backend/evals/baseline.json` comes from a Claude run (Sonnet 5.5 for verdicts and the judge, Haiku 5.5 for extraction and grammar) at an estimated cost of $1.31. The README has the results table.
+Phase 2 finished on 2026-11-29. Commits 1 to 9 are done. The full baseline in `backend/evals/benchmarks/baselines/baseline.json` comes from a Claude run (Sonnet 5.5 for verdicts and the judge, Haiku 5.5 for extraction and grammar) at an estimated cost of $1.31. The README has the results table.
 
 What the numbers show:
 

@@ -6,10 +6,10 @@ import pytest
 from app.core.config import Settings
 from app.retrieval.corpus import Corpus
 from evals import __main__ as cli
-from evals.datasets import SciFactClaim
-from evals.editor_overrides import EditorOverrideCase
-from evals.metrics import accuracy_coverage_curve, confidence_calibration
-from tests.fakes import FakeLLM
+from evals.core.datasets import SciFactClaim
+from evals.core.metrics import accuracy_coverage_curve, confidence_calibration
+from evals.fixtures.editor_overrides import EditorOverrideCase
+from tests.support.fakes import FakeLLM
 
 
 async def test_claim_loop_writes_scorecard_from_scripted_workflow(

@@ -3,7 +3,7 @@
 import { AlertTriangle, ArrowUp, ExternalLink, Loader2, NotebookPen, Sparkles } from "lucide-react";
 import { Fragment, useEffect, useRef, useState } from "react";
 
-import { jsonPost, reviewRequest, type AssistantExchange, type ConnectorProposal } from "@/app/(app)/reviews/reviews-api";
+import { jsonPost, reviewRequest, type AssistantExchange, type ConnectorProposal, type PreferenceCard } from "@/app/(app)/reviews/reviews-api";
 import { ErrorMessage } from "@/components/app-shell/error-message";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 import { ConnectorActionCard } from "./connector-action-card";
 
 const TOOL_LABEL: Record<string, string> = {
+  suggest_preference: "Preference suggestion",
   get_review: "Read review",
   search_sources: "Searched sources",
   get_paper: "Read paper",
@@ -141,6 +142,18 @@ export function AssistantChat({
               <li key={entry.id} className="flex flex-col gap-3">
                 <Question text={entry.question} />
                 <Answer entry={entry} onAddToNotes={onAddToNotes} />
+                {entry.response.memory_note && (
+                  <p className="text-xs text-muted-foreground">Your preferences were included: {entry.response.memory_note}</p>
+                )}
+                {entry.preference && (
+                  <RememberCard
+                    path={`${endpoint}/preferences/${entry.id}`}
+                    card={entry.preference}
+                    onChange={(preference) => setHistory((items) => items?.map((item) =>
+                      item.id === entry.id ? { ...item, preference } : item
+                    ) ?? null)}
+                  />
+                )}
                 {entry.proposals?.map((proposal) => (
                   <ConnectorActionCard
                     key={proposal.id}
@@ -309,5 +322,44 @@ function Answer({ entry, onAddToNotes }: { entry: AssistantExchange; onAddToNote
         )}
       </div>
     </div>
+  );
+}
+
+function RememberCard({ path, card, onChange }: {
+  path: string;
+  card: PreferenceCard;
+  onChange: (card: PreferenceCard | null) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function change(action: "remember" | "dismiss" | "undo") {
+    setBusy(true);
+    setError("");
+    try {
+      onChange(await reviewRequest<PreferenceCard | null>(`${path}/${action}`, { method: "POST" }));
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="space-y-2 rounded-lg border bg-muted/30 p-3 text-sm" aria-live="polite">
+      <strong>{card.remembered ? "Remembered" : "Remember this?"}</strong>
+      <p className="whitespace-pre-wrap break-words">“{card.quote}”</p>
+      <div className="flex gap-2">
+        {card.remembered ? (
+          <Button size="sm" disabled={busy} onClick={() => change("undo")}>Undo</Button>
+        ) : (
+          <>
+            <Button size="sm" variant="brand" disabled={busy} onClick={() => change("remember")}>Remember</Button>
+            <Button size="sm" variant="ghost" disabled={busy} onClick={() => change("dismiss")}>Not now</Button>
+          </>
+        )}
+      </div>
+      {error && <p role="alert" className="text-destructive">{error}</p>}
+    </section>
   );
 }

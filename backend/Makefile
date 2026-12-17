@@ -1,4 +1,4 @@
-.PHONY: start stop restart rebuild logs ps dev worker data embed install hooks lint format typecheck test test-live test-integration check eval-retrieval eval-ablation eval eval-compare
+.PHONY: start stop restart rebuild logs ps dev worker data embed install hooks lint format typecheck test test-live test-integration check eval-retrieval eval-ablation eval-memory eval-precedents eval eval-compare
 
 # --- Docker ---
 start:
@@ -67,7 +67,14 @@ eval-retrieval:
 	uv run --extra embeddings python -m evals run retrieval $(ARGS)
 
 eval-ablation:
-	uv run --extra embeddings python -m evals.ablation
+	uv run --extra embeddings python -m evals.experiments.ablation
+
+# Replays scripted editors. No model calls.
+eval-memory:
+	uv run python -m evals run memory $(ARGS)
+
+eval-precedents:
+	uv run --extra embeddings python -m evals run precedents
 
 eval:
 	uv run --extra embeddings python -m evals run all $(ARGS)

@@ -1,8 +1,7 @@
 "use client";
 
 import type { Finding, Segment, Tone } from "@/lib/findings";
-import { locate } from "@/lib/findings";
-import { splitHeadline } from "@/lib/title";
+import { locateDraft } from "@/lib/findings";
 import { cn } from "@/lib/utils";
 
 const CLAIM_STYLE: Record<Tone, string> = {
@@ -27,6 +26,8 @@ const LABEL: Record<Tone, string> = {
   grammar: "Grammar issue",
 };
 
+const NONE: ReadonlySet<string> = new Set();
+
 /**
  * The draft as a readable article with findings drawn in the text (ADR 0034).
  * Clicking a highlight selects its finding; the selected one gets a ring.
@@ -34,30 +35,33 @@ const LABEL: Record<Tone, string> = {
 export function ArticleView({
   text,
   findings,
+  faded = NONE,
   selected,
   onSelect,
   note,
 }: {
   text: string;
   findings: Finding[];
+  /** Dismissed and grouped findings keep their highlight, faded. */
+  faded?: ReadonlySet<string>;
   selected?: string | null;
   onSelect?: (id: string) => void;
   /** A short line above the article, for example "AI revision · Dec 1, 2:02 PM". */
   note?: React.ReactNode;
 }) {
   // The headline is shown as the title; drafts without one start straight with the text.
-  const { headline, body } = splitHeadline(text);
-  const { segments, unlocated } = locate(body, findings);
-  const flagged = unlocated.filter((finding) => finding.tone !== "supported");
+  const { headline, body, unlocated } = locateDraft(text, findings);
+  const view = (segment: Segment) => (
+    <SegmentView key={segment.start} segment={segment} faded={faded} selected={selected} onSelect={onSelect} />
+  );
+  const flagged = unlocated.filter((finding) => finding.tone !== "supported" && !faded.has(finding.id));
 
   return (
     <article className="mx-auto w-full max-w-[40rem]">
       {note && <p className="mb-3 text-[13px] text-muted-foreground">{note}</p>}
-      {headline && <h1 className="mb-7 font-serif text-[2.1rem] font-semibold leading-tight tracking-[-0.01em]">{headline}</h1>}
+      {headline && <h1 className="mb-7 font-serif text-[2.1rem] font-semibold leading-tight tracking-[-0.01em]">{headline.map(view)}</h1>}
       <div className="whitespace-pre-wrap break-words font-serif text-[19px] leading-[1.8] text-article">
-        {segments.map((segment) => (
-          <SegmentView key={segment.start} segment={segment} selected={selected} onSelect={onSelect} />
-        ))}
+        {body.map(view)}
       </div>
       {flagged.length > 0 && (
         <p className="mt-8 border-t border-border pt-4 text-[13px] text-muted-foreground">
@@ -68,21 +72,23 @@ export function ArticleView({
   );
 }
 
-function SegmentView({ segment, selected, onSelect }: { segment: Segment; selected?: string | null; onSelect?: (id: string) => void }) {
+function SegmentView({ segment, faded, selected, onSelect }: { segment: Segment; faded: ReadonlySet<string>; selected?: string | null; onSelect?: (id: string) => void }) {
   let content: React.ReactNode = segment.text;
-  if (segment.mark) content = <Highlight finding={segment.mark} styles={MARK_STYLE} selected={selected} onSelect={onSelect}>{content}</Highlight>;
+  if (segment.mark) content = <Highlight finding={segment.mark} faded={faded.has(segment.mark.id)} styles={MARK_STYLE} selected={selected} onSelect={onSelect}>{content}</Highlight>;
   if (segment.claim) content = <Highlight finding={segment.claim} styles={CLAIM_STYLE} selected={selected} onSelect={onSelect}>{content}</Highlight>;
   return <>{content}</>;
 }
 
 function Highlight({
   finding,
+  faded,
   styles,
   selected,
   onSelect,
   children,
 }: {
   finding: Finding;
+  faded?: boolean;
   styles: Record<Tone, string>;
   selected?: string | null;
   onSelect?: (id: string) => void;
@@ -91,7 +97,7 @@ function Highlight({
   return (
     <mark
       data-finding={finding.id}
-      title={LABEL[finding.tone]}
+      title={faded ? `${LABEL[finding.tone]}, set aside` : LABEL[finding.tone]}
       onClick={(event) => {
         event.stopPropagation();
         onSelect?.(finding.id);
@@ -99,6 +105,7 @@ function Highlight({
       className={cn(
         "bg-transparent text-inherit",
         styles[finding.tone],
+        faded && "decoration-1 decoration-muted-foreground/40",
         onSelect && "cursor-pointer",
         // A tint rather than an outline, so a highlight split across lines reads as one.
         selected === finding.id && "bg-running-bg",

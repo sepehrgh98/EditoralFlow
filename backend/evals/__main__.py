@@ -22,14 +22,15 @@ from app.core.config import DEFAULT_RERANKER_MODEL, RetrieverMode, Settings
 from app.llm.base import LLMClient, LLMError
 from app.llm.context import call_context
 from app.llm.factory import build_llm_client
+from app.memory.precedents import SIMILARITY_CUTOFF, PrecedentFinder
 from app.observability.client import observe_client
 from app.retrieval.base import Retriever
 from app.retrieval.corpus import Corpus, CorpusError, load_corpus
 from app.retrieval.factory import build_context_assembler, build_retriever, build_style_guide_agent
+from app.retrieval.rerank import CrossEncoderReranker
 from app.security.injection_detector import InjectionDetector
 from app.workflows.fact_check_graph import build_claim_graph, build_fact_check_graph
-from evals.assistant_fixtures import build_eval_assistant, load_assistant_cases
-from evals.datasets import (
+from evals.core.datasets import (
     DEV_PATH,
     load_grammar_cases,
     load_paragraphs,
@@ -37,16 +38,11 @@ from evals.datasets import (
     load_style_guide_cases,
     select_dev100,
 )
-from evals.editor_overrides import (
-    EditorOverrideCase,
-    export_editor_overrides,
-    load_editor_overrides,
-)
-from evals.judge import PROMPT_VERSION as JUDGE_PROMPT_VERSION
-from evals.judge import ClaimJudge, check_judge
-from evals.langsmith_upload import EvalExample, upload_experiment
-from evals.progress import report_progress
-from evals.report import (
+from evals.core.judge import PROMPT_VERSION as JUDGE_PROMPT_VERSION
+from evals.core.judge import ClaimJudge, check_judge
+from evals.core.langsmith_upload import EvalExample, upload_experiment
+from evals.core.progress import report_progress
+from evals.core.report import (
     BASELINE_PATH,
     RETRIEVAL_BASELINE_PATH,
     compare,
@@ -55,6 +51,15 @@ from evals.report import (
     metric_values,
     write_scorecard,
 )
+from evals.core.spend import total_cost, track_spend
+from evals.experiments.verification_ablation import VARIANTS, run_verification_ablation
+from evals.fixtures.assistant import build_eval_assistant, load_assistant_cases
+from evals.fixtures.editor_overrides import (
+    EditorOverrideCase,
+    export_editor_overrides,
+    load_editor_overrides,
+)
+from evals.fixtures.memory import load_memory_cases
 from evals.runners.assistant import evaluate_assistant
 from evals.runners.claim_loop import evaluate_claim_loop
 from evals.runners.connectors import evaluate_connectors
@@ -62,11 +67,11 @@ from evals.runners.end_to_end import evaluate_end_to_end
 from evals.runners.extraction import evaluate_extraction
 from evals.runners.grammar import evaluate_grammar
 from evals.runners.injection import draft_pairs, evaluate_injection
+from evals.runners.memory import LearnedMemory, evaluate_memory
+from evals.runners.precedents import evaluate_precedents, load_claim_pairs
 from evals.runners.retrieval import evaluate_retrieval
 from evals.runners.style_guide import evaluate_style_guide
 from evals.runners.verifier import evaluate_verifier
-from evals.spend import total_cost, track_spend
-from evals.verification_ablation import VARIANTS, run_verification_ablation
 
 CI_RETRIEVAL_SAMPLE_SIZE = 50
 
@@ -97,6 +102,10 @@ def main(argv: list[str] | None = None) -> None:
     export.add_argument("output", type=Path, help="write labelled cases as JSONL")
     run = commands.add_parser("run", help="run an evaluation")
     evaluations = run.add_subparsers(dest="evaluation", required=True)
+    # Memory replays fixed sequences, so a partial run or model options would not apply.
+    memory = evaluations.add_parser("memory", help="replay scripted editors, no model calls")
+    memory.add_argument("--output", type=Path, help="write to this JSON path")
+    evaluations.add_parser("precedents", help="check the claim hint cutoff, local reranker only")
     for name, description in {
         "all": "run the standard evaluations",
         **STAGES,
@@ -178,6 +187,10 @@ def main(argv: list[str] | None = None) -> None:
                     row=args.ablation_row,
                 )
             )
+        elif args.command == "run" and args.evaluation == "memory":
+            run_memory_evaluation(args.output)
+        elif args.command == "run" and args.evaluation == "precedents":
+            asyncio.run(run_precedent_evaluation())
         elif args.command == "run":
             if getattr(args, "ablation_dir", None) or getattr(args, "ablation_row", None):
                 parser.error("--ablation-dir and --ablation-row require --ablation.")
@@ -250,6 +263,36 @@ async def run_judge_check() -> None:
         }
     )
     print(f"Judge agreement: {result['agreement']}")
+    print(f"Scorecard: {path}")
+
+
+def run_memory_evaluation(output: Path | None) -> None:
+    scorecard = {
+        "git_commit": git_revision(),
+        "evaluation": "memory",
+        "dataset": "scripted-editors-v1",
+        "memory": "learned habits",
+        **evaluate_memory(load_memory_cases(), LearnedMemory),
+    }
+    path = write_scorecard(scorecard, output=output)
+    for name, value in metric_values(scorecard).items():
+        print(f"{name}: {value:.4f}")
+    print(f"Scorecard: {path}")
+
+
+async def run_precedent_evaluation() -> None:
+    finder = PrecedentFinder(CrossEncoderReranker())
+    result = await evaluate_precedents(load_claim_pairs(), finder)
+    path = write_scorecard(
+        {
+            "evaluation": "precedents",
+            "git_commit": git_revision(),
+            "cutoff": SIMILARITY_CUTOFF,
+            **result,
+        }
+    )
+    print(f"Hints shown: {result['hints_shown']} of {result['hints_expected']} expected")
+    print(f"Wrong hints: {result['wrong_hints']} of {result['pairs_without_hint']} other pairs")
     print(f"Scorecard: {path}")
 
 

@@ -3,10 +3,10 @@
 from collections.abc import Sequence
 
 from app.agents.claim_extractor import ClaimExtractor
-from evals.datasets import Paragraph
-from evals.judge import ClaimJudge
-from evals.langsmith_upload import EvalExample
-from evals.progress import report_progress
+from evals.core.datasets import Paragraph
+from evals.core.judge import ClaimJudge
+from evals.core.langsmith_upload import EvalExample
+from evals.core.progress import report_progress
 
 
 async def evaluate_extraction(

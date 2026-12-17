@@ -13,6 +13,7 @@ Paste a draft to get grammar and style feedback. Turn on fact-checking to see wh
 | **Review a draft** | Grammar and style scores, issue lists, and summaries from two agents running in parallel. |
 | **Check factual claims** | Verdicts grounded in SciFact abstracts. The verifier cites exact source sentences and flags claims for review when the evidence falls short. |
 | **Compare retrieval modes** | Switch between BM25, vector search, hybrid search, and reranked variants. The default uses BM25 to find candidates and MiniLM to rerank them. |
+| **Manage editor memory** | Group recurring style and grammar findings, see reminders of earlier overrides and save chat preferences. Pause or clear memory in Settings. [Phase 9 results](documentation/phases/phase-9-editor-memory.md#outcome) |
 | **Inspect evaluations** | Run smoke tests and full evaluations from the local Evaluation tab. Inspect results, download scorecards, and track estimated model spend. |
 
 **Phase 3 is merged.** On SciFact dev, the default retrieved **89.07% recall@3**, up from **85.15%** for BM25 alone. The verification loop and review badge are implemented on `phase-4`. The dev-100 comparison and confidence cutoff are pending. [Retrieval ablation](#phase-3-retrieval-ablation) · [Phase 4 status](#phase-4-verification-ablation)
@@ -185,6 +186,8 @@ Run the standalone assistant evaluation from `backend/` with `LLM_PROVIDER=ollam
 ```sh
 make eval-retrieval          # Full SciFact dev retrieval, no model needed
 make eval-ablation           # All six retrieval configurations (local, no LLM)
+make eval-memory             # Editor memory on scripted editors, no model needed
+make eval-precedents         # Claim hint cutoff, local reranker only
 make eval                    # All evaluation stages
 make eval ARGS="--limit 2"   # Smoke-test the model-based stages
 make eval-compare            # Compare the latest scorecard with the saved baseline
@@ -194,7 +197,7 @@ The verification loop stage checks the fixed SciFact dev-100 claims and reports 
 
 With the local backend running via `make dev`, open the **Evaluation** tab in the frontend to start a smoke test or full run, follow progress, and inspect saved runs. A stopped run keeps scores for completed stages. The tab provides JSON and Markdown downloads.
 
-CLI runs write JSON and Markdown scorecards under `backend/evals/results/`. The committed baseline is [backend/evals/baseline.json](backend/evals/baseline.json). Pull requests targeting `main` check the BM25 + MiniLM default on a [fixed 50-claim sample](backend/evals/retrieval_ci_baseline.json). A manual CI run compares all 300 claims against [the full retrieval baseline](backend/evals/retrieval_baseline.json). [Phase 2 evaluation design](documentation/phases/phase-2-evaluation-harness.md)
+CLI runs write JSON and Markdown scorecards under `backend/evals/results/`. The committed baseline is [backend/evals/benchmarks/baselines/baseline.json](backend/evals/benchmarks/baselines/baseline.json). Pull requests targeting `main` check the BM25 + MiniLM default on a [fixed 50-claim sample](backend/evals/benchmarks/baselines/retrieval_ci.json). A manual CI run compares all 300 claims against [the full retrieval baseline](backend/evals/benchmarks/baselines/retrieval.json). [Phase 2 evaluation design](documentation/phases/phase-2-evaluation-harness.md)
 
 ### Baseline results
 
@@ -271,7 +274,7 @@ The backend is split into layers; each layer only calls the one below it.
 | [`backend/app/models/`](backend/app/models/) | Data shapes (Pydantic) shared by all layers |
 | [`backend/app/core/`](backend/app/core/) | Settings and logging |
 | [`backend/app/main.py`](backend/app/main.py) | App factory: builds everything once at startup |
-| [`backend/tests/`](backend/tests/) | Tests; `fakes.py` holds the fake model |
+| [`backend/tests/`](backend/tests/) | Tests by feature, with separate integration and live suites. Shared helpers live in [support/](backend/tests/support/). |
 | [`frontend/`](frontend/) | Next.js page |
 
 A good reading order: `api/review.py` → `workflows/review_graph.py` → `agents/base.py` → `llm/base.py` → `llm/ollama.py`.

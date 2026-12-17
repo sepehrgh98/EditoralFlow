@@ -10,9 +10,8 @@ import { IssuesPanel } from "@/components/review/issues-panel";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
-import { collectFindings, locate } from "@/lib/findings";
+import { collectFindings, locateDraft } from "@/lib/findings";
 import { SAMPLE_DRAFT } from "@/lib/sample-draft";
-import { splitHeadline } from "@/lib/title";
 
 import { apiRequest, jsonPost, reviewRequest, type SavedResults } from "../reviews/reviews-api";
 
@@ -35,7 +34,7 @@ export default function QuickCheck() {
 
   const findings = useMemo(() => collectFindings(result), [result]);
   const unlocated = useMemo(
-    () => new Set(checked ? locate(splitHeadline(checked).body, findings).unlocated.map((finding) => finding.id) : []),
+    () => new Set(checked ? locateDraft(checked, findings).unlocated.map((finding) => finding.id) : []),
     [checked, findings],
   );
 

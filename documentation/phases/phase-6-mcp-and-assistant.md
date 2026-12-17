@@ -2,7 +2,7 @@
 title: Phase 6 design - MCP server and editor's assistant
 summary: One tools layer shared by an MCP server (official SDK, read-only by default) and an in-app tool-using editor's assistant; editor decisions stay with the human editor.
 status: done
-updated: 2026-12-01
+updated: 2026-12-16
 ---
 
 # Phase 6: MCP server and editor's assistant
@@ -79,7 +79,7 @@ backend/app/
   mcp/              server.py (official SDK, HTTP mount), __main__.py (stdio)
   agents/assistant.py, prompts/assistant/
   workflows/assistant_graph.py
-  llm/              generate_with_tools in base, anthropic, ollama; FakeLLM support in tests/fakes.py
+  llm/              generate_with_tools in base, anthropic, ollama; FakeLLM support in tests/support/fakes.py
   api/assistant.py  POST /reviews/{id}/assistant, GET history
   storage/          assistant_messages table
 frontend/           assistant chat panel on the saved review page

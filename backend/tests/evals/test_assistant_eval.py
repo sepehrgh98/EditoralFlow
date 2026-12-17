@@ -11,8 +11,8 @@ from app.llm.base import LLMOutputError
 from app.llm.tool_calls import ToolResultMessage
 from app.workflows.assistant_graph import ask_assistant
 from evals import __main__ as cli
-from evals.assistant_fixtures import REVIEW_IDS, build_eval_assistant, load_assistant_cases
-from tests.fakes import FakeLLM, prompt_data
+from evals.fixtures.assistant import REVIEW_IDS, build_eval_assistant, load_assistant_cases
+from tests.support.fakes import FakeLLM, prompt_data
 
 
 async def test_assistant_scorecard_with_scripted_calls(

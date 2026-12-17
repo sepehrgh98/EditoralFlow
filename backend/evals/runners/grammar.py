@@ -5,9 +5,9 @@ from collections.abc import Sequence
 from app.agents.finding_critic import FindingCritic
 from app.agents.grammar import GrammarAgent
 from app.models.review import Issue
-from evals.datasets import GrammarCase
-from evals.langsmith_upload import EvalExample
-from evals.progress import report_progress
+from evals.core.datasets import GrammarCase
+from evals.core.langsmith_upload import EvalExample
+from evals.core.progress import report_progress
 
 
 def matches_edit(case: GrammarCase, issue: Issue) -> bool:

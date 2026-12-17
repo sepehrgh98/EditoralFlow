@@ -1,7 +1,7 @@
 """Postgres storage for durable review jobs and draft versions."""
 
-from collections.abc import AsyncIterator, Callable
-from contextlib import asynccontextmanager
+from collections.abc import AsyncIterator, Callable, Collection, Sequence
+from contextlib import asynccontextmanager, suppress
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -12,6 +12,7 @@ from psycopg import AsyncConnection, sql
 from psycopg.rows import class_row
 from psycopg.types.json import Jsonb
 
+from app.memory.findings import ReviewFinding
 from app.models.editor_decision import (
     ApproveDecision,
     EditorDecision,
@@ -19,9 +20,17 @@ from app.models.editor_decision import (
     RejectDecision,
     SendBackDecision,
 )
+from app.models.fact_check import ClaimResult
 from app.models.progress import ReviewProgress
 from app.security.audit import AuditRepository, append_event
-from app.security.workspaces import restricted, workspace_id, workspace_scope
+from app.security.workspaces import (
+    NoMemoryOwner,
+    memory_owner,
+    restricted,
+    workspace_id,
+    workspace_scope,
+)
+from app.storage.memory import MemoryStore, append_precedents, append_signal, backfill_habits
 
 _SCHEMA_PATHS = (
     Path(__file__).with_name("review_schema.sql"),
@@ -71,9 +80,11 @@ class ReviewVersion:
 
 
 class ReviewRepository:
-    def __init__(self, database_url: str) -> None:
+    def __init__(self, database_url: str, *, demo_mode: bool = False) -> None:
         self._database_url = database_url
+        self._demo_mode = demo_mode
         self.audit = AuditRepository(database_url)
+        self.memory = MemoryStore(database_url)
 
     async def initialize(self) -> None:
         async with await AsyncConnection.connect(self._database_url, connect_timeout=5) as conn:
@@ -82,6 +93,7 @@ class ReviewRepository:
             for path in _SCHEMA_PATHS:
                 schema = cast(LiteralString, path.read_text(encoding="utf-8"))
                 await conn.execute(sql.SQL(schema))
+            await backfill_habits(conn)
 
     async def create_review(self, text: str) -> ReviewJob:
         if not text.strip():
@@ -353,9 +365,16 @@ class ReviewRepository:
             return await cursor.fetchall()
 
     async def record_decision(
-        self, review_id: UUID, version: int, decision: EditorDecision
+        self,
+        review_id: UUID,
+        version: int,
+        decision: EditorDecision,
+        claims: Collection[ClaimResult] = (),
     ) -> RecordedDecision | None:
-        """Atomically record the editor's choice and make the job eligible to resume."""
+        """Atomically record the editor's choice and make the job eligible to resume.
+
+        `claims` are the checked claims, so that an override is remembered with its text.
+        """
         async with (
             await AsyncConnection.connect(self._database_url, connect_timeout=5) as conn,
             conn.cursor(row_factory=class_row(RecordedDecision)) as cursor,
@@ -425,6 +444,15 @@ class ReviewRepository:
                         version=version,
                         details={"claim_id": override.claim_id, "label": override.label},
                     )
+                with suppress(NoMemoryOwner):
+                    await append_precedents(
+                        conn,
+                        decision.overrides,
+                        claims,
+                        review_id=review_id,
+                        version=version,
+                        editor=memory_owner(self._demo_mode),
+                    )
             await conn.execute("NOTIFY editoralflow_review_jobs")
             return saved
 
@@ -442,8 +470,32 @@ class ReviewRepository:
             )
             return await cursor.fetchall()
 
-    async def save_revision(self, review_id: UUID, previous_version: int, text: str) -> None:
-        """Persist a new draft once, including when the worker replays this step."""
+    async def group_findings(
+        self, review_id: UUID, version: int, findings: Collection[ReviewFinding]
+    ) -> frozenset[str]:
+        return await self.memory.group(review_id, version, findings, demo_mode=self._demo_mode)
+
+    async def set_aside_findings(self, review_id: UUID, version: int) -> frozenset[str]:
+        return await self.memory.set_aside(review_id, version)
+
+    async def grouped_refs(self) -> dict[UUID, frozenset[str]]:
+        """What the current editor's habits grouped, by review. Nobody else sees it."""
+        try:
+            return await self.memory.grouped_refs(memory_owner(self._demo_mode))
+        except NoMemoryOwner:
+            return {}
+
+    async def save_revision(
+        self,
+        review_id: UUID,
+        previous_version: int,
+        text: str,
+        kept: Sequence[ReviewFinding] = (),
+    ) -> None:
+        """Persist a new draft once, including when the worker replays this step.
+
+        `kept` findings are saved as signals from the editor who sent the draft back.
+        """
         version = previous_version + 1
         async with await AsyncConnection.connect(self._database_url, connect_timeout=5) as conn:
             cursor = await conn.execute(
@@ -478,3 +530,28 @@ class ReviewRepository:
                 """,
                 (version, review_id),
             )
+            cursor = await conn.execute(
+                """
+                SELECT d.editor_account_id FROM editor_decisions d
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM memory_settings m
+                    WHERE m.editor_account_id IS NOT DISTINCT FROM d.editor_account_id
+                      AND (m.paused OR m.changed_at >= d.created_at)
+                ) AND review_id = %s AND version = %s AND action = 'send_back'
+                ORDER BY id DESC LIMIT 1
+                """,
+                (review_id, previous_version),
+            )
+            sender = await cursor.fetchone()
+            # In demo mode a decision without an account came from the admin, who has no memory.
+            if sender is None or (self._demo_mode and sender[0] is None):
+                return
+            for finding in kept:
+                await append_signal(
+                    conn,
+                    "kept",
+                    finding,
+                    review_id=review_id,
+                    version=previous_version,
+                    editor=sender[0],
+                )

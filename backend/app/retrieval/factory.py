@@ -17,7 +17,7 @@ from app.retrieval.bm25 import BM25Retriever
 from app.retrieval.corpus import Corpus, load_corpus
 from app.retrieval.embeddings import Embedder
 from app.retrieval.fusion import HybridRetriever
-from app.retrieval.rerank import CrossEncoderReranker, RerankingRetriever
+from app.retrieval.rerank import CrossEncoderReranker, Reranker, RerankingRetriever
 from app.retrieval.vector import VectorRetriever, collection_name
 
 
@@ -33,9 +33,15 @@ async def build_context_assembler(settings: Settings, retriever: Retriever) -> C
     return ContextAssembler(reranker, settings.context_token_budget)
 
 
-async def build_style_guide_agent(settings: Settings, llm: LLMClient) -> StyleGuideAgent:
+async def load_reranker(settings: Settings) -> Reranker:
+    return await asyncio.to_thread(CrossEncoderReranker, settings.reranker_model)
+
+
+async def build_style_guide_agent(
+    settings: Settings, llm: LLMClient, reranker: Reranker | None = None
+) -> StyleGuideAgent:
     guide = load_style_guide()
-    reranker = await asyncio.to_thread(CrossEncoderReranker, settings.reranker_model)
+    reranker = reranker or await load_reranker(settings)
     retriever = RerankingRetriever(BM25Retriever(guide), reranker)
     return StyleGuideAgent(llm, retriever, guide)
 

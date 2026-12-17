@@ -12,10 +12,10 @@ from app.core.config import Settings
 from app.retrieval.base import Passage, Retriever
 from app.retrieval.corpus import Corpus, Document
 from evals import __main__ as cli
-from evals import verification_ablation as ablation
-from evals.datasets import SciFactClaim
-from tests.conftest import FIXTURE_CORPUS_PATH
-from tests.fakes import FakeLLM
+from evals.core.datasets import SciFactClaim
+from evals.experiments import verification_ablation as ablation
+from tests.support.corpus import FIXTURE_CORPUS_PATH
+from tests.support.fakes import FakeLLM
 
 CLAIM = "The treatment works."
 QUOTE = "The treatment improved outcomes."

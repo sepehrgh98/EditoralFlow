@@ -2,7 +2,7 @@
 title: Documentation map
 summary: Start here. Index of all EditoralFlow documentation for humans and AI agents, plus the rules for keeping it current.
 status: current
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 # Documentation map
@@ -16,13 +16,17 @@ Start here. Every documentation file is listed below with what it answers. Files
 | [mcp-client-setup.md](mcp-client-setup.md) | How do I connect Claude Code or Claude Desktop, check a cited verdict, connect GitHub, or run the Phase 8 fixture? | guide |
 | [Project README](../README.md) | What does EditoralFlow do today, how do I run it, and what do the benchmarks show? | current |
 | [product/vision.md](product/vision.md) | What is EditoralFlow, who is it for, what are the principles? | agreed |
-| [product/roadmap.md](product/roadmap.md) | What gets built in which phase, and when is a phase done? Includes the answer-quality follow-ups from the Phase 6.5 live test the remaining phases: 8 Connectors (EditoralFlow as an MCP client), 9 Editor memory, 10 Measure, and 11 Write-up as the last. | agreed |
+| [product/roadmap.md](product/roadmap.md) | What gets built in which phase, and when is a phase done? Includes the Phase 6.5 follow-ups, Phase 9 results and remaining phases 10 Measure and 11 Write-up. | agreed |
 | [product/concept-priorities.md](product/concept-priorities.md) | Which AI engineering concepts matter, and where does each appear? | agreed |
 | [architecture/target-architecture.md](architecture/target-architecture.md) | What will the finished system look like, and with which stack? | agreed |
-| [architecture/current-state.md](architecture/current-state.md) | How do draft review, fact-checking, evaluation, and saved editorial review jobs work today? Includes the Inbox home screen, Quick check, the Library, Settings → Integrations, the shared tools and MCP transports, saved-review assistant citations, and the Postgres call ledger, metrics API and dashboard. | current |
+| [architecture/current-state.md](architecture/current-state.md) | How do draft review, fact-checking, evaluation, and saved editorial review jobs work today? Where are the [backend tests and shared helpers](architecture/current-state.md#backend-tests)? Includes the Inbox home screen, Quick check, the Library, Settings → Integrations, Settings → Memory, the shared tools and MCP transports, saved-review assistant citations, dismissed findings, and the Postgres call ledger, metrics API and dashboard. | current |
 | [House style guide](../backend/app/data/house_style.json) | Which numbered writing rules does Style check in saved reviews? | current |
-| [Connected connector scorecard](../backend/evals/connectors_phase8.json) | How did the assistant score with connected fixture tools enabled? | current |
-| [Connector baseline scorecard](../backend/evals/connectors_baseline.json) | How did the saved-review assistant score before connected-app tools were available? | current |
+| [Evaluation baselines](../backend/evals/benchmarks/baselines/) | Which files do local comparisons and CI read? | current |
+| [Connected connector scorecard](../backend/evals/benchmarks/scorecards/connectors_phase8.json) | How did the assistant score with connected fixture tools enabled? | current |
+| [Connector baseline scorecard](../backend/evals/benchmarks/baselines/connectors.json) | How did the saved-review assistant score before connected-app tools were available? | current |
+| [Memory scorecard](../backend/evals/benchmarks/scorecards/memory_phase9.json) | Which scripted targets passed and which real error was grouped? | current |
+| [Assistant memory scorecard](../backend/evals/benchmarks/scorecards/assistant_memory_phase9.json) | How did local Ollama handle six preference and instruction cases? | current |
+| [Memory baseline scorecard](../backend/evals/benchmarks/baselines/memory.json) | What does the memory eval score with no memory? | current |
 | [decisions/](decisions/) | Why was each significant choice made? (ADRs, numbered) | ongoing |
 | [phases/](phases/) | Detailed design and outcome of each phase | ongoing |
 
@@ -75,6 +79,11 @@ Start here. Every documentation file is listed below with what it answers. Files
 | [0046](decisions/0046-editor-approved-connector-actions.md) | Editor-approved connector actions | accepted |
 | [0047](decisions/0047-outside-content-is-not-fact-check-evidence.md) | Outside content informs assistant answers separately from paper evidence | accepted |
 | [0048](decisions/0048-github-read-only-oauth.md) | Registered GitHub App, not an OAuth app, for public read-only lookups | accepted |
+| [0049](decisions/0049-editor-only-memory-signals.md) | Only the editor's own actions can teach editor memory | accepted |
+| [0050](decisions/0050-learned-preferences-by-fixed-rules.md) | Learn preferences with fixed rules, not a model | accepted |
+| [0051](decisions/0051-overrides-are-precedents-shown-as-hints.md) | Verdict overrides are precedents shown as hints | accepted |
+| [0052](decisions/0052-assistant-memory.md) | Editor-confirmed preferences in assistant chat | accepted |
+| [0053](decisions/0053-memory-controls.md) | Separate review choices from editor memory | accepted |
 
 ### Phases
 
@@ -91,7 +100,8 @@ Start here. Every documentation file is listed below with what it answers. Files
 | 6.5 Product UI and UX | [phase-6.5-product-ux.md](phases/phase-6.5-product-ux.md) | done on `phase-6.5` |
 | 6.6 Answer quality | [phase-6.6-answer-quality.md](phases/phase-6.6-answer-quality.md) | implemented on `phase-6.6`, SciFact dev-100 deferred, hosted eval blocked |
 | 7 Production hardening (7a service, 7b public) | [phase-7-production-hardening.md](phases/phase-7-production-hardening.md) | 7a merged, 7b draft-instruction protections, telemetry masking, audit log, demo workspaces, admin sign-in with Dashboard redirect, usage controls and invite-only editor accounts, private editor workspaces, and one sign-in page with My Dashboard on `phase-7b`; readable audit trail (E4) complete, admin editor activity and review ownership (E5) implemented, public deployment deferred |
-| 8 Connectors | [phase-8-connectors.md](phases/phase-8-connectors.md) | Connector workflows, Notion import formatting, live smoke test, and local scorecard recorded on `phase-8` |
+| 8 Connectors | [phase-8-connectors.md](phases/phase-8-connectors.md) | merged (PR #20); eval and live Notion and GitHub checks in the Outcome |
+| 9 Editor memory | [phase-9-editor-memory.md](phases/phase-9-editor-memory.md) | done on `phase-9`, pending merge. Outcome covers scores and limitations |
 
 ## Status values
 

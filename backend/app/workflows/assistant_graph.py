@@ -25,6 +25,7 @@ from app.llm.tool_calls import (
     ToolResultMessage,
     UserMessage,
 )
+from app.memory.context import SUGGEST, MemorySource, Preferences, valid_quote
 from app.models.assistant import AssistantAnswer, AssistantExchange, OutsideReference
 from app.models.connector_actions import ProposalDraft, canonical_arguments
 from app.models.fact_check import Citation, ClaimResult, FactCheckResponse
@@ -48,11 +49,14 @@ _LIMIT_MESSAGE = "I reached the tool-call limit for this question."
 
 
 class AssistantInput(TypedDict):
+    memory: NotRequired[MemorySource | None]
     review_id: UUID
     messages: list[ToolMessage]
 
 
 class AssistantState(AssistantInput):
+    preferences: NotRequired[Preferences]
+    suggestion: NotRequired[str | None]
     tool_calls: NotRequired[int]
     tools_used: NotRequired[list[str]]
     usage: NotRequired[list[Usage]]
@@ -194,6 +198,10 @@ def build_assistant_graph(
         except ToolError:
             return state
         assert isinstance(review, GetReviewOutput)
+        memory = state.get("memory")
+        question = state["messages"][-1]
+        if memory and isinstance(question, UserMessage):
+            state["preferences"] = await memory.prepare(review, question.text)
         facts = review.results.fact_check_result if review.results is not None else None
         if facts is None:
             return state
@@ -220,6 +228,21 @@ def build_assistant_graph(
         }
 
     async def think(state: AssistantState, runtime: Runtime[ConnectorAccess]) -> AssistantState:
+        # When the whole message is the proposed preference, there is no review
+        # question to answer. A second model call can invent one from the findings.
+        prefs = state.get("preferences")
+        suggestion = state.get("suggestion")
+        if (
+            prefs
+            and suggestion
+            and state.get("tool_calls") == 1
+            and prefs.question.rstrip(".!") == suggestion.rstrip(".!")
+        ):
+            confirmation = AssistantMessage(
+                text="Choose Remember to use this preference in future reviews."
+            )
+            return {**state, "messages": [*state["messages"], confirmation]}
+
         access = runtime.context
         exhausted = state.get("tool_calls", 0) >= _budget(access)
         outside = (
@@ -231,10 +254,13 @@ def build_assistant_graph(
             ]
         )
         # Keep schemas available for provider replay of earlier tool calls.
+        if prefs:
+            outside.append(SUGGEST)
         result = await assistant.respond(
             state["review_id"],
             state["messages"],
             [*definitions, *outside],
+            preferences=prefs.block if prefs else None,
             tool_budget_exhausted=exhausted,
             outside_budget_exhausted=state.get("outside_calls", 0) >= MAX_OUTSIDE_CALLS,
             review_context=state.get("review_context"),
@@ -300,7 +326,26 @@ def build_assistant_graph(
         usage = state.get("usage", []).copy()
         tools_used = state.get("tools_used", []).copy()
         results = []
+        suggestion = state.get("suggestion")
+        prefs = state.get("preferences")
         for call in accepted:
+            if prefs and call.name == SUGGEST.name:
+                quote = call.arguments.get("quote")
+                if suggestion is None and valid_quote(quote, prefs.question, prefs.excluded):
+                    suggestion = quote
+                    proposed = True
+                else:
+                    proposed = False
+                results.append(
+                    ToolResultMessage(
+                        call_id=call.id,
+                        name=call.name,
+                        text="Card proposed. Nothing saved." if proposed else "No card proposed.",
+                        is_error=not proposed,
+                    )
+                )
+                tools_used.append(call.name)
+                continue
             tool = outside.get(call.name)
             proposal = proposable.get(call.name)
             if tool is None and proposal is None:
@@ -394,6 +439,7 @@ def build_assistant_graph(
             "outside_refs": outside_refs,
             "outside_warnings": warnings,
             "outside_denied": denied,
+            "suggestion": suggestion,
             "proposal_drafts": proposals,
             "read_draft": read_draft,
             "usage": usage,
@@ -441,6 +487,8 @@ def build_assistant_graph(
         return {
             **state,
             "response": AssistantAnswer(
+                suggestion=state.get("suggestion"),
+                memory_note=state["preferences"].note if "preferences" in state else "",
                 answer=answer,
                 citations=citations,
                 tools_used=state.get("tools_used", []),
@@ -522,6 +570,7 @@ async def ask_assistant(
     question: str,
     history: list[AssistantExchange],
     *,
+    memory: MemorySource | None = None,
     connector_access: ConnectorAccess | None = None,
 ) -> AssistantAnswer:
     messages: list[ToolMessage] = []
@@ -540,8 +589,9 @@ async def ask_assistant(
             for exchange in history
         )
     )
-    with tracing_context(enabled=False) if private else graph_tracing():
+    with tracing_context(enabled=False) if private or memory else graph_tracing():
         output = await graph.ainvoke(
-            {"review_id": review_id, "messages": messages}, context=connector_access
+            {"review_id": review_id, "messages": messages, "memory": memory},
+            context=connector_access,
         )
     return output["response"]

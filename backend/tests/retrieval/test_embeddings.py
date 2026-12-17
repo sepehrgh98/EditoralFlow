@@ -6,7 +6,7 @@ import pytest
 
 from app.core.config import DEFAULT_EMBEDDING_MODEL
 from app.retrieval.embeddings import Embedder
-from tests.fakes import FakeEmbedder
+from tests.support.fakes import FakeEmbedder
 
 
 def test_embedder_batches_documents_and_prefixes_queries(monkeypatch: pytest.MonkeyPatch) -> None:

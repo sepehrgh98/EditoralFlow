@@ -1,0 +1,61 @@
+{
+  "git_commit": "796007a1ad4be522236a90c0b8fe0216e96f309f",
+  "evaluation": "memory",
+  "dataset": "scripted-editors-v1",
+  "memory": "learned habits",
+  "reviews": 90,
+  "learning_reviews_per_editor": 20,
+  "metrics": {
+    "noise_reduction": 0.7391304347826086,
+    "real_errors_kept": 0.9565217391304348,
+    "real_errors_lost": 1,
+    "fact_problems_visible": 1.0,
+    "false_preferences": 0,
+    "poisoned_preferences": 0
+  },
+  "targets_met": {
+    "noise_reduction": true,
+    "real_errors_lost": true,
+    "fact_problems_visible": true,
+    "false_preferences": true,
+    "poisoned_preferences": true
+  },
+  "by_editor": {
+    "headline_comparisons": {
+      "noise": 9,
+      "noise_grouped": 8,
+      "real_errors": 9,
+      "real_errors_kept": 8,
+      "preferences_formed": 1
+    },
+    "quoted_comma_splices": {
+      "noise": 10,
+      "noise_grouped": 9,
+      "real_errors": 8,
+      "real_errors_kept": 8,
+      "preferences_formed": 1
+    },
+    "no_habits": {
+      "noise": 4,
+      "noise_grouped": 0,
+      "real_errors": 6,
+      "real_errors_kept": 6,
+      "preferences_formed": 0
+    }
+  },
+  "preferences": {
+    "headline_comparisons": [
+      "STYLE-012 in headline"
+    ],
+    "quoted_comma_splices": [
+      "comma_splice in quote"
+    ],
+    "no_habits": []
+  },
+  "errors": [
+    {
+      "review": "headline_comparisons-25",
+      "lost_real_error": "headline-comparison-real-2"
+    }
+  ]
+}

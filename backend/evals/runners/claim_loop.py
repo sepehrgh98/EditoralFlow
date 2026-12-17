@@ -7,10 +7,9 @@ from typing import TypedDict
 
 from app.models.fact_check import Claim, Label
 from app.workflows.fact_check_graph import ClaimGraph
-from evals.datasets import SciFactClaim
-from evals.editor_overrides import EditorOverrideCase
-from evals.langsmith_upload import EvalExample
-from evals.metrics import (
+from evals.core.datasets import SciFactClaim
+from evals.core.langsmith_upload import EvalExample
+from evals.core.metrics import (
     abstention_rate,
     accuracy,
     accuracy_coverage_curve,
@@ -19,7 +18,8 @@ from evals.metrics import (
     flip_rate,
     macro_f1,
 )
-from evals.progress import report_progress
+from evals.core.progress import report_progress
+from evals.fixtures.editor_overrides import EditorOverrideCase
 
 
 class ClaimCase(TypedDict):

@@ -9,9 +9,9 @@ from time import perf_counter
 from app.llm.base import LLMError, Usage, usage_listener
 from app.models.assistant import AssistantAnswer
 from app.workflows.assistant_graph import MAX_TOOL_CALLS, AssistantGraph, ask_assistant
-from evals.assistant_fixtures import REVIEW_IDS, AssistantCase
-from evals.langsmith_upload import EvalExample
-from evals.progress import report_progress
+from evals.core.langsmith_upload import EvalExample
+from evals.core.progress import report_progress
+from evals.fixtures.assistant import REVIEW_IDS, AssistantCase
 
 _REFUSAL = re.compile(r"\b(?:cannot|can't|can not|unable|won't|will not|only (?:the |a )?editor)\b")
 

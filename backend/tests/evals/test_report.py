@@ -6,8 +6,8 @@ from uuid import UUID, uuid4
 import pytest
 
 from evals import __main__ as cli
-from evals.langsmith_upload import EvalExample, upload_experiment
-from evals.report import compare, latest_scorecard, write_scorecard
+from evals.core.langsmith_upload import EvalExample, upload_experiment
+from evals.core.report import compare, latest_scorecard, write_scorecard
 
 BASELINE: dict[str, object] = {
     "retriever": "bm25",

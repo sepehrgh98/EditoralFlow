@@ -29,6 +29,8 @@ export type Findings = {
   needs_review: number;
   style: number;
   grammar: number;
+  /** Set aside by the editor's habits and not counted above. */
+  grouped?: number;
 };
 
 export type DraftVersion = {
@@ -93,6 +95,30 @@ export type ReviewDetail = ReviewJob & {
   results: SavedResults | null;
 };
 
+/** A finding set aside because it matches one of the editor's habits. */
+export type GroupedFinding = {
+  ref: string;
+  preference_id: number;
+  category: string;
+  place: "headline" | "quote" | "body";
+  dismissed: number;
+  total: number;
+  /** The habit took effect for the first time in this draft version. */
+  new: boolean;
+};
+/** What the signed-in editor's memory says about the current draft version. Guests have none. */
+export type FindingMemory = { available: boolean; dismissed: string[]; grouped: GroupedFinding[] };
+/** The editor's own past verdict override on a similar claim. A hint only. */
+export type Precedent = {
+  review_id: string;
+  claim_text: string;
+  ai_label: Verdict;
+  label: Verdict;
+  reason: string;
+  created_at: string;
+};
+export type DismissReason = "not_an_error" | "house_exception" | "dont_care";
+
 export type OutsideReference = { label: string; app: string; title: string; url: string };
 
 export type ConnectorProposal = {
@@ -106,12 +132,16 @@ export type ConnectorProposal = {
   token: string | null;
 };
 
+export type PreferenceCard = { quote: string; remembered: boolean };
+
 export type AssistantExchange = {
+  preference?: PreferenceCard | null;
   id: number;
   question: string;
   proposals?: ConnectorProposal[];
   response: {
     answer: string;
+    memory_note?: string;
     citations: Citation[];
     tools_used: string[];
     outside_references?: OutsideReference[];
