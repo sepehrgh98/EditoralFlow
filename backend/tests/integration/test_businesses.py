@@ -3,6 +3,7 @@ from uuid import uuid4
 import pytest
 from psycopg import AsyncConnection
 
+from app.business.sentences import paste
 from app.retrieval.corpus import Document
 from app.storage.businesses import BusinessStore
 from app.storage.reviews import ReviewRepository
@@ -74,6 +75,15 @@ async def test_business_ownership_and_snapshots(database_url: str):
     assert facts[0]["display_value"] == "$8"
     assert confirmed["version"] == 2
     assert confirmed["facts"] == [{"name": "Loaf", "value": 7}]
+
+    pasted = paste("Baguette $4")
+    assert not await store.save_source(other, business.id, pasted)
+    assert not await store.save_source(None, business.id, pasted)
+    assert await store.save_source(owner, business.id, pasted)
+    updated = await store.sheet(owner, business.id)
+    assert updated and updated["confirmed"] == confirmed
+    saved = updated["sources"]
+    assert isinstance(saved, list) and saved[-1]["fingerprint"] == pasted.fingerprint
 
     assert await store.delete(owner, business.id)
     assert await store.sheet(owner, business.id) is None

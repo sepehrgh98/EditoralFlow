@@ -7,6 +7,8 @@ from uuid import UUID
 from psycopg import AsyncConnection
 from psycopg.rows import class_row, dict_row
 
+from app.business.models import Source
+
 
 @dataclass(frozen=True)
 class Business:
@@ -81,5 +83,30 @@ class BusinessStore:
             cursor = await conn.execute(
                 "DELETE FROM businesses WHERE id = %s AND editor_id IS NOT DISTINCT FROM %s",
                 (business_id, editor_id),
+            )
+            return cursor.rowcount == 1
+
+    async def save_source(self, editor_id: UUID | None, business_id: UUID, source: Source) -> bool:
+        """Append a snapshot without altering previous evidence or confirmed sheets."""
+        async with await AsyncConnection.connect(self._database_url, connect_timeout=5) as conn:
+            cursor = await conn.execute(
+                """
+                INSERT INTO business_sources
+                    (id,business_id,address,kind,fingerprint,title,sentences,read_status,warnings)
+                SELECT %s,id,%s,%s,%s,%s,%s,%s,%s FROM businesses
+                WHERE id=%s AND editor_id IS NOT DISTINCT FROM %s
+            """,
+                (
+                    UUID(source.doc_id),
+                    source.address,
+                    source.kind,
+                    source.fingerprint,
+                    source.title,
+                    source.sentences,
+                    source.read_status,
+                    source.warnings,
+                    business_id,
+                    editor_id,
+                ),
             )
             return cursor.rowcount == 1

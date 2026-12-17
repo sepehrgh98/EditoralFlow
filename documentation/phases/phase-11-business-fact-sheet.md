@@ -80,6 +80,10 @@ flowchart LR
 
 Each page is saved with its address, the time it was read, a fingerprint of its content and its text split into numbered sentences, the same shape as a SciFact paper. That is what lets every fact point to `[page:sentence]`, and what lets Phase 13 reuse the existing search and citation code without change.
 
+### Adaptive collection (agreed, ADR 0060)
+
+Keep the fixed-priority reader as a fallback and evaluation baseline. In commit 3 track missing facts. In commit 4 a single LangGraph planner can choose among discovered links using coverage and disagreements. Code enforces network policy, page, time and model budgets, and stops on stalled progress. Only the owner settles disagreements. In commit 6 compare both strategies on the same snapshots and extractor, including missed facts, pages, calls, elapsed time and cost.
+
 ### 3.2 Pulling out facts
 
 - The fast model reads one page at a time and returns facts in a fixed shape: category, name, value and the **sentence numbers** that support it. Facts with no valid sentence numbers are dropped, like the verifier today.
@@ -156,6 +160,7 @@ The eval runs on local Ollama by default, at no cost. A Claude comparison run is
 | 0055 | The owner-confirmed, versioned fact sheet is the source of truth; re-reading the site only suggests changes |
 | 0058 | Website pages are stored as numbered sentences so every fact cites `[source:sentence]`, and code checks each quote contains its value |
 | 0059 | The website reader stays on the owner's site, respects robots.txt and uses the Phase 8 outbound safety check |
+| 0060 | Keep the reader deterministic and bound adaptive page selection |
 
 ADRs 0056 and 0057 stay reserved for Phases 12 and 14.
 
@@ -164,11 +169,11 @@ ADRs 0056 and 0057 stay reserved for Phases 12 and 14.
 | # | Commit | Status |
 | --- | --- | --- |
 | 1 | ADRs 0054, 0055, 0058, 0059; database tables for businesses, sources, facts and versions, with owner scoping and tests | done |
-| 2 | Website reader: same-site pages, PDF menus, pasted text, robots.txt, safety check, numbered sentences; made-up bakery fixture site | not started |
-| 3 | Fact extraction: fixed fact shape, sentence numbers, code quote check, standard values, untrusted handling | not started |
-| 4 | Merging, disagreements, confirm and versions; API endpoints; background job with progress; audit events | not started |
+| 2 | Website reader: same-site pages, PDF menus, pasted text, robots.txt, safety check, numbered sentences; made-up bakery fixture site | done |
+| 3 | Fact extraction: fixed fact shape, sentence numbers, coverage tracking, code quote check, standard values, untrusted handling | not started |
+| 4 | Merging, disagreements, confirm and versions; API endpoints; bounded planner and background job with progress; audit events | not started |
 | 5 | Business page and New business form in the app | not started |
-| 6 | `fact_sheet` eval: gold sheets for 10 businesses, snapshots, scorecard; Outcome, current state, MAP and roadmap updated | not started |
+| 6 | `fact_sheet` eval: gold sheets for 10 businesses, snapshots, collection strategy comparison and scorecard; Outcome, current state, MAP and roadmap updated | not started |
 
 ## Outcome
 

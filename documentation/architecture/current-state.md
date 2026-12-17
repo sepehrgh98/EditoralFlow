@@ -7,14 +7,23 @@ updated: 2026-12-17
 
 # Current state
 
-The code implements the EditoralFlow engine. [Hearsay](../product/ai-visibility-product.md) has business storage. The reader, API and screen are pending.
+The code implements the EditoralFlow engine. [Hearsay](../product/ai-visibility-product.md) has business storage and a website reader. Extraction, the planner, API and screen are pending.
 
 ## Business storage
 
 `app/storage/reviews.py` loads `business_schema.sql` under the existing schema lock.
 `app/storage/businesses.py` creates, lists and deletes businesses for one verified editor or the local user (NULL). Its sheet query reads sources, draft facts and the latest numbered confirmation through the same owner filter. Deleting a business cascades to all three child tables.
 
-Source IDs become Document IDs. Sentence positions start at zero in Python. Draft citations are text arrays and confirmed facts are separate JSON snapshots. The reader and fact workflows will write these records in later commits. `tests/integration/test_businesses.py` checks isolation, snapshot reads and deletion in Postgres.
+Source IDs become Document IDs. Sentence positions start at zero in Python. Draft citations are text arrays and confirmed facts are separate JSON snapshots. BusinessStore.save_source appends a new snapshot only for the owner, leaving confirmations untouched. `tests/integration/test_businesses.py` checks isolation, snapshot reads and deletion in Postgres.
+
+## Website reader
+
+In `backend/app/business/`, open `Reader(start)` as an async context manager. Iterate `crawl()` for fixed priorities or call `read_page` with a pending URL. Each session permits 25 page attempts. The caller saves each returned Source through BusinessStore. Worker wiring is pending.
+
+- `fetch.py` uses the Phase 8 pinned transport for HTTP and HTTPS on the original hostname and default ports. It checks redirects, consults robots.txt per scheme, waits at least one second, limits each request to 10 seconds and accepts up to 2 MB. Crawl delays over a minute stop collection. Servers must honour identity encoding.
+- `html.py` extracts links, removes hidden elements and preserves table rows. `pdf.py` runs pypdf in a timed subprocess with a memory cap on Linux. No browser rendering or OCR.
+- `models.py` extends Document with source metadata and a SHA-256 fingerprint of numbered text. `sentences.py` handles page text and pastes. Phase 7 candidate screening adds warnings without model calls. Model boundaries belong to extraction.
+- `backend/tests/business/bakery/` contains only invented pages. The tests use mocked requests and a real PDF parser.
 
 ## The system at a glance
 
