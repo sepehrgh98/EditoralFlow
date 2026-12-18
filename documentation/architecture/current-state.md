@@ -7,7 +7,7 @@ updated: 2026-12-17
 
 # Current state
 
-The code implements the EditoralFlow engine. [Hearsay](../product/ai-visibility-product.md) has a business collection worker, versioned fact-sheet API and Business screen. The evaluation is pending.
+The code implements the EditoralFlow engine. [Hearsay](../product/ai-visibility-product.md) has a business collection worker, versioned fact-sheet API and Business screen. The [collection benchmark](../fact-sheet-evaluation.md) has provisional results. Human review and the quality gate are outstanding.
 
 ## Business storage
 
@@ -57,6 +57,10 @@ Tests in `tests/business/test_collection.py` and `tests/integration/test_busines
 `frontend/src/app/(app)/business/page.tsx` lists the owner's businesses and starts a read after creation. It restores the selected ID from session storage, checks the latest job and polls every two seconds while active. The browser uses the existing credentialed API helper through `frontend/src/lib/businesses-api.ts`. The API provides draft revision, changed flag, confirmation time and lightweight source summaries. The display name comes from the current editor session or local settings.
 
 In `frontend/src/components/business/`, `forms.tsx` handles onboarding, category-specific inputs, confirmation and pastes. `sheet.tsx` shows missing fields, disagreements and suggestions above or alongside grouped facts. A custom resolution replaces the competing rows and records the owner choice atomically. `sources.tsx` shows page activity, warnings and numbered snapshots with cited lines highlighted. History reuses the grouped rows without edit actions. The shared sidebar becomes a navigation drawer below the desktop breakpoint.
+
+## Fact sheet benchmark
+
+`backend/evals/benchmarks/fact_sheet/snapshot.py` captures a bounded graph with the same reader and safety policy. `review.py` renders local reference evidence. `backend/evals/runners/fact_sheet.py` runs the production collection graph on local snapshots, preserving planner choices and deadlines. It uses isolated Postgres schemas, the call ledger and local Ollama. `score.py` independently checks evidence, matches normalized facts one-to-one and reports missed reference fields by cause. See the [evaluation guide](../fact-sheet-evaluation.md) for commands and limitations.
 
 ## The system at a glance
 
